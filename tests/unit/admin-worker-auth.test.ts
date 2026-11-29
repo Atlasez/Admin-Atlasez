@@ -603,13 +603,24 @@ describe("admin logout contract", () => {
       const prepare = environment.REPORTS.prepare;
       environment.REPORTS.prepare = (query: string) => {
         const statement = prepare(query);
-        if (query.includes("SELECT id, slug, name, description FROM atlasez_projects")) {
+        if (
+          query.includes(
+            "SELECT id, slug, name, description FROM atlasez_projects",
+          )
+        ) {
           statement.first = async <T>() =>
-            ({ id: project, slug: project, name: project, description: "" }) as T;
+            ({
+              id: project,
+              slug: project,
+              name: project,
+              description: "",
+            }) as T;
         }
         if (query.includes("SELECT role FROM atlasez_project_memberships")) {
           statement.first = async <T>() =>
-            role && statement.boundValues[0] === "atlas" ? ({ role } as T) : null;
+            role && statement.boundValues[0] === "atlas"
+              ? ({ role } as T)
+              : null;
         }
         return statement;
       };
