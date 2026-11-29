@@ -25163,6 +25163,12 @@ async function unpublishEditorialDocument(
 const googleOAuthConfigured = (env: Env) =>
   Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET);
 
+const isApplicationReviewPage = (pathname: string) =>
+  /^\/admin\/(?:applications|application-interview)\/?$/.test(pathname);
+
+const isApplicationInterviewPage = (pathname: string) =>
+  /^\/admin\/application-interview\/?$/.test(pathname);
+
 const adminReturnPath = (value: string | null) => {
   const fallback = "/admin/reports";
   if (!value) return fallback;
@@ -25187,6 +25193,13 @@ const adminReturnPath = (value: string | null) => {
   if (/^\/admin\/editor\/?$/.test(parsed.pathname) && document && /^[0-9a-f-]{36}$/i.test(document))
     return `/admin/editor/?document=${document}`;
   const project = parsed.searchParams.get("project");
+  if (isApplicationReviewPage(parsed.pathname) && project && APPLICATION_FORM_SLUGS.has(project)) {
+    const params = new URLSearchParams({ project });
+    const application = parsed.searchParams.get("application");
+    if (isApplicationInterviewPage(parsed.pathname) && application && /^[0-9a-f-]{36}$/i.test(application))
+      params.set("application", application);
+    return `${parsed.pathname}?${params}`;
+  }
   const keepProject =
     (parsed.pathname === "/admin/operations" ||
       parsed.pathname === "/admin/operations/" ||
@@ -25264,8 +25277,8 @@ const userAreaForPath = (pathname: string): UserArea | null => {
   if (isApplicantPath(pathname)) return "applicant";
   if (isOnboardingPath(pathname)) return "onboarding";
   if (memberPagePaths.has(pathname)) return "member";
-  if (projectHomeForPath(pathname)) return "member";
-  if (/^\/admin\/(?:manage|workspace|introductions|applications|member-intake|project-profile-requests|profile-requests)\/?$/.test(pathname)) return "member";
+  if (projectHomeForPath(pathname) || isApplicationReviewPage(pathname)) return "member";
+  if (/^\/admin\/(?:manage|workspace|introductions|member-intake|project-profile-requests|profile-requests)\/?$/.test(pathname)) return "member";
   if (isAdminPagePath(pathname)) return "admin";
   return null;
 };
@@ -28307,7 +28320,8 @@ async function handleAdminRequest(
       : json({ error: "PATCHのみ利用できます。" }, 405);
   // プロジェクト固有ページは所属・担当roleで判定し、記事管理権限を要求しない。
   const seminarReviewPage = isSeminarReviewPath(url.pathname);
-  if (seminarReviewPage || projectHomeForPath(url.pathname) || /^\/admin\/(?:manage|workspace|introductions|applications|member-intake|project-profile-requests|profile-requests)\/?$/.test(url.pathname)) {
+  const applicationReviewPage = isApplicationReviewPage(url.pathname);
+  if (seminarReviewPage || applicationReviewPage || projectHomeForPath(url.pathname) || /^\/admin\/(?:manage|workspace|introductions|member-intake|project-profile-requests|profile-requests)\/?$/.test(url.pathname)) {
     // Home paths define their project. A query must never grant a different home.
     const requestedProject = projectHomeForPath(url.pathname) ?? url.searchParams.get("project") ?? "atlas";
     let access: AdminScope | ProjectReviewerScope | OperationProject | Response;
@@ -28324,9 +28338,9 @@ async function handleAdminRequest(
       access = url.searchParams.has("project")
         ? await getProjectReviewerScope(request, env, requestedProject)
         : await getGlobalAdminScope(request, env);
-    else if (/^\/admin\/applications\/?$/.test(url.pathname))
-      access = url.searchParams.has("project")
-        ? APPLICATION_FORM_SLUGS.has(requestedProject)
+    else if (applicationReviewPage)
+      access = isApplicationInterviewPage(url.pathname) || url.searchParams.has("project")
+        ? url.searchParams.has("project") && APPLICATION_FORM_SLUGS.has(requestedProject)
           ? await getProjectReviewerScope(request, env, requestedProject)
           : json({ error: "応募管理を表示するプロジェクトを指定してください。" }, 400)
         : await getGlobalAdminScope(request, env);
