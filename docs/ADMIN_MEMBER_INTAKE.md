@@ -77,4 +77,4 @@ CSV列は`email,subjects,projectManager,sourceNote`の順です。`subjects`に�
 
 新画面は`/admin/getting-started/`。会員ページの認証ゲートを通し、未参加者へ会員アクセスを付与しない。初回タスク例は静的な入力補助で、既存のテンプレート保存・作成APIと権限を使う。migration、定期実行、メール送信、Discord変更、Cloudflare設定変更は追加しない。
 
-コード変更は通常のPR/CI・レビュー手順に載せる。ADMIN本番の通常配信はGitHub `main`をProduction branchに固定したCloudflare Workers Buildsだけで行い、GitHub Actionsの`production` Environment経由で配信しない。Workers Buildsが未復旧・失敗・SHA不一致なら配信を止め、既存Issue [#509](https://github.com/Atlasez/Admin-Atlesez/issues/509)へ最新証拠を記録する。2026-10-03のIssue #407記述は履歴であり現在の復旧手順ではない。問題があればレビュー済みmainへのrevert PRと同じ通常配信経路で戻す。既に作成したテンプレート・タスクは削除せず、担当者が必要性を確認する。
+コード変更は通常のPR/CI・レビュー手順に載せる。ADMIN本番の通常配信はGitHub `main`をProduction branchに固定したCloudflare Workers Buildsだけで行い、GitHub Actionsの`production` Environment経由で配信しない。Workers Buildsが未復旧・失敗・SHA不一致なら配信を止め、既存Issue [#509](https://github.com/Atlasez/Admin-Atlasez/issues/509)へ最新証拠を記録する。2026-10-03のIssue #407記述は履歴であり現在の復旧手順ではない。問題があればレビュー済みmainへのrevert PRと同じ通常配信経路で戻す。既に作成したテンプレート・タスクは削除せず、担当者が必要性を確認する。

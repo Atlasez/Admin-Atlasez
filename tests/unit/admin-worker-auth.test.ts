@@ -2267,7 +2267,7 @@ describe("applicant stage server-side access", () => {
         JSON.stringify([
           {
             sha: "abcdef1234567",
-            html_url: "https://github.com/Atlasez/Admin-Atlesez/commit/abcdef1",
+            html_url: "https://github.com/Atlasez/Admin-Atlasez/commit/abcdef1",
             commit: {
               message: "perf: 履歴を段階取得",
               author: { name: "運営チーム", date: "2026-09-10T03:00:00.000Z" },
@@ -2276,7 +2276,7 @@ describe("applicant stage server-side access", () => {
           },
           {
             sha: "123456789abcd",
-            html_url: "https://github.com/Atlasez/Admin-Atlesez/commit/1234567",
+            html_url: "https://github.com/Atlasez/Admin-Atlasez/commit/1234567",
             commit: {
               message: "fix: 表示を安定化",
               author: { name: "運営チーム", date: "2026-09-09T03:00:00.000Z" },

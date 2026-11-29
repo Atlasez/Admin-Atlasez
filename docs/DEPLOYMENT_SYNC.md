@@ -31,7 +31,7 @@ Cloudflareへの書き込みやDeployはどちらのWorkflowも行いません�
 - GitHub Actions Secret `CLOUDFLARE_API_TOKEN`は対象AccountのWorkers Scripts Readだけを
   持つ読み取り専用Tokenです。Deploy、Versions Upload/Deploy、Routes、D1、Secretsの権限を
   付与しません。
-- 同期PR作成に使う`GH_SYNC_TOKEN`は`Admin-Atlesez`だけを対象にしたFine-grained Tokenです。
+- 同期PR作成に使う`GH_SYNC_TOKEN`は`Admin-Atlasez`だけを対象にしたFine-grained Tokenです。
   ContentsとPull requestsのRead and writeだけを持ち、有効期限を設定します。
 
 Secret未設定、API取得失敗、Source不明、`build-info.json`欠落も監査結果として記録します。
@@ -59,6 +59,6 @@ Secret未設定、API取得失敗、Source不明、`build-info.json`欠落も監
 
 現在の本番VersionにGit SHAがない場合、最初の同期PRは「本番展開記録」として作成されます。
 Cloudflareから完全なソースを復元できないVersionについて推測でコードを生成しません。
-Workers Builds復旧Issue [#509](https://github.com/Atlasez/Admin-Atlesez/issues/509)の
+Workers Builds復旧Issue [#509](https://github.com/Atlasez/Admin-Atlasez/issues/509)の
 解決と対象main SHA/固定Worker Version/build-info照合を確認するまで、ADMINの新しい配信成功とは
 扱いません。

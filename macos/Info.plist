@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>6</string>
 	<key>SUFeedURL</key>
-	<string>https://github.com/Atlasez/Admin-Atlesez/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/Atlasez/Admin-Atlasez/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>1bvtVB6VUs+pO4hBNYBCZHEzSXQ0iC6VNUyJoOduMd4=</string>
 	<key>SUEnableAutomaticChecks</key>

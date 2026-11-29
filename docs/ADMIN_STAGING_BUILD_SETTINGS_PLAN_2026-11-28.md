@@ -73,7 +73,7 @@ Workers Builds runのbranch/commit、Build/Deploy結果、Worker Version、100% 
 - GitHub main `76e5fad87e01f6894d3917bec6bf494e99ebe888` のproduction Workers Build `76517dd7-8166-41d7-81b9-bf5f0dbd46e2` はBuild/Deployとも成功。
 - Worker `atlasez-admin` のVersion `902fd2f0-e906-4800-b353-13afb355e969` は100% traffic、Ready。公開 `https://admin.atlasez.org/build-info.json` のcommitはmain SHAと一致。
 - 認証済みChromeでポータル、タスク、カレンダー、プロフィール、`/admin/manage/?project=atlas`、記事一覧、記事削除申請を確認し、各画面が表示されることを確認した。
-- PR #649 runtime候補 `f0f4ee753c305c59f4c5efcdced7d4d14d7821d3` はmainを取り込み、GitHub CI run [46139876980](https://github.com/Atlasez/Admin-Atlesez/actions/runs/46139876980) が全job success。PR docs head `6e0adc4dab42cb60eafa623aa277947ac6697080` のCI run [46140848291](https://github.com/Atlasez/Admin-Atlesez/actions/runs/46140848291) も全job success。この後の受入記録更新はdocs-onlyで、新head CIはmerge前に確認します。
+- PR #649 runtime候補 `f0f4ee753c305c59f4c5efcdced7d4d14d7821d3` はmainを取り込み、GitHub CI run [46139876980](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46139876980) が全job success。PR docs head `6e0adc4dab42cb60eafa623aa277947ac6697080` のCI run [46140848291](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46140848291) も全job success。この後の受入記録更新はdocs-onlyで、新head CIはmerge前に確認します。
 - staging専用Workerはruntime候補 `f0f4ee753c305c59f4c5efcdced7d4d14d7821d3` / Version `dbf58dc9` を100%配信中。staging専用D1のmigration ledgerはread-onlyで確認し、未適用migrationなし。run、build-info、runtime isolationの記録は次節にあります。
 
 ## 2026-11-28 runtime候補staging Build結果

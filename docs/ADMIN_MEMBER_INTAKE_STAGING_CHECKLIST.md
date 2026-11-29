@@ -13,10 +13,12 @@
 ## 2026-11-29 最新main・本番・stagingの照合
 
 - 最新main `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はPR #655としてmerge済み。CI success、Workers Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、固定Worker `atlasez-admin` Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` の100%配信、公開build-info SHA、認証済みChrome主要画面を照合済み。
-- PR #649 head `9246baac911d93e5d8e3f280bf40e170d5207a3a` は未merge。staging runtime candidate `f02421d4cadacc0f8043950e276de368558d86d8` はrelease staging Worker `atlasez-admin-release-staging`、専用D1 `atlasez-admin-release-staging-reports` で検証。Build `abebebec-31d3-49ba-96d4-5e6595f6c68f`、Version `56afd06e-5679-4cee-98f9-6330ac0504fd` はBuild/Deploy success、100% Ready、build-info SHA一致。migrationは自動適用していない。
-- release stagingで応募者/member用のsynthetic Google loginが成功し、既存Atlas応募状態を確認。manager/reviewer用の別identityはまだ作成・許可されておらず、role境界・審査操作は未確認。応募受付switchの `open → paused → open` とVersion read-backは確認済みだが、3書込APIのlive 503/DB不更新、停止フォーム表示は未確認。
+- PR #649は `6c10b2d195749658fae29015051a5812ec03c845`、未merge・Draft。ローカルで `verify:deploy-config`、`check`（0 errors / 0 warnings / 8 hints）、lint、93 files / 864 unit tests、format、ADMIN build、build-info SHA一致、diff checkを確認。応募者/ onboarding E2Eは10件成功。exact-head CIは実行中。
+- 現行のrelease staging code build `0acae495-e328-437f-8755-4480e15451e8` はSHA `1f2f7b196126616061324d8f0c6f5047e4a87ac3`、Worker Version `fe3bc2e1`、100% Ready、公開build-info一致。専用D1 `atlasez-admin-release-staging-reports` (`437fd386-26a0-4fbc-9ad8-12358ef1dcc3`) のbindingをread-backし、migrationは適用していない。
+- stagingの応募者/member用synthetic Google loginは成功。manager/reviewer用の別identityは未作成・未許可で、role境界・審査操作は未確認。Cloudflare runtimeの受付値を `open → paused → open` とし、2026-11-29 09:10 UTCにVersion `d4b15f83`を100%配信へ戻した。pause時は公開configの`intakeEnabled:false`、復旧後はintake status `open:true` とconfig `intakeEnabled:true` を確認。停止中の3書込APIの503/DB不変と実ブラウザの停止画面は未確認。
+- PRの応募者ページ変更（受付停止/不明時に新規応募導線を隠し、保存済み状態は表示）はコードと自動E2Eで確認済み。Cloudflare stagingのBuild/Deploy SHA guardはまだ`1f2f7b19…`のため、最新PR headを配信する前にPRで記録した計画どおり新SHAへ更新する。
 - 本番D1は2026-11-28にmigration 0141をowner approval、所有者限定backup、隔離SQLite restore、remote read-backを経て適用済み。詳細は[ADMIN D1復旧手順](ADMIN_D1_RECOVERY.md)。この一回のmigration backupは日次backupやRPO/RTOを証明しない。
-- 所有者が承認した応募運用値は初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、確定済み応募行は最終更新から180日後に削除。氏名付き担当表/代理、問い合わせ・障害通知先、個人データの残りの対象と公開説明、受付switchの本番演習、RPO/RTO、manager/reviewer identityは未完了。
+- 所有者が承認した応募運用値は初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、確定済み応募行は最終更新から180日後に削除。氏名付き担当表/代理、問い合わせ・障害通知先、個人データの残りの対象と公開説明、受付switchの本番手順、RPO/RTO、manager/reviewer identityは未完了。未決定事項への運営案を[運営決定票](ADMIN_OPERATIONAL_DECISIONS.md)に未承認候補として追加。
 - R2の日次backup・35日保持は方針のみ承認済み。bucket/lifecycle/credentials、D1 Write token/一時query停止の個別承認、成功export、隔離restoreは未完了。
 
 ## 実施前の停止条件
@@ -195,7 +197,8 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 
 - 現行のrelease stagingは専用Worker `atlasez-admin-release-staging` / D1 `atlasez-admin-release-staging-reports`。Build/Version/応募者memberログインの証拠は上記2026-11-29節と[Build設定実施記録](ADMIN_STAGING_BUILD_SETTINGS_PLAN_2026-11-28.md)を参照する。旧 `atlasez-admin-staging` / `atlasez-admin-staging-reports` の2026-11-04 read-backは履歴であり、release stagingの現在値ではない。
 - 応募者/member用のsynthetic OAuthは成功。manager/reviewer用別identityは未受領・未登録のため、role越境拒否、応募審査操作、manager/reviewer画面/APIは未確認。managerアカウント作成後のメールアドレスはCloudflare allowlistと専用D1 roleへ登録し、secret値やパスワードはrepo/PRに記録しない。
-- staging runtimeの受付switch `open → paused → open` とVersionはread-back済み。liveの `/api/application-profile`、`/api/apply`、`/api/public/applications` が503となりDB不変であること、およびフォーム停止案内は未確認。
+- staging runtimeの受付switch `open → paused → open` とVersionはread-back済み。現行値は `open`、Version `d4b15f83` が100%配信。public read-backは `open:true` / `intakeEnabled:true`。停止中の `/api/application-profile`、`/api/apply`、`/api/public/applications` のlive 503/D1不変は未確認。応募停止表示はコードとE2Eで確認したが、liveフォーム画面はGoogleログインへredirectされたため未確認。
+- PR #649 head `6c10b2d195749658fae29015051a5812ec03c845` はDraft。現在stagingへ配信済みのcode SHAは `1f2f7b196126616061324d8f0c6f5047e4a87ac3`。Workers BuildsのBuild/Deploy SHA guardを新headへ更新後にstaging branchをfast-forwardし、専用D1を変えずmigrationなしで検証する。
 - 実メール到達、Discord実role grant/revoke、role別Chrome受入: **未実施**。stagingではemail/Discord delivery disabled、Cronなし。
 - SQLite/Worker/Mock providerを使う自動試験: 該当するPRのexact-head CIとテスト報告で確認する。これらは実サービス到達の代替ではない。
 - OPSD-01〜09: **一部のみ承認**。OPSD-01の初回返信期限、OPSD-02の応募受付停止閾値、OPSD-03の確定済み応募行180日保持、OPSD-05の日次R2/35日保持方針は所有者承認済み。担当氏名/代理、通知窓口、残る個人データ範囲、D1 Write/export停止影響、RPO/RTO、restore、停止・復旧、Discord、manager role境界などは未承認/未実証。

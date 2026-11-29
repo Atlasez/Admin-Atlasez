@@ -34,7 +34,7 @@ try {
 }
 
 const expected = {
-  repository: "Atlasez/Admin-Atlesez",
+  repository: "Atlasez/Admin-Atlasez",
   target: "admin",
   ref: "main",
   commit: expectedCommit,

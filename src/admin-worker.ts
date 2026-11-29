@@ -3373,7 +3373,7 @@ async function listAdminUpdateHistory(
     ? Math.min(Math.max(Math.trunc(requestedPage), 1), 100)
     : 1;
   const auth = await githubToken(env).catch(() => null);
-  const repository = env.GITHUB_REPOSITORY ?? "Atlasez/Admin-Atlesez";
+  const repository = env.GITHUB_REPOSITORY ?? "Atlasez/Admin-Atlasez";
   const headers = auth
     ? githubApiHeaders(auth.token, "atlasez-admin-update-history")
     : { accept: "application/vnd.github+json", "user-agent": "atlasez-admin-update-history", "x-github-api-version": "2022-11-28" };

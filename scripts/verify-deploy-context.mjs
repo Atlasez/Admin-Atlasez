@@ -81,10 +81,10 @@ if (target === "admin" && branch === "main") {
     !upstream ||
     !upstreamRef ||
     !upstreamSha ||
-    normalizedRemoteUrl !== "github.com/atlasez/admin-atlesez"
+    normalizedRemoteUrl !== "github.com/atlasez/admin-atlasez"
   ) {
     failures.push(
-      "正本リポジトリAtlasez/Admin-Atlesezのmain remote-tracking upstreamを確認できません。remote設定とfetchを確認してください。",
+      "正本リポジトリAtlasez/Admin-Atlasezのmain remote-tracking upstreamを確認できません。remote設定とfetchを確認してください。",
     );
   } else {
     try {

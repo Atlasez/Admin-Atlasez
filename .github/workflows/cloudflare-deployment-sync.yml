@@ -60,7 +60,7 @@ jobs:
         if: steps.update.outputs.updated == 'true'
         env:
           # The organization policy blocks GITHUB_TOKEN from creating PRs.
-          # GH_SYNC_TOKEN is fine-grained and scoped only to Admin-Atlesez.
+          # GH_SYNC_TOKEN is fine-grained and scoped only to Admin-Atlasez.
           GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
         run: |
           set -euo pipefail

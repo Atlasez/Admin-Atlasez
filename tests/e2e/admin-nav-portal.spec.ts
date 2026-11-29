@@ -243,7 +243,7 @@ test("ポータルのAtlasez運営アプリにテスト機能であることを�
     download.getByRole("link", { name: "macOS版をダウンロード" }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/Atlasez/Admin-Atlesez/releases/latest/download/Atlasez-Admin.dmg",
+    "https://github.com/Atlasez/Admin-Atlasez/releases/latest/download/Atlasez-Admin.dmg",
   );
   const usesDangerOnDark = await label.evaluate((element) => {
     document.documentElement.dataset.prefBg = "dark";

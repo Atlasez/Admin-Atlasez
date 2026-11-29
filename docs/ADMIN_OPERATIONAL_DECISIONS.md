@@ -14,6 +14,22 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 - **D1バックアップ案:** 本番 `atlasez-reports` の日次D1 exportを同じCloudflare Accountの専用R2 bucketへ保存し、35日で期限削除する案を承認。R2のCloudflare管理AES-256保存時暗号化/TLSを使用する。これは別Cloudflare Accountに置く独立backupではなく、同一Account喪失・侵害には独立しない。実在bucket、lifecycle、secret、成功export、隔離restoreはまだ確認していない。
 - **未承認/未指定:** 主担当と代理の氏名、問い合わせ/障害通知先、D1 Write API tokenの発行とexportによる一時的query停止影響、RPO/RTO、restore演習の合格値、残りの個人情報データ種類・削除依頼受付先は未確定。所有者承認をこれらの承認へ広げて解釈しない。
 
+## 未決定事項への運営案（未承認）
+
+以下は所有者の「提案して」という依頼に対する候補です。**未承認であり、担当者・公開文言・Worker設定・backup動作へ反映していません。** 運営責任者とprivacy担当が採否を決めてから実施します。
+
+| 項目                   | 提案値                                                                                                                                                                                                                                          | 採用前の確認                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| OPSD-01 担当           | 運営責任者を一次担当、ADMIN管理者を代理とする役割分担。各自の連絡先・不在引継ぎをowner-controlled台帳へ記録。人名が決まるまで限定募集を開始しない。                                                                                             | 実名、監視する問い合わせ先、代理の権限、引継ぎ演習。                                                 |
+| OPSD-02 限定開始       | 招待制で最大5名・14日間のpilot。毎営業日09:00/16:00 JSTに未処理数・最古応募・返信期限を確認し、SLA未達や受付停止が1回でも発生したら次の招待を止める。自動停止の10件/3営業日はそのまま維持。                                                     | 対象project、pilot期間、招待元、観測担当、一般募集へ移る判断者。                                     |
+| OPSD-03 未解決データ   | 保持期間を一律に決めず、pending applicationと未配信queueは担当者が解決まで追跡。確定済み応募行だけは承認済み180日を適用。その他のprofile、面談メモ、連絡tracking、削除依頼を種別ごとに分類し、目的消失後の削除候補をprivacy担当が決める。       | 種別、起算点、pending/failed queueの期限、cascade、公開privacy文言、本人確認、法的保留の扱い。       |
+| OPSD-04 audit log      | 現行730日方針を当面維持し、閲覧を職務上必要な管理者に限定。四半期に個人情報の記録項目・閲覧権・検索目的・archive削除可否を確認する。                                                                                                            | 730日後の削除/匿名化、監査記録に含まれるPII、privacy担当の承認。                                     |
+| OPSD-05 backup         | 日次jobの成功確認を毎営業日行い、目標RPOは24時間以内、目標RTOは8時間以内を仮置きする。連続失敗、保存先不一致、隔離restore不合格なら募集を止め、復旧訓練に合格するまで再開しない。                                                               | D1 Write tokenとexport中のquery影響、R2権限・lifecycle、実測restore時間、通知先、RPO/RTOの正式承認。 |
+| OPSD-06 queue/障害監視 | 応募・運営メールqueueとDiscord provisioning履歴を毎営業日09:00/16:00 JSTに確認。最古未処理が1営業日を超える、retry枯渇、誤送信、provider失敗は当日中に一次担当から代理へ引継ぎ。                                                                | 現在のdiagnosticsで取得できる値、通知方法、休日扱い、担当不在時のエスカレーション。                  |
+| OPSD-07 緊急停止/復旧  | 誤ったユーザーへの開示、誤送信、権限越境、DB整合性異常、想定外Worker/SHAの検知時は、記名された当番が新規受付だけを停止し、1時間以内に運営責任者・security担当へ連絡。再開は原因修正、対象データ/queue照合、reviewerによる確認、責任者承認の後。 | 停止権限者、production停止を許可する条件、Cloudflare/D1の連絡先、復旧テスト、二名確認の要否。        |
+| OPSD-08 Discord        | projectからの離脱は当該project専用roleを解除。全体退会はAtlasez管理roleをすべて解除。pending/一時休止は状態ごとに分けて本人へ事前表示し、失敗時はqueueで追跡する。                                                                              | 外部guildへの影響、Atlas roleの扱い、本人同意、失敗時の担当、合成guildでの受入。                     |
+| OPSD-09 role受入       | manager/reviewer専用synthetic identityを別に作り、合成応募1件だけで許可project/他project/他人/member境界を直接APIとChromeの両方で確認。実データ・実通知へ接続せず、cleanup ownerを決めて記録する。                                              | identityのメール、Google OAuth test-user設定、project role割当、cleanup担当と証拠保管先。            |
+
 ## 既に明示された方針
 
 | 項目                   | 決定済みの扱い                                                                                                                                                                                                       |
@@ -28,7 +44,7 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 
 - `ADMIN_APPLICATION_INTAKE_MODE` が正確に `open` の場合だけ受け付け、`paused`・未知値・空文字ではprofileとapplicationの書込APIをHTTP 503 / `APPLICATION_INTAKE_PAUSED`で拒否する。未設定は既存設定との互換性のため `open` とする。
 - 停止中のフォーム表示は補助であり、Worker側の拒否が強制境界となる。10件・3営業日の容量停止も別に受付APIで強制する。停止状態はメール送信や既存queue/Cronを止めない。
-- staging runtimeの `open → paused → open` はVersion read-back済み。3書込経路のlive API応答・DB不更新とフォーム表示は未確認。PR #649はmain未反映で、本番設定値も変更していない。
+- 2026-11-29にstaging runtimeの `open → paused → open` を演習し、Version read-backを確認。停止時の公開configは `intakeEnabled:false`、復旧後はVersion `d4b15f83` が100%で、公開APIは `open:true` / `intakeEnabled:true` を返す。liveの3書込経路が503かつD1不変であること、停止中のフォーム画面は未確認。PR #649 head `6c10b2d195749658fae29015051a5812ec03c845` はmain未反映で、本番設定値も変更していない。
 - 本番での手動停止・再開は対象Worker名、設定、影響、復旧方法を先にレビューし、停止/再開を行える担当者と責任者の承認経路を決めてから実施する。障害がメール/Discord/公開Worker/共有D1へ及ぶ場合、このスイッチだけで止まると扱わない。
 
 ## 決定が必要な項目

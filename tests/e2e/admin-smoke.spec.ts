@@ -134,7 +134,7 @@ test("運営ポータル最下部に最新macOSアプリのDMGダウンロード
   const download = page.getByRole("link", { name: "macOS版をダウンロード" });
   await expect(download).toHaveAttribute(
     "href",
-    "https://github.com/Atlasez/Admin-Atlesez/releases/latest/download/Atlasez-Admin.dmg",
+    "https://github.com/Atlasez/Admin-Atlasez/releases/latest/download/Atlasez-Admin.dmg",
   );
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.5 });

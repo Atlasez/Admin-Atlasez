@@ -1,6 +1,6 @@
 # ADMINバックアップ運用案 — 2026-10-02
 
-Issue [#407](https://github.com/Atlasez/Admin-Atlesez/issues/407)と[`ADMIN_D1_RECOVERY.md`](ADMIN_D1_RECOVERY.md)の既存記録を読み直し、P0-8の証拠と未整備項目を分けた提案資料。Cloudflare設定、D1、R2、Workflowは変更していない。
+Issue [#407](https://github.com/Atlasez/Admin-Atlasez/issues/407)と[`ADMIN_D1_RECOVERY.md`](ADMIN_D1_RECOVERY.md)の既存記録を読み直し、P0-8の証拠と未整備項目を分けた提案資料。Cloudflare設定、D1、R2、Workflowは変更していない。
 
 ## 2026-11-29 所有者判断
 
