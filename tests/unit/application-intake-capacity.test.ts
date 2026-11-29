@@ -70,7 +70,8 @@ describe("application intake capacity", () => {
     expect(source).toContain(
       "FROM atlasez_member_applications WHERE status IN ('new','reviewing')",
     );
-    expect(source).toContain("applicationStatements = [applicationInsert]");
+    expect(source).toContain("const applicationStatements = [");
+    expect(source).toContain("applicationInsert,");
     expect(source).toContain("env.REPORTS.batch(applicationStatements)");
   });
 });

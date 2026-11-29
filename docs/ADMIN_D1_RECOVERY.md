@@ -9,11 +9,20 @@
 - 所有者は日次export、専用R2 bucket `atlasez-admin-d1-backups`、35日保持を承認した。保存先は同じCloudflare Accountで、Cloudflare管理AES-256の保存時暗号化とTLSを使う。別Account災害から独立するbackupではない。
 - GitHub PR用branchに、main限定のWorkflow、固定本番Account/DB ID、SQL integrity/FK検証、R2書込み後のSHA-256/size read-back、成功manifest、26時間超の古いbackup検知を実装中。PRがmainへ入るまでは未運用。
 - R2 `daily/` prefixに、Lifecycle rule ID `atlasez-admin-d1-backups-35-day-expiration`、expiration 35 daysをCloudflare側で設定する必要がある。R2 preflightはD1へ触れず一時markerを同prefixに書き、`HeadObject`の`x-amz-expiration`がこのrule IDと35日の期間を示さない限り失敗する。Cloudflareは期限時刻から通常24時間以内に削除すると説明しているため、保存期間は35日+最大約24時間となり得る（[R2 object lifecycle](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)）。Lifecycle設定はbucket-level操作なので、GitHub Actionsへ管理用R2書込権限は与えない。
-- Workflow、R2 bucket/lifecycle、R2資格情報、Cloudflare D1 Write API token、GitHub Environmentはまだ本番に作成・設定していない。scheduleと手動exportは既定で無効。本番export/restore、migration、D1設定変更は実施していない。
+- Workflow、R2 bucket/lifecycle、R2資格情報、Cloudflare D1 Write API token、GitHub Environmentはまだ本番に作成・設定していない。scheduleと手動exportは既定で無効。定期本番export/restore、追加migration、D1設定変更は実施していない。
 - 26時間超チェックはGitHub Actions runを失敗させる設計で、運営者への通知先・通知受信は未設定/未実証。担当者と代理、RPO/RTO、隔離restore演習も未確定。
 - Exportを有効化する前に、所有者はD1 Write権限のToken発行と、export中に両サイトのqueryが一時停止する可能性を個別に承認する。既存のCloudflare read-only deployment tokenを流用しない。R2 bucket/lifecycle・資格情報・Environmentを用意して、非exportのR2 preflightが通るまでD1 tokenをActions secretへ登録しない。
 
-## 現行確認（2026-10-12）
+## 2026-11-28 本番migration 0141の実施記録
+
+- 固定Account/本番D1を明示したremote migration listでは、適用前の未適用migrationは `0141_application_intake_reconciliation.sql` のみ。0144は適用済みだった。
+- 適用前に本番D1をFileVault有効の端末上の所有者限定ディレクトリへexportした。SQLは7,778,600 bytes、99 tables、SHA256 `f5b2457585a6ac2d9ee217b76bd7e02bd2ccb494a0f8dfd8396732c03e89ebdd`。export検証器はintegrity `ok`、foreign key violation 0を報告した。
+- exportを別の隔離SQLiteへ実復元し、整合性と外部キーを検査してから0141を適用した。applications、email deliveries、archive requestsの行数、0144のmigration履歴、通知先backfill、JSON、index、受付照合markerを集計で確認し、すべて合格した。レコード値は表示・記録していない。
+- D1所有者の明示承認後、固定本番D1へ0141を適用。直後のremote migration listは `No migrations to apply!`。read-backでは0141/0144と対象indexが存在し、marker、invalid JSON、missing backfillはいずれも0だった。
+- exportと隔離復元ファイルは所有者限定の暗号化ローカル領域に保持している。受入完了までは削除せず、リポジトリ・Issueへ添付しない。この一回のmigration backupは定期backup、独立保管、RPO/RTOまたは全体復旧演習の達成を示さない。
+- 本番Workerのdeploy、Route変更、Time Travel restoreは行っていない。PR #649のコードはまだmainへmergeしていない。
+
+## 2026-10-12時点の確認（履歴）
 
 - 対象main SHA: `e63ab8b8ecca0dbe042e982fc19e9c3dffc7e370`。
 - 固定Accountを明示したremote migration listは `No migrations to apply!`。migration適用はしていない。

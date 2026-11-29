@@ -91,7 +91,7 @@ function seed(
     db.prepare(
       `INSERT INTO editorial_article_catalog
       (path,identity_key,repository,locale,subject,category,slug,source_article_id,title,document_id,last_seen_at,registered_at,registered_by,registration_method)
-      VALUES (?,?,'Atlasez/Admin-Atlesez','ja','mathematics','ring-theory',?,?,?,?,'2026-09-01T00:00:00Z',?,'registrar@example.com','legacy-backfill')`,
+      VALUES (?,?,'Atlasez/Admin-Atlasez','ja','mathematics','ring-theory',?,?,?,?,'2026-09-01T00:00:00Z',?,'registrar@example.com','legacy-backfill')`,
     ).run(
       `src/content/articles/jpn/mathematics/ring-theory/${slug}.md`,
       options.catalogIdentity ?? identity,
@@ -119,7 +119,7 @@ function preflightExport(id: string) {
     INSERT INTO editorial_documents(id,source_article_id,subject,category,locale,slug,title,concept_id,created_by,updated_by,created_at,updated_at)
     VALUES ('${id}','source-preflight','mathematics','overview','ja','preflight','検証原稿','math.overview.preflight','actor@example.com','actor@example.com','2026-08-30T00:00:00Z','2026-09-01T00:00:00Z');
     INSERT INTO editorial_article_catalog(path,identity_key,repository,locale,subject,category,slug,source_article_id,title,document_id,last_seen_at)
-    VALUES ('src/content/articles/jpn/mathematics/ring-theory/preflight.md','ja/mathematics/ring-theory/preflight','Atlasez/Admin-Atlesez','ja','mathematics','ring-theory','preflight','source-preflight','検証原稿','${id}','2026-09-01T00:00:00Z');`;
+    VALUES ('src/content/articles/jpn/mathematics/ring-theory/preflight.md','ja/mathematics/ring-theory/preflight','Atlasez/Admin-Atlasez','ja','mathematics','ring-theory','preflight','source-preflight','検証原稿','${id}','2026-09-01T00:00:00Z');`;
 }
 
 function runBackfillFixture(sql: string, extraArguments: string[] = []) {
@@ -176,7 +176,7 @@ function legacySnapshotSql(creatorApplied = false, legacyApplied = false) {
     sql += `INSERT INTO editorial_documents(id,source_article_id,subject,category,locale,slug,title,concept_id,created_by,updated_by,created_at,updated_at)
       VALUES (${sqlString(id)},${sqlString(`source-${slug}`)},'mathematics','ring-theory','ja',${sqlString(slug)},'運営原稿','math.ring-theory.fixture','actor@example.com','editor@example.com','2026-08-31T00:00:00Z','2026-09-01T00:00:00Z');
       INSERT INTO editorial_article_catalog(path,identity_key,repository,locale,subject,category,slug,source_article_id,title,document_id,last_seen_at)
-      VALUES (${sqlString(`src/content/articles/ja/mathematics/ring-theory/${slug}.md`)},${sqlString(identity)},'Atlasez/Admin-Atlesez','ja','mathematics','ring-theory',${sqlString(slug)},${sqlString(`source-${slug}`)},'運営原稿',${sqlString(id)},'2026-09-01T00:00:00Z');`;
+      VALUES (${sqlString(`src/content/articles/ja/mathematics/ring-theory/${slug}.md`)},${sqlString(identity)},'Atlasez/Admin-Atlasez','ja','mathematics','ring-theory',${sqlString(slug)},${sqlString(`source-${slug}`)},'運営原稿',${sqlString(id)},'2026-09-01T00:00:00Z');`;
   }
   sql += legacyImports.map((entry) => legacyDocumentSql(entry)).join("\n");
   if (creatorApplied)

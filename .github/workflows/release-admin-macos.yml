@@ -98,7 +98,7 @@ jobs:
           printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | \
             "$RUNNER_TEMP/sparkle/bin/generate_appcast" \
               --ed-key-file - \
-              --download-url-prefix "https://github.com/Atlasez/Admin-Atlesez/releases/download/${RELEASE_TAG}/" \
+              --download-url-prefix "https://github.com/Atlasez/Admin-Atlasez/releases/download/${RELEASE_TAG}/" \
               --embed-release-notes \
               "$appcast_dir"
           cp "$appcast_dir/appcast.xml" "$archive_dir/appcast.xml"
@@ -117,7 +117,7 @@ jobs:
           set -euo pipefail
           version="${RELEASE_TAG#admin-v}"
           gh release create "$RELEASE_TAG" \
-            --repo Atlasez/Admin-Atlesez \
+            --repo Atlasez/Admin-Atlasez \
             --title "Atlasez運営 $version" \
             --notes-file dist-macos/release/Atlasez-Admin-Mac.md \
             --latest \

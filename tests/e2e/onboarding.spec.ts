@@ -130,6 +130,7 @@ for (const applications of [
   test(`会員の応募状況にポータルへの入口を表示する（応募履歴${applications.length}件）`, async ({
     page,
   }) => {
+    await mockOpenApplicationIntake(page);
     await page.route("**/api/applicant/me", (route) =>
       route.fulfill({
         json: {

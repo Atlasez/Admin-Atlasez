@@ -1,16 +1,16 @@
 # ADMIN配信をWorkers Buildsへ統一する切替記録（履歴文書）
 
-> この文書の「提案」時点の状態は現在のCloudflare接続状態ではない。2026-10-12時点ではWorkers Buildsが接続済みで、Issue [#509](https://github.com/Atlasez/Admin-Atlesez/issues/509)に記録された最新BuildはDeploy段階のWorkers Routes権限エラーで失敗している。一方、公開build-infoと固定Workerの現行Versionはmain SHAと一致すると同Issueに記録されている。現行状態の一次記録はIssue #509と本書の実運用監査記録を参照し、古い表を現在の状態として使わない。
+> この文書の「提案」時点の状態は現在のCloudflare接続状態ではない。2026-10-12時点ではWorkers Buildsが接続済みで、Issue [#509](https://github.com/Atlasez/Admin-Atlasez/issues/509)に記録された最新BuildはDeploy段階のWorkers Routes権限エラーで失敗している。一方、公開build-infoと固定Workerの現行Versionはmain SHAと一致すると同Issueに記録されている。現行状態の一次記録はIssue #509と本書の実運用監査記録を参照し、古い表を現在の状態として使わない。
 
 ## 現状と適用範囲
 
 ユーザーが今回指定したAGENTS.mdは、通常配信をCloudflare Workers Buildsに限定している。一方、作業開始時のmainの`ADMIN_DEPLOYMENT_POLICY.md`、`ADMIN_CHANGE_WORKFLOW.md`、`DEPLOYMENT.md`、`ADMIN_KNOWLEDGE_BASE.md`と`deploy-admin-from-github.yml`はGitHub Actions配信を定めていた。このPRではユーザー指定を優先し、文書とWorkflowを一組としてWorkers Buildsへ統一する。ローカルの変更をmain反映済みと扱わない。
 
-この文書は切替案であり、配信設定の変更・接続保存・本番migration・本番デプロイを実行した記録ではない。接続画面で`Atlasez/Admin-Atlesez`と`main`が候補に表示されたことは、接続成功やBuildの動作確認を意味しない。
+この文書は切替案であり、配信設定の変更・接続保存・本番migration・本番デプロイを実行した記録ではない。接続画面で`Atlasez/Admin-Atlasez`と`main`が候補に表示されたことは、接続成功やBuildの動作確認を意味しない。
 
 | 対象               | 固定値                                                     |
 | ------------------ | ---------------------------------------------------------- |
-| GitHub正本         | `Atlasez/Admin-Atlesez` / `main`                           |
+| GitHub正本         | `Atlasez/Admin-Atlasez` / `main`                           |
 | Cloudflare Account | `812021e62fa20465950b61be55dfe064`                         |
 | Worker / config    | `atlasez-admin` / `wrangler.admin.jsonc`                   |
 | Production URL     | `https://admin.atlasez.org`                                |
@@ -23,7 +23,7 @@
 
 1. 運用文書、AGENTS.md、Actions deploy workflow、配信検証workflow、設定検証の関連テストを変更するPRを作り、CI成功・レビュー完了を確認する。Workers Buildsのみを通常経路とすることと、監査だけのworkflowを残すことを明記する。
 2. **レビュー済みの検証専用Workflowをmainへ反映し、GitHub Actionsの本番deployを先に停止する。** Workflow変更だけでは旧定義で開始済みのrunは停止しない。待機中・実行中の本番deployを別途停止し、run ID・終了状態と本番Versionが変わっていないことを記録する。読み取り専用のCloudflare監査workflowは継続する。停止前にWorkers Buildsを接続しない。
-3. 固定WorkerのGit接続を設定する。repositoryを`Atlasez/Admin-Atlesez`、Production branchを`main`、root directoryをリポジトリルートに固定する。他branchの自動配信・Preview配信を有効にしない。
+3. 固定WorkerのGit接続を設定する。repositoryを`Atlasez/Admin-Atlasez`、Production branchを`main`、root directoryをリポジトリルートに固定する。他branchの自動配信・Preview配信を有効にしない。
 4. 設定保存前にAccount、Worker、repository、branch、コマンド、既存bindings・varsの維持をレビューする。接続保存だけで完了にしない。
 5. migrationの前提を満たしたレビュー済みmain commitで最初のBuildを監視する。Buildが開始しない・内部エラー・CI失敗・SHA不一致なら停止理由をPR/Issueへ記録し、そのまま配信を止める。
 
@@ -63,7 +63,7 @@ local緊急例外用の`npm run deploy:admin`をWorkers BuildsのDeploy command�
 次を同じ記録に残す。ログは秘密情報を除いて保存する。
 
 1. レビュー済みmain SHA、GitHub CI、Workers Buildsのrun ID・checkout SHA・成功時刻。
-2. `https://admin.atlasez.org/build-info.json`のrepository=`Atlasez/Admin-Atlesez`、ref=`main`、target=`admin`、commitと対象main SHAの一致。
+2. `https://admin.atlasez.org/build-info.json`のrepository=`Atlasez/Admin-Atlasez`、ref=`main`、target=`admin`、commitと対象main SHAの一致。
 3. CloudflareのWorker=`atlasez-admin`、Version ID、Deployment時刻、対象Versionの100%配信。
 4. 認証済みChromeでログイン・ポータル・メンバー用タスク・カレンダー・マイページ・管理画面と今回の対象画面。対象プロジェクト責任者と通常メンバーの権限境界を確認する。
 

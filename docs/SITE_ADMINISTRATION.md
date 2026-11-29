@@ -21,7 +21,7 @@
 CI成功後に正しいCloudflare Workerへデプロイします。
 本番のWorkerと復旧手順は[ADMIN_KNOWLEDGE_BASE.md](ADMIN_KNOWLEDGE_BASE.md)を正本とします。
 
-公開サイトとADMINは、それぞれの正本repositoryの`main`をProduction branchに固定したCloudflare Workers Buildsから通常配信します。ADMINの`.github/workflows/deploy-admin-from-github.yml`は検証専用で、GitHub `production` EnvironmentもCloudflareへの書込権限も持ちません。2026-10-12時点ではADMIN Workers BuildsのDeploy復旧がIssue [#509](https://github.com/Atlasez/Admin-Atlesez/issues/509)で進行中です。復旧の確認前にPR mergeやローカルbuildを本番反映済みと扱わず、手動Deploy経路も作りません。固定値・停止条件は[ADMINデプロイ運用方針](ADMIN_DEPLOYMENT_POLICY.md)を参照してください。
+公開サイトとADMINは、それぞれの正本repositoryの`main`をProduction branchに固定したCloudflare Workers Buildsから通常配信します。ADMINの`.github/workflows/deploy-admin-from-github.yml`は検証専用で、GitHub `production` EnvironmentもCloudflareへの書込権限も持ちません。2026-10-12時点ではADMIN Workers BuildsのDeploy復旧がIssue [#509](https://github.com/Atlasez/Admin-Atlasez/issues/509)で進行中です。復旧の確認前にPR mergeやローカルbuildを本番反映済みと扱わず、手動Deploy経路も作りません。固定値・停止条件は[ADMINデプロイ運用方針](ADMIN_DEPLOYMENT_POLICY.md)を参照してください。
 
 ```text
 編集者がファイルを変更
@@ -43,7 +43,7 @@ CI成功後に正しいCloudflare Workerへデプロイします。
 
 | 対象                           | 必要な権限               | 用途                                                   |
 | ------------------------------ | ------------------------ | ------------------------------------------------------ |
-| GitHub `Atlasez/Admin-Atlesez` | Write以上                | ブランチ、PR、Issue、マージ                            |
+| GitHub `Atlasez/Admin-Atlasez` | Write以上                | ブランチ、PR、Issue、マージ                            |
 | GitHubリポジトリ設定           | Admin                    | ブランチ保護、Actions、共同管理者の追加                |
 | Cloudflare                     | 担当作業に必要な最小権限 | Builds/Versionの確認。設定変更は管理者が承認範囲で実施 |
 | 独自ドメイン管理サービス       | DNS編集権限              | ドメイン更新、DNS変更                                  |
@@ -68,8 +68,8 @@ CI成功後に正しいCloudflare Workerへデプロイします。
 使用します。
 
 ```bash
-git clone https://github.com/Atlasez/Admin-Atlesez.git
-cd Admin-Atlesez
+git clone https://github.com/Atlasez/Admin-Atlasez.git
+cd Admin-Atlasez
 npm ci
 npm run dev
 ```

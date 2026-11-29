@@ -198,7 +198,7 @@ async function createDraftPr(args) {
       "pr",
       "create",
       "--repo",
-      "Atlasez/Admin-Atlesez",
+      "Atlasez/Admin-Atlasez",
       "--draft",
       "--base",
       "main",
