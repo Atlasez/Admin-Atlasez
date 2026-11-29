@@ -619,7 +619,9 @@ describe("admin logout contract", () => {
         }
         return statement;
       };
-      const params = new URLSearchParams({ application: testUuid() });
+      const params = new URLSearchParams({
+        application: "12345678-1234-4234-8234-123456789abc",
+      });
       if (project) params.set("project", project);
       const response = await worker.fetch(
         loggedInRequest(`/admin/application-interview/?${params}`),
