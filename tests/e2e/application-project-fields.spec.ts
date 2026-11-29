@@ -128,6 +128,9 @@ for (const width of [1280, 390]) {
       );
       await expect(page.locator(".privacy-notice")).toContainText("180日");
       await expect(page.locator(".privacy-notice")).toContainText(
+        "応募記録をDiscordへ転送しません",
+      );
+      await expect(page.locator(".privacy-notice")).toContainText(
         "応募を送信しない場合",
       );
 
