@@ -198,7 +198,7 @@
       "name": "atlasez01",
       "config": "wrangler.jsonc",
       "production": {
-        "id": "5249e1a2-ced1-4f34-a139-24f382153392",
+        "id": "6a431ddb-d3f9-40a4-a94e-61e4d8fac845",
         "source": "wrangler",
         "strategy": "percentage",
         "author_email": "ukyoukay0@gmail.com",
@@ -208,29 +208,13 @@
         },
         "versions": [
           {
-            "version_id": "9c6f9f88-a858-4dc1-8f1e-d0f8d9899dd6",
+            "version_id": "b0538477-bebe-47b2-b2d2-86a5da35f78b",
             "percentage": 100
           }
         ],
-        "created_on": "2026-11-26T13:50:45.466928Z"
+        "created_on": "2026-11-29T18:07:43.983482Z"
       },
       "recentDeployments": [
-        {
-          "id": "68318342-f86d-456f-a791-2fbb66f5a442",
-          "source": "wrangler",
-          "strategy": "percentage",
-          "author_email": "atlasez.adm@gmail.com",
-          "annotations": {
-            "workers/triggered_by": "deployment"
-          },
-          "versions": [
-            {
-              "version_id": "b7fbdb1e-71f1-432a-a1a8-d9400351a280",
-              "percentage": 100
-            }
-          ],
-          "created_on": "2026-09-03T08:16:24.883248Z"
-        },
         {
           "id": "d66c0b41-d942-42c9-bf2b-fb53c81100dc",
           "source": "wrangler",
@@ -376,15 +360,32 @@
             }
           ],
           "created_on": "2026-11-26T13:50:45.466928Z"
+        },
+        {
+          "id": "6a431ddb-d3f9-40a4-a94e-61e4d8fac845",
+          "source": "wrangler",
+          "strategy": "percentage",
+          "author_email": "ukyoukay0@gmail.com",
+          "annotations": {
+            "workers/message": "",
+            "workers/triggered_by": "deployment"
+          },
+          "versions": [
+            {
+              "version_id": "b0538477-bebe-47b2-b2d2-86a5da35f78b",
+              "percentage": 100
+            }
+          ],
+          "created_on": "2026-11-29T18:07:43.983482Z"
         }
       ],
       "buildInfo": {
         "url": "https://atlasez.org/build-info.json",
         "status": 200,
-        "sha": "9eb801ca86eab67f5a6c51212f9ff7d8fc43e46e",
+        "sha": "6252f44fd074be8e069c168fae315055d34bfcd8",
         "ref": "main",
         "target": null,
-        "builtAt": "2026-11-26T13:49:59.150Z"
+        "builtAt": "2026-11-29T18:07:11.705Z"
       }
     }
   ]
