@@ -2,26 +2,35 @@
 
 作成日: 2026-11-03 JST
 
-状態: **stagingの受付停止・再開表示とmemberログインは実測済み。実運用・本番公開は未承認**。このチェックリストは運営判断と隔離環境の準備票であり、実ユーザーへの通知・本番変更を許可するものではない。
+状態: **stagingの受付停止・再開表示、応募者ログイン、応募者/審査者のproject境界は実測済み。実運用・本番公開は未承認**。このチェックリストは運営判断と隔離環境の準備票であり、実ユーザーへの通知・本番変更を許可するものではない。
 
 ## 2026-11-29 所有者判断の追記
 
 - 初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、採用/不採用確定済み応募行の最終更新から180日保持、同一Accountの専用R2への日次backup・35日保持を所有者が承認しました。決定詳細は[運営決定票](ADMIN_OPERATIONAL_DECISIONS.md)を参照してください。
-- 承認内容だけでは募集開始の許可になりません。主担当・代理氏名、連絡/障害通知先、staging用reviewer合成ID、R2 bucket/lifecycle・credentials、D1 Write権限とexport中のquery停止影響、isolated restore記録は未完了です。
-- staging applicant合成アカウントのメールアドレスは安全なsecret store/owner-controlled台帳で管理し、このrepositoryには記録しません。manager/reviewer用の別合成Googleアカウントを新規作成してメールアドレスだけ共有する方針が選ばれましたが、そのメールアドレスは未受領です。パスワードや実利用者のアカウントは受け取りません。
+- 承認内容だけでは募集開始の許可になりません。主担当・代理氏名、連絡/障害通知先、残る個人情報の扱い、R2 bucket/lifecycle・credentials、D1 Write権限とexport中のquery停止影響、isolated restore記録は未完了です。
+- staging applicant/manager用Google identityはownerから提供され、staging allowlistへ登録済みです。実際のメールアドレス、パスワード、OAuth tokenはsecret store/owner-controlled台帳にだけ保持し、このrepositoryには記録しません。
+
+## 2026-11-30 staging OAuth・project境界の受入
+
+- staging専用allowlistに登録した応募者/memberと審査者のidentityで、Google OAuthをそれぞれ実行しました。ログイン後の応募者画面に既存の合成応募を表示し、再送信や更新はしていません。
+- 審査者identityでは `/admin/applications/?project=atlas` を開き、Atlasの合成応募一覧を確認しました。応募内容・審査状態は変更していません。
+- 同じ審査者identityで `/admin/applications/?project=seminar-platform` を直接開くと、project memberではない旨の拒否応答となり、応募一覧は表示されませんでした。
+- 応募者/member identityで `/admin/applications/?project=atlas` を直接開くと、同じくproject memberではない旨の拒否応答となり、応募一覧は表示されませんでした。
+- この受入はChrome上で2 identityを順次サインインして行った。`scripts/verify-staging-oauth-roles.mjs` が作る独立Playwright contextsでの自動受入、APIのHTTP statusを含む機械判定、審査の確定操作は未実施。応募・プロフィール・審査行の更新、メール、Discordは行っていません。
+- account chooserに表示されたアカウント情報やOAuth URL/state、応募者の個人情報は証跡へ保存していません。staging Worker/D1、Build/Versionの基準と正確な残件は以下の2026-11-29記録を参照してください。
 
 ## 2026-11-29 main/prod基準と最新staging受入結果
 
 - 最新main `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はPR #655としてmerge済み。CI success、Workers Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、固定Worker `atlasez-admin` Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` の100%配信、公開build-info SHA、認証済みChrome主要画面を照合済み。
-- PR #649の実装コードcommit `5af077840290b6109def7f41863169aa6093fba0` は未merge・Draft。exact-head CI run [46248553740](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46248553740) とmacOS run [46248553757](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46248553757) は成功。PRレビューは未提出。head追加前のローカル検証では `verify:deploy-config`、`check`、lint、unit tests、format、ADMIN build、build-info SHA一致を通過済み。その後の変更はこの運用記録のみ。
+- PR #649はopen・非Draft・未merge。最新PR head `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のCI run [46264651889](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651889) とmacOS run [46264651838](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651838) は成功。実装コードは `5af077840290b6109def7f41863169aa6093fba0` でstaging build済み。その後のPR head更新は運用記録のみ。PRレビューは未提出。
 - 最新staging code build [`8dbef64c-3952-425e-87c5-fd7ef8585792`](https://dash.cloudflare.com/812021e62fa20465950b61be55dfe064/workers/services/view/atlasez-admin-release-staging/production/builds/8dbef64c-3952-425e-87c5-fd7ef8585792) はbranch `codex/staging-intake-649`、SHA `5af077840290b6109def7f41863169aa6093fba0`。Build guard・Build・Deployは成功し、Worker Version `8f69b110` は100% Ready。公開build-infoのrepository/commitは一致し、Workers Builds上の`ref`は`unknown`。branchはCloudflare Build recordで確認した。
 - staging専用D1 `atlasez-admin-release-staging-reports` (`437fd386-26a0-4fbc-9ad8-12358ef1dcc3`) のbindingは維持。今回のBuildや受付switch操作でmigrationは適用していない。stagingは`ATLASEZ_STAGING_MODE=true`、email/Discord delivery disabled、Cron triggerなし。
 - staging member用synthetic Google loginで応募者ページを表示。既存の合成応募を保持し、再送信・変更していない。受付を `open → paused → open` とし、pause Version `e3d02b2b`、restore後のactive Version `c5d0f6b6` をread-back。active Versionは2026-11-29 09:57:49 UTCにDashboardから配信され、100% Ready。最終runtime値は`open`。
 - pause中、公開 `/api/public/application-intake-status` は `{"open":false}`、`/api/public/application-config` は`{"turnstileSiteKey":"","intakeEnabled":false}`を返した。認証済み応募者画面に受付停止案内と既存応募が表示され、新規応募リンクは非表示だった。open復帰後は各APIが`open:true` / `intakeEnabled:true`を返し、応募者画面に新規応募リンクが戻った。
 - pause中の書込API `/api/application-profile`、`/api/apply`、`/api/public/applications` の実POSTによる503/D1不変は未実測。member合成identityには既存応募があるためライブ書込を行わなかった。3経路の503とapplication/profile不更新はコードのテストで確認済み。
-- manager/reviewer用の別staging専用Google identityは未提供。project scope、審査画面/API、memberからの越境拒否は未受入。既存の個人アカウントで代替しない。
+- 2026-11-30に応募者/審査者のstaging OAuthとAtlas応募管理、別project/memberからの直接URL拒否をChromeで確認済み。別contextの自動role script、API HTTP status、審査確定操作は未確認。
 - 本番D1は2026-11-28にmigration 0141をowner approval、所有者限定backup、隔離SQLite restore、remote read-backを経て適用済み。詳細は[ADMIN D1復旧手順](ADMIN_D1_RECOVERY.md)。この一回のmigration backupは日次backupやRPO/RTOを証明しない。
-- 所有者が承認した応募運用値は初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、確定済み応募行は最終更新から180日後に削除。氏名付き担当表/代理、問い合わせ・障害通知先、個人データの残りの対象と公開説明、受付switchの本番手順、RPO/RTO、manager/reviewer identityは未完了。未決定事項への運営案を[運営決定票](ADMIN_OPERATIONAL_DECISIONS.md)に未承認候補として追加。
+- 所有者が承認した応募運用値は初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、確定済み応募行は最終更新から180日後に削除。氏名付き担当表/代理、問い合わせ・障害通知先、個人データの残りの対象と公開説明、受付switchの本番手順、RPO/RTO、日次backup/restore、審査操作のend-to-end確認は未完了。未決定事項への運営案を[運営決定票](ADMIN_OPERATIONAL_DECISIONS.md)に未承認候補として追加。
 - R2の日次backup・35日保持は方針のみ承認済み。bucket/lifecycle/credentials、D1 Write token/一時query停止の個別承認、成功export、隔離restoreは未完了。
 
 ## 実施前の停止条件
@@ -199,9 +208,9 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 ## 現在の準備状況と承認欄
 
 - 現行のrelease stagingは専用Worker `atlasez-admin-release-staging` / D1 `atlasez-admin-release-staging-reports`。Build/Version/応募者memberログインの証拠は上記2026-11-29節と[Build設定実施記録](ADMIN_STAGING_BUILD_SETTINGS_PLAN_2026-11-28.md)を参照する。旧 `atlasez-admin-staging` / `atlasez-admin-staging-reports` の2026-11-04 read-backは履歴であり、release stagingの現在値ではない。
-- 応募者/member用のsynthetic OAuthは成功。manager/reviewer用別identityは未受領・未登録のため、role越境拒否、応募審査操作、manager/reviewer画面/APIは未確認。managerアカウント作成後のメールアドレスはCloudflare allowlistと専用D1 roleへ登録し、secret値やパスワードはrepo/PRに記録しない。
+- 応募者/memberとmanager/reviewerのsynthetic OAuthは成功。manager/reviewer identityはstaging allowlist登録済み。2026-11-30のChrome受入でAtlas応募管理を許可し、別projectおよびmemberからの直接アクセスを拒否することを確認した。独立Playwright contextsでの自動role script、API HTTP status、審査確定操作は未確認。実メールアドレスやsecret値、パスワードはrepo/PRに記録しない。
 - 現行stagingの最終状態は`open`。受付停止・再開の公開APIと認証済みmember画面をliveで確認済み。停止中の3書込APIのlive 503/D1不変は未確認で、memberの既存応募を使った重複・破壊的書込は行わない。
-- PR #649はDraft・未merge。実装コードcommit `5af077840290b6109def7f41863169aa6093fba0` のexact-head CIはsuccess。その後のPR更新は運用記録だけで、code build SHAは同commit。runtime variable変更VersionはDashboard発行。PRレビューは未提出であり、mainへのmerge gateは未達。
+- PR #649はopen・非Draft・未merge。現在のhead `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のCIはsuccess。staging code build SHAは `5af077840290b6109def7f41863169aa6093fba0`、runtime variable変更VersionはDashboard発行。PRレビューは未提出であり、mainへのmerge gateは未達。
 - 実メール到達、Discord実role grant/revoke、role別Chrome受入: **未実施**。stagingではemail/Discord delivery disabled、Cronなし。
 - SQLite/Worker/Mock providerを使う自動試験: 該当するPRのexact-head CIとテスト報告で確認する。これらは実サービス到達の代替ではない。
 - OPSD-01〜09: **一部のみ承認**。OPSD-01の初回返信期限、OPSD-02の応募受付停止閾値、OPSD-03の確定済み応募行180日保持、OPSD-05の日次R2/35日保持方針は所有者承認済み。担当氏名/代理、通知窓口、残る個人データ範囲、D1 Write/export停止影響、RPO/RTO、restore、停止・復旧、Discord、manager role境界などは未承認/未実証。

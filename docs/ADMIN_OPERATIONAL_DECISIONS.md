@@ -1,7 +1,7 @@
 # Atlasez ADMIN 実運用の運営決定票
 
-作成日: 2026-10-13 JST / 更新日: 2026-11-29 JST
-状態: 2026-11-29にサイト所有者が一部運営値を承認。担当者・連絡方法・個人情報の残りの対象範囲・バックアップ実行承認は未決定。
+作成日: 2026-10-13 JST / 更新日: 2026-11-30 JST
+状態: 2026-11-29にサイト所有者が一部運営値を承認。2026-11-30にstagingのrole境界を確認。担当者・連絡方法・個人情報の残りの対象範囲・バックアップ実行承認は未決定。
 
 この文書は、実運用監査でコードや既存文書から推測できなかった運営上の選択を整理する。運営責任者が選択と決定日を記入し、公開説明・運用手順・受入試験に反映する。法令適合性や法的な保存義務は断定せず、必要に応じて専門家に確認する。
 
@@ -13,6 +13,12 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 - **応募データ保持:** 採用/不採用が確定した応募行は最終更新から180日後に削除する既存の対象・起算点を維持する。この承認はプロフィール、未解決応募、運営メモ、記事報告、監査記録へ180日を一律適用するものではない。個人情報期限workerの追加記事報告hash/contact処理は、各データの公開説明・削除範囲が揃うまで無効のままとする。
 - **D1バックアップ案:** 本番 `atlasez-reports` の日次D1 exportを同じCloudflare Accountの専用R2 bucketへ保存し、35日で期限削除する案を承認。R2のCloudflare管理AES-256保存時暗号化/TLSを使用する。これは別Cloudflare Accountに置く独立backupではなく、同一Account喪失・侵害には独立しない。実在bucket、lifecycle、secret、成功export、隔離restoreはまだ確認していない。
 - **未承認/未指定:** 主担当と代理の氏名、問い合わせ/障害通知先、D1 Write API tokenの発行とexportによる一時的query停止影響、RPO/RTO、restore演習の合格値、残りの個人情報データ種類・削除依頼受付先は未確定。所有者承認をこれらの承認へ広げて解釈しない。
+
+## 2026-11-30 staging OAuth受入の記録
+
+- staging専用allowlistに登録した応募者/memberと審査者identityでGoogle OAuthに成功しました。審査者はAtlas応募管理を表示でき、別projectの応募管理は拒否されました。応募者/memberから同じAtlas応募管理への直接アクセスも拒否されました。
+- これはChromeで2 identityを順次利用した画面受入です。独立Playwright contextsによる `scripts/verify-staging-oauth-roles.mjs`、API HTTP statusを含む自動受入、審査の確定操作は未実施です。応募・審査データは変更していません。
+- 実メールアドレス、OAuth URL/state、secret、応募内容は本書に記録していません。stagingの詳細な受入記録は[チェックリスト](ADMIN_MEMBER_INTAKE_STAGING_CHECKLIST.md)を参照してください。
 
 ## 未決定事項への運営案（未承認）
 
@@ -37,7 +43,7 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 | GitHubレビュー承認     | required approving reviewsを必須化・増加しない。現在の設定を維持する。                                                                                                                                               |
 | ADMIN本番配信          | 正本はGitHub main。2026-11-29時点でmain `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はWorker `atlasez-admin` へ100%配信され、Build/Version/build-infoとChrome画面を照合済み。次の変更もWorkers Builds経路だけを使う。 |
 | 本番データ・外部副作用 | 明示承認なしで本番D1・設定・配信、実招待/応募/メール/Discord/記事公開を操作しない。                                                                                                                                  |
-| 隔離受入環境           | release staging Worker/D1と応募者/member用の合成Googleログインを確認済み。manager/reviewer用の別identityとrole境界・審査操作は未検証。                                                                               |
+| 隔離受入環境           | release staging Worker/D1、応募者/memberとmanager/reviewerのGoogleログイン、Atlas限定の閲覧権限、別project/memberからの拒否をChromeで確認済み。審査確定操作と独立Playwright/API自動受入は未検証。                    |
 | PR #529 試作の対象     | XAI試作とポータル試作は開発者だけに限定する。修正PRは通常フローに載せ、本番へは反映しない。                                                                                                                          |
 
 ## 応募受付の手動停止スイッチ — PR #649候補

@@ -1,12 +1,14 @@
 # 実運用開始の受入試験
 
-## 現在の基準点（2026-11-29）
+## 現在の基準点（2026-11-30）
 
 - ADMIN本番の基準mainは `bfded1f4d2c5635cea124d2fb68ed2196772c3cd`。Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、Worker Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` は `atlasez-admin` へ100%配信され、公開build-infoと認証済みChromeの主要画面を照合済みです。
-- PR [#649](https://github.com/Atlasez/Admin-Atlasez/pull/649) は未mergeで、本番Workerには配信していません。stagingは専用Worker/D1を使い、Build `abebebec-31d3-49ba-96d4-5e6595f6c68f`、Version `56afd06e-5679-4cee-98f9-6330ac0504fd` を100%配信。応募者/member用synthetic loginは成功しましたが、manager/reviewer用の別identity、越境拒否、審査操作は未確認です。
-- stagingの受付switch値 `open → paused → open` とVersion read-backは確認済みです。liveの3書込APIが503となりDBを変更しないこと、停止中の応募画面案内は未確認です。
+- PR [#649](https://github.com/Atlasez/Admin-Atlasez/pull/649) はopen・非Draft・未mergeで、本番Workerには配信していません。最新head `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のGitHub CI run [46264651889](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651889) とmacOS run [46264651838](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651838) はsuccess。PRレビューは未提出です。
+- release stagingの候補コードはSHA `5af077840290b6109def7f41863169aa6093fba0`、専用Worker/D1は引き続き分離。2026-11-30にowner提供の審査用Google identityでfresh OAuthを実施し、Atlas応募管理画面へアクセスできること、応募者identityは同画面を拒否されること、審査identityは別projectの応募管理を拒否されることを確認しました。応募行・審査状態の変更、メール、Discord、応募POSTは行っていません。詳細は[stagingチェックリスト](ADMIN_MEMBER_INTAKE_STAGING_CHECKLIST.md)に記録します。
+- stagingの受付switch値 `open → paused → open` とVersion read-backは確認済みです。停止中の3書込APIが実POSTで503となりD1を変更しないことは未確認です。既存の合成応募への重複・破壊的なPOSTは行いません。
 - 所有者承認済み: 初回返信3営業日、未処理10件または最古から3日本営業日で受付停止、確定済み応募行は最終更新から180日保持。同じCloudflare Account内の日次R2 backup・35日保持は方針承認済みですが、R2 bucket・lifecycle・credentials・export・restoreは未構築です。
-- 運営主担当/代理・通知窓口、残る個人データの対象と公開説明、RPO/RTO、本番受付switchの手動停止/再開演習、manager/reviewer用synthetic accountは未完了です。これらを自動テスト成功で代替しません。
+- 運営主担当/代理・通知窓口、残る個人データの対象と公開説明、RPO/RTO、本番受付switchの手動停止/再開演習、審査操作のend-to-end確認、日次R2 backup/restoreは未完了です。これらを自動テスト成功で代替しません。R2案は方針のみ承認済みで、ユーザー指示により実行は保留です。
+- 公開サイトPR [#140](https://github.com/Atlasez/Atlasez01/pull/140) はCI successですがrequired approval 1件が未取得のため、公開privacy policyの更新は未反映です。
 
 対象は監査P0の4〜7。仮利用者は `@atlasez.test`、隔離D1はメモリ内SQLiteで全migrationを適用する。本番の認証方式・権限表・Google認証を検証用に変更しない。プロバイダーを模擬した試験と実到達・本番受入を区別する。
 
