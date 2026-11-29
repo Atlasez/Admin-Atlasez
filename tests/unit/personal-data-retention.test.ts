@@ -45,7 +45,7 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close();
 });
 
-it("keeps application deletion paused until policy approval while routine cleanup continues", async () => {
+it("runs approved application retention alongside routine cleanup", async () => {
   const createDatabase = () => {
     const executed: string[] = [];
     const database = {
@@ -75,7 +75,6 @@ it("keeps application deletion paused until policy approval while routine cleanu
   const scheduled = async (
     database: ReturnType<typeof createDatabase>["database"],
     retentionEnabled?: string,
-    applicationRetentionEnabled?: string,
   ) => {
     const pending: Promise<unknown>[] = [];
     await worker.scheduled(
@@ -85,7 +84,6 @@ it("keeps application deletion paused until policy approval while routine cleanu
         EMAIL_FROM: "Atlasez <noreply@example.test>",
         RESEND_API_KEY: "test-key",
         ADMIN_PERSONAL_DATA_RETENTION_ENABLED: retentionEnabled,
-        ADMIN_APPLICATION_RETENTION_ENABLED: applicationRetentionEnabled,
         ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
       } as never,
       { waitUntil: (promise) => pending.push(promise) },
@@ -106,7 +104,7 @@ it("keeps application deletion paused until policy approval while routine cleanu
     disabled.executed.some((query) =>
       query.includes("DELETE FROM atlasez_member_applications"),
     ),
-  ).toBe(false);
+  ).toBe(true);
   expect(
     disabled.executed.some((query) => query.includes("article_reports")),
   ).toBe(false);
@@ -119,31 +117,17 @@ it("keeps application deletion paused until policy approval while routine cleanu
       articleRetentionEnabled.executed.some((query) =>
         query.includes("DELETE FROM atlasez_member_applications"),
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       articleRetentionEnabled.executed.some((query) =>
         query.includes("article_reports"),
       ),
     ).toBe(true);
 
-    const applicationRetentionEnabledDb = createDatabase();
-    // A previously persisted Worker variable must not resume application
-    // deletion after the migration-free pause is released ahead of this PR.
-    await scheduled(applicationRetentionEnabledDb.database, undefined, "true");
-    expect(
-      applicationRetentionEnabledDb.executed.some((query) =>
-        query.includes("DELETE FROM atlasez_member_applications"),
-      ),
-    ).toBe(false);
-    expect(
-      applicationRetentionEnabledDb.executed.some((query) =>
-        query.includes("article_reports"),
-      ),
-    ).toBe(false);
     expect(info).toHaveBeenCalledWith(
       "personal_data_retention_completed",
       expect.objectContaining({
-        applicationDeletionPaused: true,
+        applicationDeletionPaused: false,
         resolvedApplicationsDeleted: 0,
       }),
     );
@@ -152,7 +136,7 @@ it("keeps application deletion paused until policy approval while routine cleanu
   }
 });
 
-it("preserves terminal applications unless personal-data retention is enabled", async () => {
+it("scheduled retention enables approved terminal application deletion", async () => {
   const db = new DatabaseSync(":memory:");
   databases.push(db);
   db.exec(`

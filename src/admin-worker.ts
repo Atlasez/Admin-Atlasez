@@ -28660,7 +28660,10 @@ export default {
             clearArticleReportData:
               env.ADMIN_PERSONAL_DATA_RETENTION_ENABLED?.trim().toLowerCase() ===
               "true",
-            deleteTerminalApplications: false,
+            // The owner approved the existing 180-day retention for accepted
+            // and rejected application records. Keep unresolved intake repairs
+            // and any unsent delivery protected by the retention predicate.
+            deleteTerminalApplications: true,
           });
           await purgeExpiredEditorialArchives(env, report);
           return result;

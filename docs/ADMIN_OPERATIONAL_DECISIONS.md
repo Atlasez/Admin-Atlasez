@@ -19,6 +19,7 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 - staging専用allowlistに登録した応募者/memberと審査者identityでGoogle OAuthに成功しました。審査者はAtlas応募管理を表示でき、別projectの応募管理は拒否されました。応募者/memberから同じAtlas応募管理への直接アクセスも拒否されました。
 - これはChromeで2 identityを順次利用した画面受入です。独立Playwright contextsによる `scripts/verify-staging-oauth-roles.mjs`、API HTTP statusを含む自動受入、審査の確定操作は未実施です。応募・審査データは変更していません。
 - 実メールアドレス、OAuth URL/state、secret、応募内容は本書に記録していません。stagingの詳細な受入記録は[チェックリスト](ADMIN_MEMBER_INTAKE_STAGING_CHECKLIST.md)を参照してください。
+- PR #649候補では所有者承認済みの180日応募記録保持を定期処理で有効にし、migration 0141のmarker確認に失敗した場合、未解決の受付照合marker、または未送信メールがある応募を削除対象から除外します。これは候補コードと単体テストの変更であり、main/productionへはまだ反映していません。
 
 ## 未決定事項への運営案（未承認）
 
@@ -75,7 +76,7 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 
 **状態: 一部項目のみ所有者承認済み。** 2026-11-29に、採用/不採用の確定済み応募行は最終更新後180日、backupコピーは最大35日とする案が承認された。これはprivacy責任者の全データ承認ではなく、空欄・未選択の項目を承認済みとして扱わない。承認者の役割表示: サイト所有者 / privacy責任者 __________ / 運営責任者 __________ / 次回見直し日 __________。
 
-1. **応募本文・本人プロフィール** — mainの現行cleanupは accepted/rejected かつ `updated_at` が180日より前の応募行を削除する。PR #551は独立flagをdefault-offにし、明示有効時も未送信メールがあれば親行を保護する。
+1. **応募本文・本人プロフィール** — 180日を超えたaccepted/rejected応募行を定期処理で削除する。migration 0141の照合markerが利用可能な場合だけ実行し、未解決の受付照合markerまたは未送信メールがある応募と関連審査/履歴を保護する。プロフィールや独立した運営メモは対象外。
    - **所有者承認:** accepted/rejectedの応募行は最終更新時刻から180日後に削除。プロフィール、未解決応募、その他記録には拡張しない。公開privacy文言と現行cleanup対象を再照合する。その他の対象状態・例外 __________。
 2. **応募メールqueue** — PR #551では`sent`以外のdeliveryがある応募は削除されず、送信済みdeliveryは親応募とともにcascadeする。
    - [ ] 未配信は解決まで保持 [ ] 期限後に送信停止・記録保持 [ ] その他 __________。pending/sending/retry/failedの期限・責任者 __________。
