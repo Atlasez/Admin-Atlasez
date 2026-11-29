@@ -126,6 +126,10 @@ for (const width of [1280, 390]) {
         "href",
         "https://atlasez.org/privacy-policy/",
       );
+      await expect(page.locator(".privacy-notice")).toContainText("180日");
+      await expect(page.locator(".privacy-notice")).toContainText(
+        "応募を送信しない場合",
+      );
 
       for (const extra of [
         "thinking-cafe",
