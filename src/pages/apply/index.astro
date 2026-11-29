@@ -105,6 +105,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
         <button type="submit" data-i18n="submit" disabled>応募を送信</button>
         <output data-result aria-live="polite"></output>
+        <a data-application-status-link href="/applicant/" hidden>応募状況を確認する</a>
       </form>
     </section>
   </main>
@@ -138,6 +139,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         return intakeStatus;
       })
       .catch(() => intakeStatus);
+    let applicationIntakeEnabled = true;
     void userStatusPromise
       .then(({ response, data }) => {
         if (response.ok && authenticatedEmail && data.email) authenticatedEmail.value = data.email;
@@ -174,6 +176,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
     const formLinks = [...page.querySelectorAll<HTMLAnchorElement>("[data-form-link]")];
     const formLoading = form.querySelector<HTMLElement>("[data-form-loading]")!;
     const intakePausedNotice = page.querySelector<HTMLElement>("[data-intake-paused]")!;
+    const applicationStatusLink = form.querySelector<HTMLAnchorElement>("[data-application-status-link]")!;
     const projectForms: Record<string, { title: string; intro: string; article: string; interests: string; message: string; motivation: string; roles: string; articlePlaceholder: string }> = {
       atlas: { title: "学習サイト「アトラス」運営応募", intro: "学習サイト「アトラス」の記事執筆・査読・翻訳・運営に関する応募フォームです。", article: "書いてみたい記事・テーマ", interests: "関心のあるプロジェクト・できること", message: "参加したい理由・自己紹介", motivation: "参加理由（複数ある場合はすべて）", roles: "希望担当（複数ある場合はすべて）", articlePlaceholder: "例：群論の基本概念、英語学習の語源マップ…" },
       "thinking-cafe": { title: "考えるカフェ参加・運営応募", intro: "考えるカフェで扱いたいテーマや、対話の場づくりへの関心をお聞きします。", article: "参加してみたいテーマ", interests: "興味のある対話分野・できること", message: "参加してみたい理由・自己紹介", motivation: "", roles: "", articlePlaceholder: "考えてみたい問いや話し合いたいテーマ" },
@@ -225,6 +228,29 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         control.disabled = disabled || (fieldset === projectFieldset && Boolean(control.closest("[hidden]")));
       }
     };
+    const renderIntakePausedState = () => {
+      if (applicationIntakeEnabled) return;
+      const message = applicationIntakePausedMessage(language.value);
+      formLoading.hidden = true;
+      intakePausedNotice.hidden = false;
+      intakePausedNotice.textContent = message;
+      result.value = message;
+      profileMessage.value = message;
+      formDirectory.hidden = true;
+      basicFieldset.hidden = true;
+      projectFieldset.hidden = true;
+      memberProjectNote.hidden = true;
+      basicNext.hidden = true;
+      submitButton.hidden = true;
+      submitButton.disabled = true;
+      nextProjectButton.disabled = true;
+      setFieldsetDisabled(basicFieldset, true);
+      setFieldsetDisabled(projectFieldset, true);
+      refreshRequiredMarkers();
+      form.dataset.formReady = "true";
+      form.setAttribute("aria-busy", "false");
+    };
+    language.addEventListener("change", renderIntakePausedState);
     const nameOrder = form.querySelector<HTMLSelectElement>("[data-name-order]")!;
     let nameOrderTouched = false;
     const requestedNameOrder = searchParams.get("nameOrder");
@@ -318,14 +344,14 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       const existingMember = ["ONBOARDING", "TUTORIAL", "MEMBER"].includes(stage);
       const markReady = () => {
         formLoading.hidden = true;
-        submitButton.disabled = submitButton.hidden;
+        submitButton.disabled = submitButton.hidden || !applicationIntakeEnabled;
         form.dataset.formReady = "true";
         form.setAttribute("aria-busy", "false");
       };
-      if (!intakeOpen) {
+      if (!intakeOpen || !applicationIntakeEnabled) {
         formLoading.hidden = true;
         intakePausedNotice.hidden = false;
-        intakePausedNotice.textContent = intakeStatusAvailable
+        intakePausedNotice.textContent = !applicationIntakeEnabled || intakeStatusAvailable
           ? applicationIntakePausedMessage(language.value)
           : "受付状況を確認できません。時間をおいてから再度アクセスしてください。";
         formDirectory.hidden = true;
@@ -577,6 +603,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       profileMessage.value = "基本情報を確認できませんでした。入力内容を確認して、もう一度お試しください。";
     });
     const saveBasicProfileAndContinue = async () => {
+      if (!applicationIntakeEnabled) { renderIntakePausedState(); return; }
       if (!basicFieldset.checkValidity()) { basicFieldset.reportValidity(); return; }
       nextProjectButton.disabled = true;
       profileMessage.value = "基本情報を保存中…";
@@ -585,7 +612,11 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       for (const name of ["familyName", "givenName", "middleName", "nickname", "familyNameKana", "givenNameKana", "affiliationEmail", "affiliationType", "institution", "grade", "country", "timezone", "birthDate", "residenceCity", "currentOrganizations"]) fields[name] = fd.get(name) ?? "";
       try {
         const response = await fetch("/api/application-profile", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) });
-        const data = await response.json().catch(() => ({})) as { error?: string };
+        const data = await response.json().catch(() => ({})) as { error?: string; code?: string };
+        if (data.code === "APPLICATION_INTAKE_PAUSED") {
+          applicationIntakeEnabled = false;
+          renderIntakePausedState();
+        }
         if (!response.ok) throw new Error(data.error ?? "基本情報を保存できませんでした。");
         location.assign(`/apply/${encodeURIComponent(projectSlug)}/?nameOrder=${encodeURIComponent(nameOrder.value)}`);
       } catch (error) {
@@ -595,11 +626,12 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
     };
     nextProjectButton.addEventListener("click", () => { void saveBasicProfileAndContinue(); });
     let turnstileToken = "";
-    fetch("/api/public/application-config").then((response) => response.json()).then((config: { turnstileSiteKey?: string }) => { if (!config.turnstileSiteKey) return; const script = document.createElement("script"); script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; script.async = true; script.onload = () => { const turnstile = (window as unknown as { turnstile?: { render: (target: HTMLElement, options: Record<string, unknown>) => void } }).turnstile; turnstile?.render(slot, { sitekey: config.turnstileSiteKey, callback: (token: string) => { turnstileToken = token; }, "expired-callback": () => { turnstileToken = ""; } }); }; document.head.append(script); }).catch(() => undefined);
+    fetch("/api/public/application-config").then((response) => response.json()).then((config: { turnstileSiteKey?: string; intakeEnabled?: boolean }) => { if (config.intakeEnabled === false) { applicationIntakeEnabled = false; renderIntakePausedState(); } if (!config.turnstileSiteKey) return; const script = document.createElement("script"); script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; script.async = true; script.onload = () => { const turnstile = (window as unknown as { turnstile?: { render: (target: HTMLElement, options: Record<string, unknown>) => void } }).turnstile; turnstile?.render(slot, { sitekey: config.turnstileSiteKey, callback: (token: string) => { turnstileToken = token; }, "expired-callback": () => { turnstileToken = ""; } }); }; document.head.append(script); }).catch(() => undefined);
     let isSubmitting = false;
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!directProjectScreen) { await saveBasicProfileAndContinue(); return; }
+      if (!applicationIntakeEnabled) { renderIntakePausedState(); return; }
       if (isSubmitting) return;
       isSubmitting = true;
       submitButton.disabled = true;
@@ -629,7 +661,21 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ...fields, turnstileToken }),
         });
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+        if (data.code === "APPLICATION_INTAKE_PAUSED") {
+          isSubmitting = false;
+          applicationIntakeEnabled = false;
+          renderIntakePausedState();
+          return;
+        }
+        if (response.status === 409 && data.code === "APPLICATION_ALREADY_EXISTS") {
+          location.assign("/applicant/?submission=already-received");
+          return;
+        }
+        if (data.code === "APPLICATION_RESULT_UNCONFIRMED" || data.code === "APPLICATION_SETUP_REQUIRES_REVIEW") {
+          location.assign("/applicant/?submission=check");
+          return;
+        }
         if (!response.ok)
           throw new Error(
             data.error ??
@@ -638,9 +684,17 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         result.value = submittedLanguage === "en" ? "Your application has been received." : "応募を受け付けました。";
         location.assign("/applicant/");
       } catch (error) {
-        result.value = error instanceof Error ? error.message : "送信できませんでした。";
+        if (error instanceof TypeError) {
+          result.value = submittedLanguage === "en"
+            ? "We could not confirm the submission result. Check your application status before submitting again."
+            : "送信結果を確認できませんでした。再送前に応募状況をご確認ください。";
+          applicationStatusLink.hidden = false;
+          applicationStatusLink.textContent = submittedLanguage === "en" ? "Check application status" : "応募状況を確認する";
+        } else {
+          result.value = error instanceof Error ? error.message : "送信できませんでした。";
+        }
         isSubmitting = false;
-        submitButton.disabled = false;
+        submitButton.disabled = !applicationIntakeEnabled;
       }
     });
   }

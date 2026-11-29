@@ -3,8 +3,8 @@ import Holidays from "date-holidays";
 export const APPLICATION_INTAKE_MAX_UNRESOLVED = 10;
 export const APPLICATION_INTAKE_MAX_OLDEST_AGE_BUSINESS_DAYS = 3;
 export const APPLICATION_INTAKE_INSERT_SQL = `INSERT INTO atlasez_member_applications
-  (id,name,email,affiliation_email,family_name,given_name,middle_name,nickname,family_name_kana,given_name_kana,form_language,interests,message,status,created_at,updated_at,project_slug,project_answers,affiliation_type,institution,grade,country,timezone,desired_subjects,article_ideas,discord_user_id,availability_note,birth_date,residence_city,current_organizations,referral_source,motivation_reasons,desired_roles,interview_availability,applicant_questions)
-  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?, 'new',?,?,?,?,?,?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?
+  (id,name,email,affiliation_email,family_name,given_name,middle_name,nickname,family_name_kana,given_name_kana,form_language,interests,message,status,created_at,updated_at,project_slug,project_answers,affiliation_type,institution,grade,country,timezone,desired_subjects,article_ideas,discord_user_id,availability_note,birth_date,residence_city,current_organizations,referral_source,motivation_reasons,desired_roles,interview_availability,applicant_questions,operator_notification_recipients_json,intake_reconciliation_required)
+  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?, 'new',?,?,?,?,?,?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,1
   WHERE NOT EXISTS (
     SELECT 1 FROM atlasez_member_applications
     WHERE lower(email)=lower(?) AND project_slug=? AND status IN ('new','reviewing')

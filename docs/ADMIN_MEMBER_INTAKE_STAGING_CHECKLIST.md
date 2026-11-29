@@ -10,13 +10,14 @@
 - 承認内容だけでは募集開始の許可になりません。主担当・代理氏名、連絡/障害通知先、staging用reviewer合成ID、R2 bucket/lifecycle・credentials、D1 Write権限とexport中のquery停止影響、isolated restore記録は未完了です。
 - staging applicant合成アカウントのメールアドレスは安全なsecret store/owner-controlled台帳で管理し、このrepositoryには記録しません。manager/reviewer用の別合成Googleアカウントを新規作成してメールアドレスだけ共有する方針が選ばれましたが、そのメールアドレスは未受領です。パスワードや実利用者のアカウントは受け取りません。
 
-## 2026-11-12 最新mainとの照合
+## 2026-11-29 最新main・本番・stagingの照合
 
-- 最新ADMIN mainは `a68580307ded9ee808db6962b72c932ca3b764cc`（PR #546 merge commit）です。main CI run [43144282819](https://github.com/Atlasez/Admin-Atlesez/actions/runs/43144282819) と読み取り専用ADMIN build検証 [43144997089](https://github.com/Atlasez/Admin-Atlesez/actions/runs/43144997089) はsuccess。
-- 本番D1のread-only ledgerでは `0134_seminar_platform.sql`、`0135_seminar_public_catalog.sql`、`0136_seminar_operations_project.sql`を確認しました。応募処理用の#545 migrationは番号衝突を避けて `0137_application_intake_reconciliation.sql`へ変更済みで、本番には未適用です。backup、restore、migration applyは行っていません。
-- staging D1の最後のread-only確認は2026-11-04で、その時点の候補0134までpendingなしでした。この結果は現在のmainや0137の適用を証明しません。新しいread-only照合が終わるまでSTG試験のmigration前提は未確認とします。
-- 最新mainのCloudflare checkはhead SHA `a68580307ded9ee808db6962b72c932ca3b764cc`に紐づくWorkers Build ID `77823226-e8c4-4b3f-8e94-968fdf093b29` / Version `23d5ffbe-1304-4e79-821c-8aad0feaf39a` をsuccessとして記録しました。読み取り専用Deployment同期 [run 43145687927](https://github.com/Atlasez/Admin-Atlesez/actions/runs/43145687927) は同Versionが固定Worker `atlasez-admin` に100%配信、Deployment `1fe8f19b-5fa9-4ace-aad8-300be9bf37ff`、2026-11-12 02:58:13 UTCを記録し、公開build-info SHA `a68580307ded9ee808db6962b72c932ca3b764cc` と一致しました。WranglerのSource表示はUnknownですが、このBuild check・Version・100% Deployment・build-infoの対応で現在mainのprovenanceを照合しています。
-- PR #546は `a68580307ded9ee808db6962b72c932ca3b764cc` としてmerge済みです。#545は0137のbackup・互換性・別途承認済みmigration/事後read-only確認が未達のためmergeしません。#547はこのmainに追従後、exact-head CIとmerge後の配信監査を行います。
+- 最新main `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はPR #655としてmerge済み。CI success、Workers Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、固定Worker `atlasez-admin` Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` の100%配信、公開build-info SHA、認証済みChrome主要画面を照合済み。
+- PR #649 head `9246baac911d93e5d8e3f280bf40e170d5207a3a` は未merge。staging runtime candidate `f02421d4cadacc0f8043950e276de368558d86d8` はrelease staging Worker `atlasez-admin-release-staging`、専用D1 `atlasez-admin-release-staging-reports` で検証。Build `abebebec-31d3-49ba-96d4-5e6595f6c68f`、Version `56afd06e-5679-4cee-98f9-6330ac0504fd` はBuild/Deploy success、100% Ready、build-info SHA一致。migrationは自動適用していない。
+- release stagingで応募者/member用のsynthetic Google loginが成功し、既存Atlas応募状態を確認。manager/reviewer用の別identityはまだ作成・許可されておらず、role境界・審査操作は未確認。応募受付switchの `open → paused → open` とVersion read-backは確認済みだが、3書込APIのlive 503/DB不更新、停止フォーム表示は未確認。
+- 本番D1は2026-11-28にmigration 0141をowner approval、所有者限定backup、隔離SQLite restore、remote read-backを経て適用済み。詳細は[ADMIN D1復旧手順](ADMIN_D1_RECOVERY.md)。この一回のmigration backupは日次backupやRPO/RTOを証明しない。
+- 所有者が承認した応募運用値は初回返信3営業日、未処理応募10件または最古応募3日本営業日で受付停止、確定済み応募行は最終更新から180日後に削除。氏名付き担当表/代理、問い合わせ・障害通知先、個人データの残りの対象と公開説明、受付switchの本番演習、RPO/RTO、manager/reviewer identityは未完了。
+- R2の日次backup・35日保持は方針のみ承認済み。bucket/lifecycle/credentials、D1 Write token/一時query停止の個別承認、成功export、隔離restoreは未完了。
 
 ## 実施前の停止条件
 
@@ -29,9 +30,9 @@
 
 **一項目でも未完了なら外部サービスを使う試験を開始しない。** ローカルSQLite/Mock試験は本番・stagingへの接続なしで継続できる。
 
-## 既存stagingのread-backと合成サービス準備
+## 旧staging（`atlasez-admin-staging`）のread-back記録（2026-11-04、履歴）
 
-2026-11-04 UTCのread-only確認で、Cloudflare上の専用Worker `atlasez-admin-staging` と別D1 `atlasez-admin-staging-reports` が存在し、専用 `workers.dev` originを使い、Custom Routeとscheduled triggerはありません。候補migration一式（0134を含む）を指定したD1 migration listはpendingなしでした。WorkerはVersion prefix `ef25f36d`が100%配信、Source `Unknown`で、live `build-info.json`は古いcommit `a509d52b5ad766d5cd41ad438ddf0040c7c13daa`, `ref=unknown`を返しました。current candidateの配信証拠ではありません。
+2026-11-04 UTCのread-only確認で、Cloudflare上の当時の専用Worker `atlasez-admin-staging` と別D1 `atlasez-admin-staging-reports` が存在し、専用 `workers.dev` originを使い、Custom Routeとscheduled triggerはありません。候補migration一式（0134を含む）を指定したD1 migration listはpendingなしでした。WorkerはVersion prefix `ef25f36d`が100%配信、Source `Unknown`で、live `build-info.json`は古いcommit `a509d52b5ad766d5cd41ad438ddf0040c7c13daa`, `ref=unknown`を返しました。current candidateの配信証拠ではありません。
 
 既存staging D1には運営者identityと試験データがあるため保持します。**既存Worker/D1を作り直す、削除する、空にする、role tableをresetする、またはrestoreする操作をしないでください。** Google Cloud Consoleの専用client/callback/test-user一覧は未確認で、応募者/member役の合成アカウントに加え、manager/reviewer役の別合成アカウントの作成状況・連絡先が未確認です。個人・運営者アカウントをrole境界の証拠に使いません。Resend/Discordは設定上disabledですが、provider呼出し回数は計測していません。これらのread-back以降に設定差分を見つけた場合も、修正やresource作成の前に別途承認を取得します。
 
@@ -61,7 +62,7 @@
    npx wrangler d1 migrations list <STAGING_D1_NAME> --remote --config wrangler.admin.staging.jsonc
    ```
 
-   新規の使い捨てD1演習でだけmigration適用記録と`0137_application_intake_reconciliation.sql`を含む対象SHAを保存する。本番名 `atlasez-reports`、本番config `wrangler.admin.jsonc`、本番D1 UUIDはコマンドへ指定しない。既存staging D1の最新ledgerは未確認なので、照合と個別承認なしにmigrationを適用しない。
+   新規の使い捨てD1演習でだけmigration適用記録と`0141_application_intake_reconciliation.sql`を含む対象SHAを保存する。本番名 `atlasez-reports`、本番config `wrangler.admin.jsonc`、本番D1 UUIDはコマンドへ指定しない。既存staging D1の最新ledgerは未確認なので、照合と個別承認なしにmigrationを適用しない。
 
 ### 2. Google OAuthの合成アカウント
 
@@ -110,7 +111,7 @@ STG-01〜09の開始前に、Cloudflare管理者はWorker名・route・D1 bindin
 
 既存の専用staging Worker/D1をread-onlyで識別し、worker.dev origin・Google OAuth・provider設定・bindingが本番と分離されているか確認する。新しいstaging resourceやproviderは不足が明確で、個別の変更承認がある場合だけ準備する。既存の試験データと運営者identityを保持し、cleanupやresetをしない。stagingアプリに本番secretや本番D1 bindingが残っていないことを、値を表示せずbinding名・環境IDで確認する。
 
-下記の空DB migration/apply手順は新しい使い捨てD1の演習専用です。既存 `atlasez-admin-staging-reports` は2026-11-04時点で0134を含むcandidate migrationにpendingなしでしたが、最新main・0137のread-only確認は未実施です。既存D1にapply、初期seed削除、reset、restoreをしません。
+この旧環境のread-backはrelease stagingの現行設定を示しません。既存 `atlasez-admin-staging-reports` の内容を保持し、apply・初期seed削除・reset・restoreを行いません。release stagingの現行手順は[実行ハーネス](ADMIN_STAGING_EXECUTION_HARNESS.md)を参照してください。
 
 | Pseudonym            | 初期状態・role                       | 用途                                    | cleanup owner | 準備状態 |
 | -------------------- | ------------------------------------ | --------------------------------------- | ------------- | -------- |
@@ -149,7 +150,7 @@ STG-01〜09の開始前に、Cloudflare管理者はWorker名・route・D1 bindin
 | 試験      | 画面 / API                                                                                                                                                                                                                     | 実行内容・境界                                                                                                                                                                                                                                                                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | STG-01    | `/admin/login/` → `GET /auth/google/login` → `GET /auth/google/callback`                                                                                                                                                       | OAuth開始・callback。未認証の `/api/applicant/me` は401、採用前に管理APIへアクセスしても拒否されることを確認する。                                                                                                                                                                                                                                                                            |
-| STG-02    | `GET/POST /api/application-profile`、`POST /api/apply`、`GET /api/applicant/me`                                                                                                                                                | `POST /api/apply` の正常結果は `applicationState=saved`、`responseTaskCreated=true`、queue件数を返す。`emailDeliveryStatus=queued` はprovider配達完了を意味しない。保存後の応答喪失を再送すると409 `APPLICATION_ALREADY_EXISTS`となり、`/applicant/?submission=already-received`で自分の状態を確認できる。pendingマーカーとqueue/tasksの照合・修復はPR #545のmigration 0137適用後に確認する。 |
+| STG-02    | `GET/POST /api/application-profile`、`POST /api/apply`、`GET /api/applicant/me`                                                                                                                                                | `POST /api/apply` の正常結果は `applicationState=saved`、`responseTaskCreated=true`、queue件数を返す。`emailDeliveryStatus=queued` はprovider配達完了を意味しない。保存後の応答喪失を再送すると409 `APPLICATION_ALREADY_EXISTS`となり、`/applicant/?submission=already-received`で自分の状態を確認できる。pendingマーカーとqueue/tasksの照合・修復はPR #649のmigration 0141適用後に確認する。 |
 | STG-03/04 | `GET /api/admin/applications?project=<slug>`、`PATCH /api/admin/applications/<application-uuid>?project=<slug>`、`GET/PUT /api/admin/applications/<uuid>/interview`、`GET/PUT /api/admin/applications/<uuid>/interview-review` | managerは対象project内だけで応募・面談・審査を行う。状態更新は期待状態が古い場合に409となる。受入後は `/api/applicant/me` と `/api/user/status`、隔離D1でproject別membershipを確認する。                                                                                                                                                                                                      |
 | STG-05    | `GET/POST /api/onboarding/me`、`GET/POST /api/onboarding/project`、`GET/POST /api/onboarding/tutorial`、`GET /api/admin/member-tasks`、`PATCH /api/admin/operations/tasks/<task-uuid>`                                         | 本人の初回profile/自己紹介/onboarding状態を保存し、所属・担当範囲内のtaskだけopen→doing→doneへ更新する。別project・他人のtask IDを直接指定し403/404とDB不変を確認する。                                                                                                                                                                                                                       |
 | STG-06    | `GET/POST /api/admin/member-procedures?project=<slug>`、reviewは `?project=<slug>&view=review`                                                                                                                                 | 本人がpause/withdrawal/restartを申請・取下げし、別の権限者が承認/却下する。予定適用は専用staging Cronで確認し、旧sessionのAPIを再呼出しする。Discord grant/revokeはOPSD-08承認後のSTG-08だけで扱う。                                                                                                                                                                                          |
@@ -192,11 +193,12 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 
 ## 現在の準備状況と承認欄
 
-- 専用Worker `atlasez-admin-staging` とD1 `atlasez-admin-staging-reports` は、2026-11-04のread-only read-backで存在と本番資源からの分離を確認済みです。既存の運営者identityと試験データは保持し、初期化・restore・書込みを行いません。Worker VersionのSourceはUnknownで、今回の候補SHAが配信済みとは確認できていません。
-- Google OAuth clientの登録内容とtest-user一覧は未確認で、運営者とは異なるsynthetic applicant/member・project reviewer identityは未準備です。Resend test sinkとDiscord test guildも未確認で、両providerは無効のままです。
-- 実Google OAuth callback、実メール到達、Discord実role grant/revoke、role別Chrome受入: **未実施**。
+- 現行のrelease stagingは専用Worker `atlasez-admin-release-staging` / D1 `atlasez-admin-release-staging-reports`。Build/Version/応募者memberログインの証拠は上記2026-11-29節と[Build設定実施記録](ADMIN_STAGING_BUILD_SETTINGS_PLAN_2026-11-28.md)を参照する。旧 `atlasez-admin-staging` / `atlasez-admin-staging-reports` の2026-11-04 read-backは履歴であり、release stagingの現在値ではない。
+- 応募者/member用のsynthetic OAuthは成功。manager/reviewer用別identityは未受領・未登録のため、role越境拒否、応募審査操作、manager/reviewer画面/APIは未確認。managerアカウント作成後のメールアドレスはCloudflare allowlistと専用D1 roleへ登録し、secret値やパスワードはrepo/PRに記録しない。
+- staging runtimeの受付switch `open → paused → open` とVersionはread-back済み。liveの `/api/application-profile`、`/api/apply`、`/api/public/applications` が503となりDB不変であること、およびフォーム停止案内は未確認。
+- 実メール到達、Discord実role grant/revoke、role別Chrome受入: **未実施**。stagingではemail/Discord delivery disabled、Cronなし。
 - SQLite/Worker/Mock providerを使う自動試験: 該当するPRのexact-head CIとテスト報告で確認する。これらは実サービス到達の代替ではない。
-- OPSD-01〜09: **未承認**。候補・推奨は運営決定ではない。
+- OPSD-01〜09: **一部のみ承認**。OPSD-01の初回返信期限、OPSD-02の応募受付停止閾値、OPSD-03の確定済み応募行180日保持、OPSD-05の日次R2/35日保持方針は所有者承認済み。担当氏名/代理、通知窓口、残る個人データ範囲、D1 Write/export停止影響、RPO/RTO、restore、停止・復旧、Discord、manager role境界などは未承認/未実証。
 
 - 運営責任者: ____　決定日: ____　承認対象環境: ____　承認対象commit: ____
 - セキュリティ/プライバシー確認role: ____　staging owner: ____　cleanup owner: ____
@@ -212,14 +214,14 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 
 - [ ] 最新のmain SHA、対象PR HEAD、差分、レビュー結果、required `verify`のexact-head successを記録する。rebase・競合解消・追加commit後は、その新HEADのCIを使う。
 - [ ] Cloudflare管理者がWorkers Buildsの接続repository、Production branch `main`、Preview無効、Build/Deploy command、対象Workerを読み取り確認する。PR mergeでproduction buildが起動し得るか明示する。設定を確認できない場合は「自動配信なし」と推測せず、PR mergeを止める。
-- [ ] Issue #509のprovenance gateとして、成功したBuild run ID、checkout SHA、固定Worker `atlasez-admin` のVersion、100%配信、公開build-infoを照合する。build-infoとmainのSHA一致だけでは合格にしない。
+- [ ] 最新のWorkers Build run ID、checkout SHA、固定Worker `atlasez-admin` のVersion、100%配信、公開build-infoを対象main SHAと照合する。2026-11-29の現行基準は上記に記録済みだが、新しいPRの配信証拠は別に確認する。
 - [ ] D1運用者が固定された本番D1の現在のmigration ledgerをread-onlyで取得する。権限エラー、古い結果、対象DBを識別できない出力は未確認扱いとする。
-- [ ] PR #545を含む新Workerを配信する前に、承認済みbackup・migration手順で `0137_application_intake_reconciliation.sql` を本番D1へ適用し、read-only ledgerで適用を確認する。実行者、承認者、対象DB識別子、対象SHA、時刻、結果を別々に記録する。PR mergeの許可をmigration許可に読み替えない。
-- [ ] 運営責任者がOPSD決定票の必要項目、少人数上限、担当/代理、停止・復旧担当を承認する。未決定の保存期間、SLA、Discord role方針を公開・実行しない。
+- [ ] PR #649のコード配信前に本番migration ledgerをread-only確認し、0141が適用済みであることを確認する。2026-11-28に固定本番D1へowner approval後に適用済み。再適用しない。PR merge許可を追加migration許可へ読み替えない。
+- [ ] 運営責任者がOPSD決定票の残項目、限定人数/対象project/期間、担当/代理、停止・復旧担当を決める。承認済みの3営業日/10件/3営業日/180日は対象を拡張せず、未決定の保存範囲・通知先・Discord role方針を公開・実行しない。
 
 ### mergeと配信の順序
 
-Issue #548の順序案は `#546 → #545 → #547`。この順序はCloudflareのproduction buildが安全に制御・検証でき、各merge後のmain CIと配信証拠を見て次へ進める場合だけ使う。必要なmigrationが未確認、Workers Builds provenanceが未解決、または自動配信の発生有無を確認できない場合は、独立したdocs-only PRを含めmergeしない。
+PR #649は現行mainとの競合解消、exact-head CI、staging manager/reviewer受入、ライブ受付停止API確認、運営GOが揃うまでmergeしない。merge後にWorkers Buildsがproductionへ配信するかは設定をread-only確認し、対象main SHAのCI、checkout SHA、Version、100%配信、build-info、Chromeを一致させる。Workers Builds設定が確認できない、または自動配信状況が説明できない場合はmergeを止める。
 
 各merge後にmain SHA、CI run、Cloudflare Build/Deployment/Version、配信率、build-infoを記録する。異常があれば次のPRをmergeせず、deploy・rollback・promote・cache purgeを推測で実行しない。
 
@@ -228,10 +230,10 @@ Issue #548の順序案は `#546 → #545 → #547`。この順序はCloudflare�
 - [ ] 承認されたmain SHAのWorker Versionが固定Workerへ100%配信され、Build run/checkout SHAと一致する。
 - [ ] 認証済みChromeでlogin、応募者status、portal、task、calendar、profile、対象projectのapplicationsを確認する。合成roleに対応する許可/拒否APIも確認し、実会員の応募・採用・role変更を行わない。
 - [ ] 応募row、対応task、期待メールqueue、reconciliation markerを隔離データで照合する。メールproviderの受理、sinkでの受信、Discord側read-backをそれぞれ分けて記録する。
-- [ ] アプリの問題はレビュー済みrevert PRとWorkers Buildsで戻す。migration 0137の列/indexを削除せず、送信済みメールを復旧操作で再送しない。D1復元は対象・影響を別途レビューし、承認されたrunbookでのみ行う。
+- [ ] アプリの問題はレビュー済みrevert PRとWorkers Buildsで戻す。migration 0141の列/indexを削除せず、送信済みメールを復旧操作で再送しない。D1復元は対象・影響を別途レビューし、承認されたrunbookでのみ行う。
 
 | 承認role                   | merge/deploy可否 | migration/backup確認      | OPSD必要承認               | 証跡URL・日時 |
 | -------------------------- | ---------------- | ------------------------- | -------------------------- | ------------- |
 | Cloudflare / release owner | ____             | 対象SHA・Version: ____    | N/A                        | ____          |
-| D1 operator / security     | N/A              | backup・0137 ledger: ____ | OPSD-05/07: ____           | ____          |
+| D1 operator / security     | N/A              | backup・0141 ledger: ____ | OPSD-05/07: ____           | ____          |
 | 運営責任者 / privacy責任者 | N/A              | N/A                       | OPSD-01〜04/06/08/09: ____ | ____          |

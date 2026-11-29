@@ -4,9 +4,9 @@
 
 ## 募集・招待を開始する条件
 
-参加案内を開始する前に、[最新の実運用準備監査](ADMIN_OPERATIONAL_READINESS_2026-10-12.md)と[本番受入試験](ADMIN_READINESS_ACCEPTANCE.md)を確認する。2026-10-02/10-03の監査記録は当時の状態を示す履歴であり、現在のIssue・main・Worker状態の代用にしない。main反映、配信SHA一致、権限、新規Googleログイン、実通知到達、公開・訂正・非公開化、復旧運用の証拠が揃うまで、試験運用開始を完了扱いにしない。
+参加案内を開始する前に、[運営判断票](ADMIN_OPERATIONAL_DECISIONS.md)、[staging受入チェックリスト](ADMIN_MEMBER_INTAKE_STAGING_CHECKLIST.md)、[本番受入試験](ADMIN_READINESS_ACCEPTANCE.md)の最新状態を確認する。2026-10-02/10-03の記録は履歴であり、現在のmain・Worker・運営判断の代用にしない。主担当/代理、権限別受入、実通知、公開・訂正・非公開化、停止/復旧の証拠が揃うまで、実参加者の受け入れを開始しない。
 
-2026-10-03のこの作業では、ADMINのmain `c90ad358`に対し、本番build-infoは`74084dc6147490fef228b6a1f68ae3fedae79ba7`（2026-09-29ビルド）のままだった。[Issue #407](https://github.com/Atlasez/Admin-Atlesez/issues/407)の復旧対応が必要。この記録は確認時点のもので、開始判断の前に再照合する。
+2026-10-03時点の履歴: ADMINのmain `c90ad358`に対し、本番build-infoは`74084dc6147490fef228b6a1f68ae3fedae79ba7`（2026-09-29ビルド）でした。Issue #407の復旧記録は当時のものです。現在の配信状態は[本番受入試験](ADMIN_READINESS_ACCEPTANCE.md)と[運営判断票](ADMIN_OPERATIONAL_DECISIONS.md)を参照してください。
 
 ## 先に埋める受け入れ体制
 

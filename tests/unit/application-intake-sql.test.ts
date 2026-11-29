@@ -18,7 +18,8 @@ const createApplicationDatabase = () => {
       grade TEXT, country TEXT, timezone TEXT, desired_subjects TEXT, article_ideas TEXT,
       discord_user_id TEXT, availability_note TEXT, birth_date TEXT, residence_city TEXT,
       current_organizations TEXT, referral_source TEXT, motivation_reasons TEXT,
-      desired_roles TEXT, interview_availability TEXT, applicant_questions TEXT
+      desired_roles TEXT, interview_availability TEXT, applicant_questions TEXT,
+      operator_notification_recipients_json TEXT, intake_reconciliation_required INTEGER NOT NULL DEFAULT 0
     );
   `);
   return db;
@@ -64,6 +65,7 @@ const insertApplication = (
     "role",
     "weekday evening",
     "question",
+    JSON.stringify(["operator@atlasez.test"]),
     email,
     project,
     APPLICATION_INTAKE_MAX_UNRESOLVED,

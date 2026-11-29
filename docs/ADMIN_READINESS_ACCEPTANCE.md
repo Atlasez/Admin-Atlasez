@@ -1,5 +1,13 @@
 # 実運用開始の受入試験
 
+## 現在の基準点（2026-11-29）
+
+- ADMIN本番の基準mainは `bfded1f4d2c5635cea124d2fb68ed2196772c3cd`。Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、Worker Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` は `atlasez-admin` へ100%配信され、公開build-infoと認証済みChromeの主要画面を照合済みです。
+- PR [#649](https://github.com/Atlasez/Admin-Atlasez/pull/649) は未mergeで、本番Workerには配信していません。stagingは専用Worker/D1を使い、Build `abebebec-31d3-49ba-96d4-5e6595f6c68f`、Version `56afd06e-5679-4cee-98f9-6330ac0504fd` を100%配信。応募者/member用synthetic loginは成功しましたが、manager/reviewer用の別identity、越境拒否、審査操作は未確認です。
+- stagingの受付switch値 `open → paused → open` とVersion read-backは確認済みです。liveの3書込APIが503となりDBを変更しないこと、停止中の応募画面案内は未確認です。
+- 所有者承認済み: 初回返信3営業日、未処理10件または最古から3日本営業日で受付停止、確定済み応募行は最終更新から180日保持。同じCloudflare Account内の日次R2 backup・35日保持は方針承認済みですが、R2 bucket・lifecycle・credentials・export・restoreは未構築です。
+- 運営主担当/代理・通知窓口、残る個人データの対象と公開説明、RPO/RTO、本番受付switchの手動停止/再開演習、manager/reviewer用synthetic accountは未完了です。これらを自動テスト成功で代替しません。
+
 対象は監査P0の4〜7。仮利用者は `@atlasez.test`、隔離D1はメモリ内SQLiteで全migrationを適用する。本番の認証方式・権限表・Google認証を検証用に変更しない。プロバイダーを模擬した試験と実到達・本番受入を区別する。
 
 専用stagingの実サービス受入、OPSD-01〜09の運営承認、synthetic account台帳、証拠形式は[新規メンバー受入stagingチェックリスト](ADMIN_MEMBER_INTAKE_STAGING_CHECKLIST.md)を使う。staging手順が未実施の場合、以下の隔離自動試験を実サービスの受入完了として扱わない。
@@ -17,7 +25,7 @@
 
 ## 本番受入の記録欄
 
-以下はADMINのWorkers Builds復旧後、対象main SHAの成功run、固定Worker `atlasez-admin` のVersion 100%配信、公開`build-info.json`の一致を確認してから実行する。日付、PR/main SHA、Worker Version、操作者のrole、結果を記録し、秘密値・個人情報・OAuth stateを記録しない。最新の復旧状態は[実運用準備監査](ADMIN_OPERATIONAL_READINESS_2026-10-12.md)と[Issue #509](https://github.com/Atlasez/Admin-Atlesez/issues/509)を実行直前に照合する。
+未mergeの変更を本番へ出す判断前に、対象PR/main SHAのCI、固定Worker `atlasez-admin` のVersion 100%配信、公開`build-info.json`の一致をその時点で照合する。日付、PR/main SHA、Worker Version、操作者のrole、結果を記録し、秘密値・個人情報・OAuth stateを記録しない。2026-10-12以前の監査やIssue #509の履歴は、現行のCI・Workers Build・Worker Versionの確認に代用しない。
 
 | 項目                 | 手順                                                                                                                                                                                                                                       | 合格条件                                                                                                                                                                                                                                                                                  | 実績                               |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
