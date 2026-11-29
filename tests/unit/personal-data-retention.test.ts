@@ -129,6 +129,8 @@ it("runs approved application retention alongside routine cleanup", async () => 
       expect.objectContaining({
         applicationDeletionPaused: false,
         resolvedApplicationsDeleted: 0,
+        resolvedReportPersonalContentCleared: 0,
+        unresolvedArticleReportsReviewDue: 0,
       }),
     );
   } finally {
@@ -257,7 +259,7 @@ it("fails closed when the intake reconciliation marker migration is unavailable"
   }
 });
 
-it("clears expired article-report fingerprints and resolved contacts without deleting reports", async () => {
+it("clears expired report identifiers and resolved personal content while flagging old unresolved reports", async () => {
   const db = new DatabaseSync(":memory:");
   databases.push(db);
   db.exec(`
@@ -267,6 +269,7 @@ it("clears expired article-report fingerprints and resolved contacts without del
     CREATE TABLE article_reports (
       id TEXT PRIMARY KEY,
       details TEXT NOT NULL,
+      admin_note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL,
       reporter_hash TEXT NOT NULL,
       content_hash TEXT NOT NULL DEFAULT '',
@@ -283,11 +286,12 @@ it("clears expired article-report fingerprints and resolved contacts without del
   const olderThan = (days: number) =>
     new Date(now.getTime() - days * 86_400_000).toISOString();
   const insert = db.prepare(
-    "INSERT INTO article_reports (id,details,status,reporter_hash,content_hash,contact,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    "INSERT INTO article_reports (id,details,admin_note,status,reporter_hash,content_hash,contact,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
   );
   insert.run(
     "old-resolved",
     "retain report details",
+    "old operator note",
     "resolved",
     "old-hash",
     "old-content-hash",
@@ -298,26 +302,29 @@ it("clears expired article-report fingerprints and resolved contacts without del
   insert.run(
     "recent-resolved",
     "retain recent report",
+    "recent operator note",
     "resolved",
     "recent-hash",
     "recent-content-hash",
     "recent@example.test",
-    olderThan(6),
+    olderThan(200),
     olderThan(179),
   );
   insert.run(
     "old-open",
     "retain unresolved contact",
+    "retain unresolved operator note",
     "new",
     "open-hash",
     "open-content-hash",
     "open@example.test",
-    olderThan(31),
+    olderThan(366),
     olderThan(181),
   );
   insert.run(
     "content-hash-boundary",
     "retain hash at seven-day boundary",
+    "boundary note",
     "new",
     "current-reporter-hash",
     "boundary-content-hash",
@@ -328,6 +335,7 @@ it("clears expired article-report fingerprints and resolved contacts without del
   insert.run(
     "reporter-hash-boundary",
     "retain reporter hash at thirty-day boundary",
+    "boundary note",
     "new",
     "boundary-reporter-hash",
     "",
@@ -338,6 +346,7 @@ it("clears expired article-report fingerprints and resolved contacts without del
   insert.run(
     "resolved-contact-boundary",
     "retain contact at one-hundred-eighty-day boundary",
+    "retain note at one-hundred-eighty-day boundary",
     "resolved",
     "current-reporter-hash",
     "",
@@ -345,34 +354,50 @@ it("clears expired article-report fingerprints and resolved contacts without del
     olderThan(1),
     olderThan(180),
   );
+  insert.run(
+    "unresolved-review-boundary",
+    "retain unresolved report at one-year boundary",
+    "retain review note",
+    "reviewing",
+    "year-boundary-hash",
+    "year-boundary-content-hash",
+    "year-boundary@example.test",
+    olderThan(365),
+    olderThan(365),
+  );
 
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   await expect(
     runPersonalDataRetention(database, now, { clearArticleReportData: true }),
   ).resolves.toMatchObject({
-    reporterHashesCleared: 2,
-    reportContentHashesCleared: 2,
+    reporterHashesCleared: 4,
+    reportContentHashesCleared: 4,
     resolvedReportContactsCleared: 1,
+    resolvedReportPersonalContentCleared: 1,
+    unresolvedArticleReportsReviewDue: 1,
   });
   expect(info).toHaveBeenCalledWith(
     "personal_data_retention_completed",
     expect.objectContaining({
-      reporterHashesCleared: 2,
-      reportContentHashesCleared: 2,
+      reporterHashesCleared: 4,
+      reportContentHashesCleared: 4,
       resolvedReportContactsCleared: 1,
+      resolvedReportPersonalContentCleared: 1,
+      unresolvedArticleReportsReviewDue: 1,
     }),
   );
   info.mockRestore();
   expect(
     db
       .prepare(
-        "SELECT id,details,status,reporter_hash,content_hash,contact FROM article_reports ORDER BY id",
+        "SELECT id,details,admin_note,status,reporter_hash,content_hash,contact FROM article_reports ORDER BY id",
       )
       .all(),
   ).toEqual([
     {
       id: "content-hash-boundary",
       details: "retain hash at seven-day boundary",
+      admin_note: "boundary note",
       status: "new",
       reporter_hash: "current-reporter-hash",
       content_hash: "boundary-content-hash",
@@ -381,6 +406,7 @@ it("clears expired article-report fingerprints and resolved contacts without del
     {
       id: "old-open",
       details: "retain unresolved contact",
+      admin_note: "retain unresolved operator note",
       status: "new",
       reporter_hash: "",
       content_hash: "",
@@ -388,7 +414,8 @@ it("clears expired article-report fingerprints and resolved contacts without del
     },
     {
       id: "old-resolved",
-      details: "retain report details",
+      details: "",
+      admin_note: "",
       status: "resolved",
       reporter_hash: "",
       content_hash: "",
@@ -397,14 +424,16 @@ it("clears expired article-report fingerprints and resolved contacts without del
     {
       id: "recent-resolved",
       details: "retain recent report",
+      admin_note: "recent operator note",
       status: "resolved",
-      reporter_hash: "recent-hash",
-      content_hash: "recent-content-hash",
+      reporter_hash: "",
+      content_hash: "",
       contact: "recent@example.test",
     },
     {
       id: "reporter-hash-boundary",
       details: "retain reporter hash at thirty-day boundary",
+      admin_note: "boundary note",
       status: "new",
       reporter_hash: "boundary-reporter-hash",
       content_hash: "",
@@ -413,10 +442,20 @@ it("clears expired article-report fingerprints and resolved contacts without del
     {
       id: "resolved-contact-boundary",
       details: "retain contact at one-hundred-eighty-day boundary",
+      admin_note: "retain note at one-hundred-eighty-day boundary",
       status: "resolved",
       reporter_hash: "current-reporter-hash",
       content_hash: "",
       contact: "boundary@example.test",
+    },
+    {
+      id: "unresolved-review-boundary",
+      details: "retain unresolved report at one-year boundary",
+      admin_note: "retain review note",
+      status: "reviewing",
+      reporter_hash: "",
+      content_hash: "",
+      contact: "year-boundary@example.test",
     },
   ]);
 });

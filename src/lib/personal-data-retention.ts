@@ -21,6 +21,9 @@ export async function purgeExpiredPersonalData(
   const expiredReportDedupHashes = new Date(
     now.getTime() - 7 * dayMs,
   ).toISOString();
+  const unresolvedReportReviewDue = new Date(
+    now.getTime() - 365 * dayMs,
+  ).toISOString();
   const expiredRateLimits = Math.floor((now.getTime() - dayMs) / 600_000);
 
   // Keep the independent application-retention switch default-off. Even after
@@ -115,9 +118,29 @@ export async function purgeExpiredPersonalData(
         )
         .bind(expiredApplications)
         .run(),
+      db
+        .prepare(
+          `UPDATE article_reports
+              SET details='',admin_note=''
+            WHERE status='resolved'
+              AND updated_at < ?
+              AND (details<>'' OR COALESCE(admin_note,'')<>'')`,
+        )
+        .bind(expiredApplications)
+        .run(),
     );
   }
   const results = await Promise.all(statements);
+  const unresolvedArticleReportsReviewDue = options.clearArticleReportData
+    ? await db
+        .prepare(
+          `SELECT COUNT(*) AS count
+             FROM article_reports
+            WHERE status<>'resolved' AND created_at < ?`,
+        )
+        .bind(unresolvedReportReviewDue)
+        .first<{ count: number }>()
+    : null;
 
   return {
     sessionsDeleted: Number(results[0]?.meta?.changes ?? 0),
@@ -135,5 +158,11 @@ export async function purgeExpiredPersonalData(
     reporterHashesCleared: Number(results[2]?.meta?.changes ?? 0),
     reportContentHashesCleared: Number(results[3]?.meta?.changes ?? 0),
     resolvedReportContactsCleared: Number(results[4]?.meta?.changes ?? 0),
+    resolvedReportPersonalContentCleared: Number(
+      results[5]?.meta?.changes ?? 0,
+    ),
+    unresolvedArticleReportsReviewDue: Number(
+      unresolvedArticleReportsReviewDue?.count ?? 0,
+    ),
   };
 }
