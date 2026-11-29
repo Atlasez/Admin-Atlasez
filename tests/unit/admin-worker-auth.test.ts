@@ -23,7 +23,7 @@ class Statement {
 
 const env = (mode: string, extra: Record<string, string> = {}) => ({
   ADMIN_AUTH_MODE: mode,
-  ADMIN_PRIMARY_EMAIL: "ukyoukay0@gmail.com",
+  ADMIN_PRIMARY_EMAIL: "atlas-owner@example.test",
   ...extra,
   REPORTS: {
     prepare: (query: string) => new Statement(query),
@@ -44,7 +44,7 @@ const stageEnv = (
   sessionEmail = "applicant@example.com",
 ) => ({
   ADMIN_AUTH_MODE: "google-oauth",
-  ADMIN_PRIMARY_EMAIL: "ukyoukay0@gmail.com",
+  ADMIN_PRIMARY_EMAIL: "atlas-owner@example.test",
   REPORTS: {
     prepare: (query: string) => {
       const statement = new Statement(query);
@@ -584,6 +584,50 @@ describe("admin logout contract", () => {
     );
     expect(response.headers.get("set-cookie")).not.toContain("evil.example");
   });
+
+  it.each([
+    { role: "manager", project: "atlas", expected: 200 },
+    { role: "manager", project: "thinking-cafe", expected: 403 },
+    { role: "member", project: "atlas", expected: 403 },
+    { role: null, project: "atlas", expected: 403 },
+    { role: "manager", project: "", expected: 400 },
+  ])(
+    "limits the application interview page to review scope ($role, $project)",
+    async ({ role, project, expected }) => {
+      const environment = stageEnv(null, false, true);
+      const prepare = environment.REPORTS.prepare;
+      environment.REPORTS.prepare = (query: string) => {
+        const statement = prepare(query);
+        if (
+          query.includes(
+            "SELECT id, slug, name, description FROM atlasez_projects",
+          )
+        ) {
+          statement.first = async <T>() =>
+            ({
+              id: project,
+              slug: project,
+              name: project,
+              description: "",
+            }) as T;
+        }
+        if (query.includes("SELECT role FROM atlasez_project_memberships")) {
+          statement.first = async <T>() =>
+            role && statement.boundValues[0] === "atlas"
+              ? ({ role } as T)
+              : null;
+        }
+        return statement;
+      };
+      const params = new URLSearchParams({ application: testUuid() });
+      if (project) params.set("project", project);
+      const response = await worker.fetch(
+        loggedInRequest(`/admin/application-interview/?${params}`),
+        environment as never,
+      );
+      expect(response.status).toBe(expected);
+    },
+  );
 
   it("does not create Atlas membership when a scoped admin is denied application access", async () => {
     const scopedAdminEnvironment = stageEnv(
@@ -1802,7 +1846,7 @@ describe("applicant stage server-side access", () => {
         0,
         false,
         false,
-        "ukyoukay0@gmail.com",
+        "atlas-owner@example.test",
       ) as never,
     );
     expect(rootPage.status).toBe(302);
@@ -1815,7 +1859,7 @@ describe("applicant stage server-side access", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/api/admin/report-admin-permissions", {
         headers: {
-          "Cf-Access-Authenticated-User-Email": "ukyoukay0@gmail.com",
+          "Cf-Access-Authenticated-User-Email": "atlas-owner@example.test",
         },
       }),
       env("cloudflare-access") as never,
@@ -1825,7 +1869,7 @@ describe("applicant stage server-side access", () => {
     expect(await response.json()).toMatchObject({
       permissions: [
         expect.objectContaining({
-          email: "ukyoukay0@gmail.com",
+          email: "atlas-owner@example.test",
           subjects: "*",
           display_name: "主管理者",
         }),
@@ -1845,12 +1889,12 @@ describe("applicant stage server-side access", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/api/admin/report-admin-permissions", {
         headers: {
-          "Cf-Access-Authenticated-User-Email": "ukyoukay0@gmail.com",
+          "Cf-Access-Authenticated-User-Email": "atlas-owner@example.test",
         },
       }),
       {
         ADMIN_AUTH_MODE: "cloudflare-access",
-        ADMIN_PRIMARY_EMAIL: "ukyoukay0@gmail.com",
+        ADMIN_PRIMARY_EMAIL: "atlas-owner@example.test",
         REPORTS: reports,
         ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
       } as never,
@@ -1895,12 +1939,12 @@ describe("applicant stage server-side access", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/api/admin/report-admin-permissions", {
         headers: {
-          "Cf-Access-Authenticated-User-Email": "ukyoukay0@gmail.com",
+          "Cf-Access-Authenticated-User-Email": "atlas-owner@example.test",
         },
       }),
       {
         ADMIN_AUTH_MODE: "cloudflare-access",
-        ADMIN_PRIMARY_EMAIL: "ukyoukay0@gmail.com",
+        ADMIN_PRIMARY_EMAIL: "atlas-owner@example.test",
         REPORTS: reports,
         ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
       } as never,
@@ -1940,12 +1984,12 @@ describe("applicant stage server-side access", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/api/admin/verification-members", {
         headers: {
-          "Cf-Access-Authenticated-User-Email": "ukyoukay0@gmail.com",
+          "Cf-Access-Authenticated-User-Email": "atlas-owner@example.test",
         },
       }),
       {
         ADMIN_AUTH_MODE: "cloudflare-access",
-        ADMIN_PRIMARY_EMAIL: "ukyoukay0@gmail.com",
+        ADMIN_PRIMARY_EMAIL: "atlas-owner@example.test",
         REPORTS: reports,
         ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
       } as never,
