@@ -106,6 +106,10 @@ import ApplicantLayout from "../../layouts/ApplicantLayout.astro";
     const discordStatus = root.querySelector<HTMLElement>("[data-discord-status]")!;
     const discordMessage = root.querySelector<HTMLElement>("[data-discord-message]")!;
     const discordLink = root.querySelector<HTMLAnchorElement>("[data-discord-link]")!;
+    const intakeStatusPromise = fetch("/api/public/application-intake-status", { cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json() as { open?: boolean } }))
+      .then(({ response, data }) => ({ open: response.ok && data.open === true, available: response.ok }))
+      .catch(() => ({ open: false, available: false }));
     fetch("/api/applicant/me", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => ({ response, data: await response.json() as {
         email?: string;
@@ -116,8 +120,16 @@ import ApplicantLayout from "../../layouts/ApplicantLayout.astro";
         applications?: { project: string; submittedAt: string; status: string; provisioningStatus?: string; provisioningError?: string; discordConnected?: boolean; applicantNotificationFailed?: boolean; intakeNeedsOperatorAttention?: boolean; intakeVerificationStatus?: string }[];
         discord?: { connected?: boolean; oauthConnected?: boolean };
       } }))
-      .then(({ response, data }) => {
+      .then(async ({ response, data }) => {
         if (!response.ok) throw new Error(data.error ?? "参加状況を読み込めませんでした。");
+        const intakeStatus = await intakeStatusPromise;
+        const canApply = intakeStatus.open;
+        const intakeMessage = intakeStatus.available
+          ? "現在、新しい応募の受付を一時停止しています。受付再開後にあらためてお申し込みください。"
+          : "受付状況を確認できません。時間をおいてから再度アクセスしてください。";
+        const intakeHeading = intakeStatus.available
+          ? "現在、応募受付を一時停止しています"
+          : "受付状況を確認できません";
         const applications = data.applications?.length ? data.applications : data.application ? [data.application] : [];
         const needsOperatorAttention = applications.some((item) => item.intakeNeedsOperatorAttention === true);
         const applicantNotificationFailed = applications.some((item) => item.applicantNotificationFailed === true);
@@ -159,15 +171,20 @@ import ApplicantLayout from "../../layouts/ApplicantLayout.astro";
           startMessage.textContent =
             (needsOperatorAttention
               ? "応募内容は保存されています。受付処理の確認が必要なため、同じ応募を再送せず、運営からの連絡をお待ちください。"
-              : "複数のプロジェクトへ応募できます。追加で応募する場合は、下のボタンからプロジェクトを選択してください。") +
+              : canApply
+                ? "複数のプロジェクトへ応募できます。追加で応募する場合は、下のボタンからプロジェクトを選択してください。"
+                : `${intakeMessage}現在の応募状況は下で確認できます。`) +
+            (needsOperatorAttention && !canApply ? `${intakeMessage}追加の応募はできません。` : "") +
             applicantNotificationWarning;
           if (isMember) {
             startHeading.textContent = "活動を始められます";
-            startMessage.textContent = "参加先のタスクや予定はメンバー用サイトで確認できます。別のプロジェクトへの応募中も、参加済みのプロジェクトで活動できます。";
+            startMessage.textContent = canApply
+              ? "参加先のタスクや予定はメンバー用サイトで確認できます。別のプロジェクトへの応募中も、参加済みのプロジェクトで活動できます。"
+              : `参加先のタスクや予定はメンバー用サイトで確認できます。${intakeMessage}`;
           }
           applicationCard.hidden = false;
           basicLink.hidden = true;
-          projectLink.hidden = false;
+          projectLink.hidden = !canApply;
           projectLink.textContent = "別のプロジェクトに応募する";
           projectLink.href = "/apply/";
           setText("[data-application-email]", data.email ?? "");
@@ -196,7 +213,7 @@ import ApplicantLayout from "../../layouts/ApplicantLayout.astro";
                 ? isMember
                   ? "受入済みのプロジェクトで活動できます。追加の応募結果はプロジェクトごとにご確認ください。"
                   : "受入済みです。参加先の設定を運営に確認してください。"
-              : "応募を受け付けています。運営からの連絡をお待ちください。",
+              : "応募を受け付けました。運営からの連絡をお待ちください。",
           );
           if (applicantNotificationWarning)
             setText(
@@ -229,23 +246,29 @@ import ApplicantLayout from "../../layouts/ApplicantLayout.astro";
         discordCard.hidden = true;
         if (isMember) {
           startHeading.textContent = "活動を始められます";
-          startMessage.textContent = "参加先のタスクや予定はメンバー用サイトで確認できます。参加後の案内でプロフィールや最初の作業も確認しましょう。";
+          startMessage.textContent = canApply
+            ? "参加先のタスクや予定はメンバー用サイトで確認できます。参加後の案内でプロフィールや最初の作業も確認しましょう。"
+            : `参加先のタスクや予定はメンバー用サイトで確認できます。${intakeMessage}`;
           basicLink.hidden = true;
-          projectLink.hidden = false;
+          projectLink.hidden = !canApply;
           projectLink.textContent = "別のプロジェクトに応募する";
           return;
         }
         if (profileComplete) {
-          startHeading.textContent = "参加するプロジェクトを選べます";
-          startMessage.textContent = "基本情報は登録済みです。参加したいプロジェクトを選んで、必要な項目を入力してください。";
+          startHeading.textContent = canApply ? "参加するプロジェクトを選べます" : intakeHeading;
+          startMessage.textContent = canApply
+            ? "基本情報は登録済みです。参加したいプロジェクトを選んで、必要な項目を入力してください。"
+            : intakeMessage;
           basicLink.hidden = true;
-          projectLink.hidden = false;
+          projectLink.hidden = !canApply;
           projectLink.textContent = "参加するプロジェクトを選ぶ";
           projectLink.href = "/apply/";
         } else {
-          startHeading.textContent = "まず基本情報を登録してください";
-          startMessage.textContent = "基本情報は複数のプロジェクトへの応募で共通して使います。登録後に参加先を選べます。";
-          basicLink.hidden = false;
+          startHeading.textContent = canApply ? "まず基本情報を登録してください" : intakeHeading;
+          startMessage.textContent = canApply
+            ? "基本情報は複数のプロジェクトへの応募で共通して使います。登録後に参加先を選べます。"
+            : intakeMessage;
+          basicLink.hidden = !canApply;
           projectLink.hidden = true;
         }
       })
