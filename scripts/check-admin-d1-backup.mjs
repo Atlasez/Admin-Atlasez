@@ -12,6 +12,7 @@ import {
   AdminD1BackupError,
   assertAdminD1BackupGitHubContext,
   parseAdminD1BackupManifest,
+  writeAdminD1BackupStatus,
 } from "./lib/admin-d1-backup.mjs";
 import { assertAdminD1BackupExpiration } from "./lib/admin-d1-backup-r2.mjs";
 
@@ -66,6 +67,8 @@ async function run() {
       age > ADMIN_D1_BACKUP_MAX_AGE_MS
     )
       throw new AdminD1BackupError("backup_latest_success_stale");
+    if (latest.manifestKey !== `${latest.objectKey}.manifest.json`)
+      throw new AdminD1BackupError("backup_manifest_mismatch");
     const manifestResponse = await client.send(
       new GetObjectCommand({
         Bucket: ADMIN_D1_BACKUP_BUCKET,
@@ -84,6 +87,7 @@ async function run() {
     }
     if (
       manifest.objectKey !== latest.objectKey ||
+      manifest.completedAt !== latest.completedAt ||
       manifest.bytes !== latest.bytes ||
       manifest.sha256 !== latest.sha256
     )
@@ -105,13 +109,18 @@ async function run() {
       head.Metadata?.database_id !== ADMIN_D1_BACKUP_DATABASE_ID
     )
       throw new AdminD1BackupError("backup_object_metadata_mismatch");
-    assertAdminD1BackupExpiration(head.Expiration, head.LastModified);
+    const expiresAt = assertAdminD1BackupExpiration(
+      head.Expiration,
+      head.LastModified,
+    );
+    await writeAdminD1BackupStatus({ completedAt, expiresAt });
 
     console.log(
       JSON.stringify({
         status: "success",
         databaseId: ADMIN_D1_BACKUP_DATABASE_ID,
         completedAt: latest.completedAt,
+        expiresAt,
         bytes: latest.bytes,
       }),
     );

@@ -21,7 +21,7 @@
 CI成功後に正しいCloudflare Workerへデプロイします。
 本番のWorkerと復旧手順は[ADMIN_KNOWLEDGE_BASE.md](ADMIN_KNOWLEDGE_BASE.md)を正本とします。
 
-公開サイトとADMINは、それぞれの正本repositoryの`main`をProduction branchに固定したCloudflare Workers Buildsから通常配信します。ADMINの`.github/workflows/deploy-admin-from-github.yml`は検証専用で、GitHub `production` EnvironmentもCloudflareへの書込権限も持ちません。2026-10-12時点ではADMIN Workers BuildsのDeploy復旧がIssue [#509](https://github.com/Atlasez/Admin-Atlasez/issues/509)で進行中です。復旧の確認前にPR mergeやローカルbuildを本番反映済みと扱わず、手動Deploy経路も作りません。固定値・停止条件は[ADMINデプロイ運用方針](ADMIN_DEPLOYMENT_POLICY.md)を参照してください。
+公開サイトとADMINは、それぞれの正本repositoryの`main`をProduction branchに固定したCloudflare Workers Buildsから通常配信します。ADMINの`.github/workflows/deploy-admin-from-github.yml`は検証専用で、GitHub `production` EnvironmentもCloudflareへの書込権限も持ちません。過去の配信障害は[Issue #509](https://github.com/Atlasez/Admin-Atlasez/issues/509)に記録しています。現在の配信状態は[デプロイ手順の照合記録](DEPLOYMENT.md#2026-11-30の本番照合記録)を参照してください。固定値・停止条件は[ADMINデプロイ運用方針](ADMIN_DEPLOYMENT_POLICY.md)を参照してください。
 
 ```text
 編集者がファイルを変更

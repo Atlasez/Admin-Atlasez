@@ -50,11 +50,11 @@ npm run format:check
 npm test
 ```
 
-公開サイト・学習サイトの通常配信は、正本repository `Atlasez/Atlasez01` の`main`を対象にしたCloudflare Workers Buildsから行います。このrepositoryの`npm run deploy:public`はローカルから直接配信するため、通常運用では使いません。監査時点では公開repository mainの配信文書に旧手動手順が残っており、既存PR [#140](https://github.com/Atlasez/Atlasez01/pull/140) で修正中です。#140反映までは本書のmain-only条件を優先し、旧手動手順を実行しません。
+公開サイト・学習サイトの通常配信は、正本repository `Atlasez/Atlasez01` の`main`を対象にしたCloudflare Workers Buildsから行います。このrepositoryの`npm run deploy:public`はローカルから直接配信するため、通常運用では使いません。公開サイトの運用手順は[公開repositoryのデプロイ手順](https://github.com/Atlasez/Atlasez01/blob/main/docs/DEPLOYMENT.md)を参照してください。
 
 ADMIN本番の通常経路は、GitHub `Atlasez/Admin-Atlasez`のProduction branchを`main`に固定したCloudflare Workers Buildsだけです。PRのCI成功後、通常の変更手順に沿ってレビュー完了を確認し、Build側でも検証を実行します。GitHub branch protectionのrequired approving reviewsは0を維持し、レビュー承認を必須化しません。`.github/workflows/deploy-admin-from-github.yml`は検証専用で、ADMIN成果物とdry-runを確認するだけです。Cloudflareへの書き込みは行いません。D1 migrationは自動適用せず、新Workerに必要なmigrationのバックアップ・レビュー・適用記録を先に完了します。`npm run deploy:admin`はWorkers Buildsが使えない緊急時に限り、cleanな`main` checkout、正本remote main由来、レビュー済みSHAの明示指定、別途の実行承認が必要です。固定Worker・Build/Deploy command・切替手順は[`ADMIN_DEPLOYMENT_POLICY.md`](ADMIN_DEPLOYMENT_POLICY.md)と[`ADMIN_WORKERS_BUILDS_RECONCILIATION.md`](ADMIN_WORKERS_BUILDS_RECONCILIATION.md)を参照してください。
 
-デプロイ前のターゲット検証では、Worker名・Cloudflareアカウント・ドメインルート・D1が正しいか確認します。
+デプロイ前のターゲット検証では、Wrangler設定を解析してWorker名・Cloudflareアカウント・ドメインルート・D1などの値を確認します。直近の配信照合は[デプロイ手順](DEPLOYMENT.md#2026-11-30の本番照合記録)を参照してください。
 検査に失敗した場合は、設定を手で書き換えて続行せず、正しい設定ファイルを確認してください。
 CIにも同じ検査が入っています。
 
