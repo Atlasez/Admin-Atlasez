@@ -141,3 +141,14 @@ test "$(git rev-parse HEAD)" = 'f02421d4cadacc0f8043950e276de368558d86d8' && npm
 - 変更対象はstaging Worker runtime variableだけ。Worker/D1 binding、migration、Cron、メール、Discord、本番Worker/Route/D1/secretsは変更していない。停止状態は残していない。
 
 次に必要なのは、別のstaging専用manager/reviewer Google identityのアドレスと、stagingでの専用role設定・審査操作確認である。Chrome account chooserに見える通常利用アカウントを合成identityとして代用しない。
+
+## 2026-11-29 最新headのBuildと受付停止・再開live受入
+
+- PR #649 head `5af077840290b6109def7f41863169aa6093fba0` のGitHub exact-head CI run [46248553740](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46248553740) とmacOS run [46248553757](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46248553757) はsuccess。Workers Build [`8dbef64c-3952-425e-87c5-fd7ef8585792`](https://dash.cloudflare.com/812021e62fa20465950b61be55dfe064/workers/services/view/atlasez-admin-release-staging/production/builds/8dbef64c-3952-425e-87c5-fd7ef8585792) はbranch `codex/staging-intake-649`、checkout/guard SHAが一致し、Build/Deploy成功。
+- code Build由来のWorker Version `8f69b110` はReady・100%。公開 `build-info.json` のrepository `Atlasez/Admin-Atlasez`、commit SHA、target `admin` は一致。Workers Builds環境では `ref: unknown` のためrefは一致扱いにせず、branchはBuild recordで確認する。
+- D1 bindingは専用 `atlasez-admin-release-staging-reports` (`437fd386-26a0-4fbc-9ad8-12358ef1dcc3`) のまま。Build中・runtime variable変更時ともmigrationなし。email/Discord deliveryはdisabled、Cron triggerは未設定、本番Worker/Route/D1/secretsに変更なし。
+- stagingの認証済みmember synthetic identityで受付停止/再開の表示を確認した。既存の合成応募を再送・更新せず、受付停止中は応募者画面に停止案内と既存状態が表示され、新規応募リンクが隠れる。open復帰後は追加応募リンクが表示される。
+- Dashboard runtime variable `ADMIN_APPLICATION_INTAKE_MODE` を `open → paused → open` に切り替えた。pause Version `e3d02b2b` を100%にpromoteし、停止時の `/api/public/application-intake-status` は `{"open":false}`、`/api/public/application-config` は `intakeEnabled:false`。その後 `open` でDeployし、active Version `c5d0f6b6` が2026-11-29 09:57:49 UTCに100% Ready。最終runtime variableは`open`で、2つのpublic APIは `open:true` / `intakeEnabled:true` を返した。
+- liveの停止画面は確認済みだが、停止中の `/api/application-profile`、`/api/apply`、`/api/public/applications` への実POST/503とD1不変は未確認。member synthetic identityには既存応募があるため再送信しなかった。3経路の503とapplication/profileテーブル不変はunit testで確認済み。
+- manager/reviewer用の別staging専用Google identityがないため、role境界・審査UI/API・越境拒否は未確認。アドレス受領後、allowlistと専用staging D1 roleを設定して合成データだけで受入する。
+- PR #649は未merge・Draft、GitHub review未提出。owner運営決定、R2本番backup/隔離restore、実運用担当/連絡先、manager/reviewer受入がそろうまでmainへmergeしない。
