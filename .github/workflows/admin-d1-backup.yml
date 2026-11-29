@@ -141,5 +141,12 @@ jobs:
             printf '| 保管済みバックアップの監視 | %s |\n' "$(label "$MONITOR")"
             printf '| 今回確認できた最終取得日時（UTC） | %s |\n' "${BACKUP_COMPLETED:-未確認}"
             printf '| R2の削除予定日時（UTC） | %s |\n' "${BACKUP_EXPIRES:-未確認}"
+            if [[ -r docs/ADMIN_D1_RECOVERY.md ]]; then
+              awk '
+                /^## 日次バックアップの受入記録$/ { in_record = 1; next }
+                in_record && /^## / { exit }
+                in_record && /^\| (通知先と代理|最終隔離復元) / { print }
+              ' docs/ADMIN_D1_RECOVERY.md
+            fi
             printf '| 通知先・隔離復元の記録 | [D1復旧手順](%s/%s/blob/main/docs/ADMIN_D1_RECOVERY.md#日次バックアップの受入記録) |\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
           } >> "$GITHUB_STEP_SUMMARY"
