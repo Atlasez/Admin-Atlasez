@@ -9,6 +9,7 @@ import remarkSmartypants from "remark-smartypants";
 import {
   remarkArticleDirectives,
   remarkArticleOrderedListContinuation,
+  remarkJapaneseRuby,
 } from "./article-directives.mjs";
 import { remarkJapaneseStrong } from "./article-japanese-strong.mjs";
 import {
@@ -299,6 +300,7 @@ export async function renderArticleMarkdown(
     .use(remarkGfm)
     .use(remarkSmartypants)
     .use(remarkArticleDirectives)
+    .use(remarkJapaneseRuby)
     .use(remarkMath)
     .use(remarkArticleOrderedListContinuation)
     .use(remarkJapaneseStrong)

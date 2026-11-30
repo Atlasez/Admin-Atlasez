@@ -2116,6 +2116,58 @@ test("インライン数式・表示数式を本文と別窓へ挿入できる",
   await popup.close();
 });
 
+test("日本語記事ツールは本文の挿入・数式設定から本文へ挿入できる", async ({
+  page,
+}) => {
+  await mockAdminApi(page);
+  await page.goto("./admin/editor/?new=1");
+  await page.locator("details.writing-tools > summary").click();
+
+  const body = page.locator("[data-body]");
+  const openButton = page.getByRole("button", {
+    name: "漢字・古文／漢文・点字",
+  });
+  await expect(openButton).toBeVisible();
+  await openButton.click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await expect(dialog).toBeVisible();
+
+  await dialog.locator("[data-kanji-section-heading]").fill("いわ");
+  await dialog.locator("[data-kanji-single-entries]").fill("岩 | いわ");
+  await dialog.locator("[data-kanji-compound-entries]").fill("岩石 | がんせき");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(
+    /## いわ[\s\S]*### 【一字】[\s\S]*### 【熟語】/,
+  );
+  await expect(
+    page.locator("[data-japanese-authoring-inline-status]"),
+  ).toContainText("本文へ挿入しました");
+  await expect(
+    page.locator("[data-preview] .kanji-character-table"),
+  ).toBeVisible();
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  await dialog.locator("[data-vertical-source]").fill("｜昔《むかし》の話。");
+  await expect(dialog.locator("[data-vertical-preview] ruby")).toContainText(
+    "昔むかし",
+  );
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(
+    /:::vertical\[古文\][\s\S]*｜昔《むかし》の話。[\s\S]*:::/,
+  );
+  await expect(
+    page.locator("[data-preview] .article-vertical-kobun ruby"),
+  ).toContainText("昔むかし");
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="braille"]').click();
+  await dialog.locator("[data-braille-kana-source]").fill("あ");
+  await expect(dialog.locator("[data-braille-kana-preview]")).toHaveText("⠁");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(/⠁/);
+});
+
 test("LaTeXコマンド補完と入力補助を使える", async ({ page }) => {
   await mockAdminApi(page);
   await page.goto("./admin/editor/?new=1");

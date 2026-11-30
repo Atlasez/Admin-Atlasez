@@ -18,6 +18,33 @@ describe("browser article Markdown renderer", () => {
     expect(html).toContain('class="katex"');
   });
 
+  it("renders vertical Japanese article blocks and ruby in the editor preview", async () => {
+    const html = await renderArticleMarkdown(
+      [
+        ":::vertical[古文]",
+        "",
+        "｜昔《むかし》、竹取の翁ありけり。",
+        "",
+        ":::",
+        "",
+        ":::vertical[漢文]",
+        "",
+        "子曰く。",
+        "",
+        ":::",
+      ].join("\n"),
+      { katex: false },
+    );
+
+    expect(html).toContain(
+      '<section class="article-vertical article-vertical-kobun" data-directive="vertical" data-writing-mode="kobun">',
+    );
+    expect(html).toContain("<ruby>昔<rt>むかし</rt></ruby>");
+    expect(html).toContain(
+      '<section class="article-vertical article-vertical-kanbun" data-directive="vertical" data-writing-mode="kanbun">',
+    );
+  });
+
   it("renders inline math in directive frame titles", async () => {
     const html = await renderArticleMarkdown(
       ":::defi 定義 $G$ の単位元 {#group-unit}\n\n本文\n\n:::",

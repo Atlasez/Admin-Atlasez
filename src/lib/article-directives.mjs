@@ -15,6 +15,7 @@ const DIRECTIVE_LABELS = {
   note: "注",
   warning: "注意",
   tip: "ヒント",
+  vertical: "古文",
   folding: "折りたたみ",
   supp: "補足",
 };
@@ -117,7 +118,7 @@ const titleParagraph = (
 };
 
 export function parseArticleDirectiveMarker(value) {
-  const match = /^\s*(:{3,4})\s*([A-Za-z][A-Za-z0-9_-]*)(?:\s+(.+?))?\s*$/.exec(
+  const match = /^\s*(:{3,4})\s*([A-Za-z][A-Za-z0-9_-]*)(?:\s*(.+?))?\s*$/.exec(
     value,
   );
   if (!match) return null;
@@ -256,6 +257,16 @@ function directiveMarkup(marker) {
     };
   }
 
+  if (marker.name === "vertical") {
+    const kind = /漢文/u.test(marker.title) ? "kanbun" : "kobun";
+    return {
+      open: `<section class="article-vertical article-vertical-${kind}" data-directive="vertical" data-writing-mode="${kind}">`,
+      title: titleParagraph(marker, { className: "article-vertical-title" }),
+      bodyOpen: `<div class="article-vertical-body">`,
+      close: "</div></section>",
+    };
+  }
+
   const semanticClass = SEMANTIC_CLASSES[marker.name];
   if (semanticClass) {
     return {
@@ -323,5 +334,47 @@ export function remarkArticleDirectives() {
     while (stack.length)
       output.push({ type: "html", value: stack.pop().close });
     tree.children = output;
+  };
+}
+
+const rubyNotation = /｜([^｜《\r\n]+)《([^《》\r\n]+)》/gu;
+
+function rubyNodes(value) {
+  const nodes = [];
+  const source = String(value ?? "");
+  let cursor = 0;
+  for (const match of source.matchAll(rubyNotation)) {
+    const start = match.index ?? 0;
+    if (start > cursor)
+      nodes.push({ type: "text", value: source.slice(cursor, start) });
+    nodes.push({
+      type: "html",
+      value: `<ruby>${escapeHtml(match[1])}<rt>${escapeHtml(match[2])}</rt></ruby>`,
+    });
+    cursor = start + match[0].length;
+  }
+  if (cursor === 0) return null;
+  if (cursor < source.length)
+    nodes.push({ type: "text", value: source.slice(cursor) });
+  return nodes;
+}
+
+/** Render the editor's `｜漢字《かんじ》` ruby notation in article Markdown. */
+export function remarkJapaneseRuby() {
+  return (tree) => {
+    const visit = (parent) => {
+      if (!parent || !Array.isArray(parent.children)) return;
+      const children = [];
+      for (const child of parent.children) {
+        if (child?.type === "text") {
+          children.push(...(rubyNodes(child.value) ?? [child]));
+        } else {
+          visit(child);
+          children.push(child);
+        }
+      }
+      parent.children = children;
+    };
+    visit(tree);
   };
 }
