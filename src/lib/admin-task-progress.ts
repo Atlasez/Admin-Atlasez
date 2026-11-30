@@ -39,18 +39,22 @@ export function summarizeTaskProgress(
 ): TaskProgressSnapshot {
   const latestByActor = new Map<string, TaskProgressAction>();
   const resetAt = task.member_progress_reset_at ?? "";
-  const currentRows = resetAt
-    ? actionRows.filter((row) => row.created_at > resetAt)
-    : actionRows;
-  const orderedRows = [...currentRows].sort(
-    (a, b) =>
-      a.created_at.localeCompare(b.created_at) ||
-      String(a.id ?? "").localeCompare(String(b.id ?? "")),
-  );
+  let currentRows = actionRows;
+  if (resetAt) {
+    currentRows = actionRows.filter((row) => row.created_at > resetAt);
+  }
+
+  const orderedRows = [...currentRows].sort((a, b) => {
+    const createdAtOrder = a.created_at.localeCompare(b.created_at);
+    if (createdAtOrder !== 0) return createdAtOrder;
+    return String(a.id ?? "").localeCompare(String(b.id ?? ""));
+  });
 
   for (const row of orderedRows) {
     const actor = row.actor_email.trim().toLowerCase();
-    if (actor) latestByActor.set(actor, row);
+    if (actor) {
+      latestByActor.set(actor, row);
+    }
   }
 
   const creator = String(task.created_by ?? "").trim().toLowerCase();
@@ -61,16 +65,21 @@ export function summarizeTaskProgress(
     assignees = normalizedAssignees(rawAssignees);
   }
   const hasExplicitAssignees = assignees.length > 0;
+
   const isPerformer = (actor: string) => {
-    if (hasExplicitAssignees) return assignees.includes(actor);
+    if (hasExplicitAssignees) {
+      return assignees.includes(actor);
+    }
     return actor !== creator;
   };
 
-  const doneActors = new Set(
-    [...latestByActor.entries()]
-      .filter(([, row]) => row.personal_status === "done")
-      .map(([actor]) => actor),
-  );
+  const doneActors = new Set<string>();
+  for (const [actor, row] of latestByActor) {
+    if (row.personal_status === "done") {
+      doneActors.add(actor);
+    }
+  }
+
   const performerVotes = [...doneActors].filter(isPerformer);
   const isSinglePolicy = task.completion_policy === "single";
   const legacyDone = latestByActor.size === 0 && task.status === "done";
@@ -91,6 +100,7 @@ export function summarizeTaskProgress(
     requesterConfirmed && performerVotes.some((actor) => actor !== creator);
   const multiplePerformers = new Set(performerVotes).size >= 2;
   const consensusComplete = requesterAndPerformer || multiplePerformers;
+
   let complete = consensusComplete;
   if (isSinglePolicy) {
     complete = singleComplete;
@@ -99,19 +109,27 @@ export function summarizeTaskProgress(
     complete = true;
   }
 
-  const confirmedActors = new Set([
-    ...(requesterConfirmed ? [creator] : []),
-    ...performerVotes,
-  ]);
+  const confirmedActors = new Set<string>();
+  if (requesterConfirmed) {
+    confirmedActors.add(creator);
+  }
+  for (const actor of performerVotes) {
+    confirmedActors.add(actor);
+  }
+
   let eligibleConfirmations = confirmedActors.size;
   if (isSinglePolicy) {
     eligibleConfirmations = singleComplete ? 1 : 0;
   }
 
-  const hasProgress = [...latestByActor.values()].some(
-    (row) =>
-      row.personal_status === "doing" || row.personal_status === "done",
-  );
+  let hasProgress = false;
+  for (const row of latestByActor.values()) {
+    if (row.personal_status === "doing" || row.personal_status === "done") {
+      hasProgress = true;
+      break;
+    }
+  }
+
   let globalStatus: TaskProgressStatus = "open";
   if (legacyDone || complete) {
     globalStatus = "done";
