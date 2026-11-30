@@ -208,13 +208,16 @@ test.describe("A/D 原稿一覧の作業導線", () => {
 
     const groups = page.locator("[data-menu-group]");
     await expect(groups).toHaveCount(4);
-    await expect(groups.nth(0).locator(".project-links > a")).toHaveCount(3);
+    await expect(groups.nth(0).locator(".project-links > a")).toHaveCount(4);
     await expect(
       groups.nth(0).getByRole("link", { name: /学習サイトの目次/ }),
     ).toHaveCount(0);
     await expect(
       groups.nth(0).getByRole("link", { name: "編集・フィードバックを開く" }),
     ).toHaveAttribute("href", "/admin/articles/");
+    await expect(
+      groups.nth(0).getByRole("link", { name: "文字ツールを開く" }),
+    ).toHaveAttribute("href", "/admin/japanese-tools/");
     await expect(groups.nth(0).locator(".project-links small")).toHaveCount(0);
     await expect(groups.nth(1).locator(".project-links > a")).toHaveCount(3);
     await expect(

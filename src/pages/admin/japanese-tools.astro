@@ -1,0 +1,946 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+---
+
+<AdminLayout
+  title="文字ツール"
+  description="アトラス運営向けの漢字・古文・漢文・点字編集ツールです。"
+>
+  <main class="writing-tools-page admin-page" id="main" data-writing-tools>
+    <header class="tools-intro">
+      <p class="tools-backlink"><a href="/admin/atlas/">← アトラス運営トップ</a></p>
+      <h1>文字ツール</h1>
+      <p>
+        漢字の記事メモ、古文・漢文の縦書き、点字の学習用下書きを作れます。
+        入力した内容はこのブラウザープロファイルに保存され、サーバーには送信されません。
+      </p>
+    </header>
+
+    <nav class="tool-switch" aria-label="使う編集ツール">
+      <button type="button" data-tool-select="kanji" aria-pressed="true">
+        <strong>漢字</strong>
+        <span>読み・意味・用例をまとめる</span>
+      </button>
+      <button type="button" data-tool-select="vertical" aria-pressed="false">
+        <strong>古文・漢文</strong>
+        <span>ルビや返り点を付けて縦書き</span>
+      </button>
+      <button type="button" data-tool-select="braille" aria-pressed="false">
+        <strong>点字</strong>
+        <span>かな変換と点字の直接編集</span>
+      </button>
+    </nav>
+
+    <noscript>
+      <p class="tool-note">編集欄の切り替えと自動保存には JavaScript が必要です。</p>
+    </noscript>
+
+    <section
+      class="tool-panel"
+      data-tool-panel="kanji"
+      aria-labelledby="kanji-editor-heading"
+    >
+      <header class="panel-heading">
+        <div>
+          <h2 id="kanji-editor-heading">漢字の項目を作る</h2>
+          <p>読みや意味、用例を整理し、カードとMarkdownで持ち出せます。</p>
+        </div>
+        <output class="save-status" data-save-status="kanji" aria-live="polite">
+          この端末に下書きを保存します
+        </output>
+      </header>
+
+      <div class="editor-layout kanji-layout">
+        <div class="editor-form">
+          <label>
+            <span>漢字・熟語</span>
+            <input
+              type="text"
+              data-draft-key="kanji-character"
+              maxlength="24"
+              placeholder="例：龍、治水"
+            />
+          </label>
+          <label>
+            <span>分類・見出し <small>任意</small></span>
+            <input
+              type="text"
+              data-draft-key="kanji-category"
+              maxlength="80"
+              placeholder="例：水辺、道具、人間関係"
+            />
+          </label>
+          <div class="field-pair">
+            <label>
+              <span>音読み</span>
+              <input
+                type="text"
+                data-draft-key="kanji-on"
+                maxlength="160"
+                placeholder="例：リュウ"
+              />
+            </label>
+            <label>
+              <span>訓読み</span>
+              <input
+                type="text"
+                data-draft-key="kanji-kun"
+                maxlength="160"
+                placeholder="例：たつ"
+              />
+            </label>
+          </div>
+          <label>
+            <span>意味・成り立ち</span>
+            <textarea
+              data-draft-key="kanji-meaning"
+              rows="5"
+              maxlength="12000"
+              placeholder="字の意味、成り立ち、使われ方など"
+            ></textarea>
+          </label>
+          <label>
+            <span>熟語・用例</span>
+            <textarea
+              data-draft-key="kanji-words"
+              rows="4"
+              maxlength="8000"
+              placeholder="熟語や短い用例を改行して入力"
+            ></textarea>
+          </label>
+          <label>
+            <span>例文・メモ</span>
+            <textarea
+              data-draft-key="kanji-example"
+              rows="4"
+              maxlength="8000"
+              placeholder="出典や確認したいことも記録できます"
+            ></textarea>
+          </label>
+          <div class="editor-actions">
+            <button type="button" class="primary-action" data-copy-kanji>
+              Markdownをコピー
+            </button>
+            <button type="button" class="secondary-action" data-download-kanji>
+              Markdownを保存
+            </button>
+            <button type="button" class="quiet-action" data-reset-tool="kanji">
+              入力を空にする
+            </button>
+          </div>
+          <output class="action-status" data-kanji-action-status aria-live="polite"></output>
+        </div>
+
+        <aside class="preview-card" aria-label="漢字カードのプレビュー">
+          <p class="preview-label">プレビュー</p>
+          <div class="kanji-card">
+            <p class="kanji-glyph" data-kanji-preview="character">漢字</p>
+            <p class="kanji-category" data-kanji-preview="category"></p>
+            <dl>
+              <div>
+                <dt>音読み</dt>
+                <dd data-kanji-preview="on">—</dd>
+              </div>
+              <div>
+                <dt>訓読み</dt>
+                <dd data-kanji-preview="kun">—</dd>
+              </div>
+            </dl>
+            <section>
+              <h3>意味・成り立ち</h3>
+              <p data-kanji-preview="meaning">入力した内容がここに表示されます。</p>
+            </section>
+            <section>
+              <h3>熟語・用例</h3>
+              <p data-kanji-preview="words"></p>
+            </section>
+            <section>
+              <h3>例文・メモ</h3>
+              <p data-kanji-preview="example"></p>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section
+      class="tool-panel"
+      data-tool-panel="vertical"
+      aria-labelledby="vertical-editor-heading"
+      hidden
+    >
+      <header class="panel-heading">
+        <div>
+          <h2 id="vertical-editor-heading">古文・漢文を縦書きする</h2>
+          <p>入力内容を縦書きで確認できます。ルビと返り点は本文に記法を残します。</p>
+        </div>
+        <output class="save-status" data-save-status="vertical" aria-live="polite">
+          この端末に下書きを保存します
+        </output>
+      </header>
+
+      <div class="editor-layout vertical-layout">
+        <div class="editor-form">
+          <label>
+            <span>作品名・題名 <small>任意</small></span>
+            <input
+              type="text"
+              data-draft-key="vertical-title"
+              maxlength="160"
+              placeholder="例：竹取物語、論語"
+            />
+          </label>
+          <label>
+            <span>文章の種類</span>
+            <select data-draft-key="vertical-kind">
+              <option value="kobun">古文</option>
+              <option value="kanbun">漢文</option>
+            </select>
+          </label>
+
+          <div class="annotation-tools" data-kobun-tools>
+            <span>古文の記法</span>
+            <button type="button" class="secondary-action" data-vertical-insert="ruby">
+              選択した語にルビ
+            </button>
+            <small>ルビは「｜漢字《かんじ》」の形で入力します。</small>
+          </div>
+          <div class="annotation-tools" data-kanbun-tools hidden>
+            <span>漢文の返り点</span>
+            <div class="mark-buttons">
+              <button type="button" class="secondary-action" data-vertical-insert="レ">レ</button>
+              <button type="button" class="secondary-action" data-vertical-insert="一">一</button>
+              <button type="button" class="secondary-action" data-vertical-insert="二">二</button>
+              <button type="button" class="secondary-action" data-vertical-insert="上">上</button>
+              <button type="button" class="secondary-action" data-vertical-insert="下">下</button>
+              <button type="button" class="secondary-action" data-vertical-insert="甲">甲</button>
+              <button type="button" class="secondary-action" data-vertical-insert="乙">乙</button>
+            </div>
+            <small>カーソル位置、または選択した語の後ろに記号を挿入します。</small>
+          </div>
+
+          <label>
+            <span>本文</span>
+            <textarea
+              data-draft-key="vertical-body"
+              data-vertical-source
+              rows="18"
+              maxlength="30000"
+              placeholder="本文を入力してください。改行は段落として表示します。&#10;ルビ例：｜春《はる》はあけぼの。"
+            ></textarea>
+          </label>
+          <div class="editor-actions">
+            <button type="button" class="primary-action" data-copy-vertical>
+              本文をコピー
+            </button>
+            <button type="button" class="secondary-action" data-download-vertical>
+              テキストを保存
+            </button>
+            <button type="button" class="quiet-action" data-reset-tool="vertical">
+              入力を空にする
+            </button>
+          </div>
+          <output class="action-status" data-vertical-action-status aria-live="polite"></output>
+        </div>
+
+        <aside class="preview-card vertical-preview-card" aria-label="縦書きプレビュー">
+          <p class="preview-label">縦書きプレビュー</p>
+          <div class="vertical-preview" data-vertical-preview>
+            <h3 data-vertical-preview-title></h3>
+            <div class="vertical-preview-body" data-vertical-preview-body>
+              <p class="vertical-placeholder">本文を入力すると、ここに縦書きで表示されます。</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section
+      class="tool-panel"
+      data-tool-panel="braille"
+      aria-labelledby="braille-editor-heading"
+      hidden
+    >
+      <header class="panel-heading">
+        <div>
+          <h2 id="braille-editor-heading">点字を編集する</h2>
+          <p>かなを6点点字に変換するか、Unicode点字を直接編集できます。</p>
+        </div>
+        <output class="save-status" data-save-status="braille" aria-live="polite">
+          この端末に下書きを保存します
+        </output>
+      </header>
+
+      <div class="mode-switch" aria-label="点字の入力方法">
+        <input type="hidden" data-draft-key="braille-mode" value="kana" />
+        <button type="button" data-braille-mode="kana" aria-pressed="true">
+          かなから変換
+        </button>
+        <button type="button" data-braille-mode="raw" aria-pressed="false">
+          点字を直接編集
+        </button>
+      </div>
+
+      <div class="braille-mode-panel" data-braille-panel="kana">
+        <div class="editor-layout braille-layout">
+          <div class="editor-form">
+            <label>
+              <span>ひらがな・カタカナ・数字</span>
+              <textarea
+                data-draft-key="braille-kana"
+                data-braille-kana-source
+                rows="7"
+                maxlength="6000"
+                placeholder="例：きょうは いいてんきです。"
+              ></textarea>
+            </label>
+            <label>
+              <span>点字（Unicode・6点式）</span>
+              <textarea
+                data-braille-kana-output
+                rows="5"
+                readonly
+                aria-label="かなから変換した点字"
+              ></textarea>
+            </label>
+            <p class="tool-note">
+              漢字の読み、助詞「は・へ」の発音、分かち書きは自動で判断しません。
+              先にかなへ直し、点字として読みやすい区切りを確認してください。
+            </p>
+            <output class="warning-status" data-braille-kana-warning aria-live="polite"></output>
+          </div>
+          <aside class="preview-card braille-preview-card">
+            <div class="preview-heading-row">
+              <p class="preview-label">6点の配置</p>
+              <output data-braille-kana-count>0マス</output>
+            </div>
+            <div class="braille-preview" data-braille-kana-preview aria-label="点字のマス表示"></div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="braille-mode-panel" data-braille-panel="raw" hidden>
+        <div class="editor-layout braille-layout">
+          <div class="editor-form">
+            <label>
+              <span>Unicode点字</span>
+              <textarea
+                data-draft-key="braille-raw"
+                data-braille-raw-source
+                rows="8"
+                maxlength="12000"
+                placeholder="点字を貼り付けるか、下の入力欄からマスを追加"
+              ></textarea>
+            </label>
+            <fieldset class="dot-keypad">
+              <legend>点字マスを追加</legend>
+              <p>使う点を選んで「マスを追加」を押します。</p>
+              <div class="dot-toggle-grid" aria-label="点字の点を選択">
+                {Array.from({ length: 6 }, (_, index) => {
+                  const dot = index + 1;
+                  return (
+                    <button
+                      type="button"
+                      class="dot-toggle"
+                      data-dot-toggle={dot}
+                      aria-pressed="false"
+                      aria-label={`${dot}の点を切り替え`}
+                    >
+                      {dot}
+                    </button>
+                  );
+                })}
+              </div>
+              <div class="editor-actions">
+                <button type="button" class="primary-action" data-append-braille-cell>
+                  マスを追加
+                </button>
+                <button type="button" class="secondary-action" data-append-braille-blank>
+                  空マスを追加
+                </button>
+              </div>
+            </fieldset>
+            <label class="checkbox-row">
+              <input type="checkbox" data-draft-key="braille-perkins" />
+              <span>F・D・S／J・K・L の6点キー入力を使う</span>
+            </label>
+            <p class="tool-note">
+              点字欄にカーソルがあるとき、F・D・Sを左側の1・2・3点、J・K・Lを右側の4・5・6点として同時押しできます。
+              Unicode点字の貼り付けでは8点の文字も表示します。
+            </p>
+            <output class="warning-status" data-braille-raw-warning aria-live="polite"></output>
+          </div>
+          <aside class="preview-card braille-preview-card">
+            <div class="preview-heading-row">
+              <p class="preview-label">点字の配置</p>
+              <output data-braille-raw-count>0マス</output>
+            </div>
+            <div class="braille-preview" data-braille-raw-preview aria-label="Unicode点字のマス表示"></div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="editor-actions braille-actions">
+        <button type="button" class="primary-action" data-copy-braille>
+          点字をコピー
+        </button>
+        <button type="button" class="secondary-action" data-download-braille>
+          テキストを保存
+        </button>
+        <button type="button" class="quiet-action" data-reset-tool="braille">
+          入力を空にする
+        </button>
+      </div>
+      <output class="action-status" data-braille-action-status aria-live="polite"></output>
+
+      <details class="braille-reference">
+        <summary>点字編集の参考と注意</summary>
+        <div>
+          <p>
+            既存エディターには、かな変換とUnicode点字のRaw編集、点字キー入力、読みやすさの確認があります。
+            このページではその使い分けを参考に、かな変換・Unicode点字編集・点の図・ファイル保存をまとめました。
+          </p>
+          <p>
+            日本語の点字は、かな・数字・符号を使う6点式が基本です。点字に漢字はなく、読みと分かち書きによって意味を伝えます。
+            この変換は学習・下書き用です。点字資料として使う場合は、点字表記の規則に沿った校正を受けてください。
+          </p>
+          <ul>
+            <li>
+              <a href="https://naokiluca.com/tenpad/" rel="noreferrer">点字エディター Tenpad</a>
+            </li>
+            <li>
+              <a href="https://ttools.co.jp/product/eyes/BES/index.html" rel="noreferrer">点字編集システム</a>
+            </li>
+            <li>
+              <a href="https://www.braille.jp/topics/yonndemiyo.html" rel="noreferrer">日本点字委員会「点字を読んでみよう」</a>
+            </li>
+            <li>
+              <a href="https://www.nittento.or.jp/about/scene/braille.html" rel="noreferrer">日本点字図書館「点字の歴史としくみ」</a>
+            </li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </main>
+</AdminLayout>
+
+<script>
+  import "../../scripts/admin-japanese-tools";
+</script>
+
+<style>
+  .writing-tools-page {
+    max-width: 84rem;
+    margin: 0 auto;
+    padding: 0 1.25rem 3rem;
+  }
+  .tools-backlink { margin: 0 0 1rem; }
+  .tools-backlink a { color: var(--accent-primary); text-decoration: none; }
+  .tools-intro {
+    max-width: 58rem;
+    padding: var(--space-3) 0 var(--space-4);
+  }
+  .tools-intro h1,
+  .panel-heading h2 {
+    margin: 0 0 var(--space-2);
+  }
+  .tools-intro p,
+  .panel-heading p {
+    color: var(--text-secondary);
+    line-height: 1.8;
+    margin: 0;
+  }
+  .tool-switch {
+    border-block: 1px solid var(--border-default);
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: var(--space-4);
+    padding-block: var(--space-2);
+  }
+  .tool-switch button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    display: grid;
+    gap: 0.2rem;
+    min-height: 4.25rem;
+    padding: 0.65rem 0.8rem;
+    text-align: left;
+  }
+  .tool-switch button:hover,
+  .tool-switch button[aria-pressed="true"] {
+    background: var(--background-secondary);
+    border-color: var(--accent-primary);
+  }
+  .tool-switch button[aria-pressed="true"] strong {
+    color: var(--accent-primary);
+  }
+  .tool-switch button span,
+  .annotation-tools small {
+    color: var(--text-secondary);
+    font-size: calc(0.8rem * var(--text-scale));
+    line-height: 1.55;
+  }
+  .tool-panel {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .tool-panel[hidden],
+  .braille-mode-panel[hidden],
+  [data-kanbun-tools][hidden] {
+    display: none;
+  }
+  .panel-heading {
+    align-items: end;
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: space-between;
+    padding-bottom: var(--space-2);
+  }
+  .panel-heading h2 {
+    font-size: calc(1.35rem * var(--text-scale));
+  }
+  .save-status,
+  .preview-label {
+    color: var(--accent-primary);
+    font-size: calc(0.78rem * var(--text-scale));
+    font-weight: 700;
+    margin: 0;
+  }
+  .editor-layout {
+    align-items: start;
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1.05fr) minmax(20rem, 0.95fr);
+  }
+  .editor-form {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .editor-form label {
+    display: grid;
+    gap: 0.4rem;
+    font-weight: 700;
+  }
+  .editor-form label > span,
+  .annotation-tools > span {
+    font-size: calc(0.88rem * var(--text-scale));
+  }
+  .editor-form label small {
+    color: var(--text-secondary);
+    font-size: calc(0.75rem * var(--text-scale));
+    font-weight: 400;
+  }
+  .editor-form input,
+  .editor-form select,
+  .editor-form textarea {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    border-radius: 0.2rem;
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 400;
+    line-height: 1.65;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    width: 100%;
+  }
+  .editor-form textarea {
+    resize: vertical;
+  }
+  .editor-form input:focus,
+  .editor-form select:focus,
+  .editor-form textarea:focus,
+  .tool-switch button:focus-visible,
+  .mode-switch button:focus-visible,
+  .editor-actions button:focus-visible,
+  .annotation-tools button:focus-visible,
+  .dot-toggle:focus-visible {
+    border-color: var(--accent-primary);
+    outline: 3px solid color-mix(in srgb, var(--accent-primary) 30%, transparent);
+    outline-offset: 1px;
+  }
+  .field-pair {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .field-pair label {
+    min-width: 0;
+  }
+  .preview-card {
+    background: var(--background-secondary);
+    border: 1px solid var(--border-default);
+    min-width: 0;
+    padding: var(--space-3);
+  }
+  .kanji-card {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+  }
+  .kanji-glyph {
+    color: var(--accent-primary);
+    font-size: clamp(3rem, 8vw, 5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .kanji-category {
+    color: var(--text-secondary);
+    font-size: calc(0.85rem * var(--text-scale));
+    margin: 0.35rem 0 1rem;
+  }
+  .kanji-card dl {
+    border-block: 1px solid var(--border-default);
+    display: grid;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-2);
+    padding-block: var(--space-2);
+  }
+  .kanji-card dl > div {
+    display: grid;
+    gap: 0.7rem;
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+  .kanji-card dt {
+    color: var(--text-secondary);
+  }
+  .kanji-card dd {
+    margin: 0;
+  }
+  .kanji-card section + section {
+    border-top: 1px solid var(--border-default);
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+  }
+  .kanji-card h3 {
+    font-size: calc(0.9rem * var(--text-scale));
+    margin: 0 0 0.35rem;
+  }
+  .kanji-card section p {
+    line-height: 1.7;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .editor-actions,
+  .mark-buttons,
+  .mode-switch {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .editor-actions button,
+  .annotation-tools button,
+  .mode-switch button,
+  .dot-toggle {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    border-radius: 0.2rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    font: inherit;
+    min-height: 2.55rem;
+    padding: 0.5rem 0.8rem;
+  }
+  .editor-actions .primary-action {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+  .editor-actions .secondary-action,
+  .annotation-tools .secondary-action {
+    font-weight: 700;
+  }
+  .editor-actions button:hover,
+  .annotation-tools button:hover,
+  .mode-switch button:hover,
+  .dot-toggle:hover {
+    border-color: var(--accent-primary);
+  }
+  .editor-actions .quiet-action {
+    color: var(--text-secondary);
+  }
+  .action-status,
+  .warning-status {
+    color: var(--text-secondary);
+    line-height: 1.6;
+    min-height: 1.3em;
+  }
+  .field-pair + label {
+    margin-top: 0;
+  }
+  .annotation-tools {
+    align-items: center;
+    background: var(--background-secondary);
+    border-inline-start: 3px solid var(--accent-primary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.75rem;
+    padding: 0.7rem 0.85rem;
+  }
+  .annotation-tools small {
+    flex-basis: 100%;
+  }
+  .annotation-tools .secondary-action {
+    min-height: 2.2rem;
+    padding: 0.35rem 0.65rem;
+  }
+  .vertical-preview-card {
+    position: sticky;
+    top: 1rem;
+  }
+  .vertical-preview {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 1rem;
+    margin-top: var(--space-2);
+    min-height: 28rem;
+    overflow: auto;
+    padding: 1rem;
+  }
+  .vertical-preview h3 {
+    border-inline-start: 1px solid var(--border-default);
+    font-size: calc(1rem * var(--text-scale));
+    line-height: 1.7;
+    margin: 0;
+    min-height: 1em;
+    padding-inline: 0 0.7rem;
+    writing-mode: vertical-rl;
+  }
+  .vertical-preview-body {
+    font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+    font-size: calc(1.05rem * var(--text-scale));
+    line-height: 2;
+    min-height: 25rem;
+    white-space: pre-wrap;
+    writing-mode: vertical-rl;
+  }
+  .vertical-preview-body p {
+    margin: 0 0 0 1.4rem;
+  }
+  .vertical-preview-body .vertical-placeholder {
+    color: var(--text-secondary);
+  }
+  .vertical-preview ruby {
+    ruby-position: over;
+  }
+  .vertical-preview rt {
+    font-size: 0.55em;
+    line-height: 1;
+  }
+  .mode-switch {
+    border-bottom: 1px solid var(--border-default);
+    padding-bottom: var(--space-2);
+  }
+  .mode-switch button[aria-pressed="true"] {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+  .braille-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.9fr);
+  }
+  .braille-preview-card {
+    min-height: 15rem;
+  }
+  .preview-heading-row {
+    align-items: baseline;
+    display: flex;
+    justify-content: space-between;
+  }
+  .preview-heading-row output {
+    color: var(--text-secondary);
+    font-size: calc(0.78rem * var(--text-scale));
+  }
+  .braille-preview {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    display: grid;
+    gap: 0.5rem;
+    margin-top: var(--space-2);
+    min-height: 12rem;
+    overflow: auto;
+    padding: var(--space-2);
+  }
+  .braille-line {
+    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    min-height: 3.2rem;
+  }
+  .braille-cell {
+    align-items: center;
+    border: 1px solid var(--border-default);
+    display: grid;
+    gap: 0.1rem;
+    justify-items: center;
+    min-height: 3.2rem;
+    min-width: 2.35rem;
+    padding: 0.15rem;
+  }
+  .braille-symbol {
+    color: var(--text-primary);
+    font-family: "Apple Braille", "Segoe UI Symbol", sans-serif;
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+  .braille-dot-grid {
+    display: grid;
+    gap: 0.08rem 0.16rem;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, 0.52rem);
+    grid-template-rows: repeat(3, 0.52rem);
+    justify-content: center;
+  }
+  .braille-dot-grid[data-dot-count="8"] {
+    grid-template-rows: repeat(4, 0.52rem);
+  }
+  .braille-dot {
+    align-items: center;
+    border: 1px solid var(--border-default);
+    border-radius: 50%;
+    color: var(--text-secondary);
+    display: flex;
+    font-size: 0.43rem;
+    justify-content: center;
+    line-height: 1;
+  }
+  .braille-dot.is-raised {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+  }
+  .braille-noncell {
+    align-items: center;
+    color: var(--text-secondary);
+    display: inline-flex;
+    min-height: 3.2rem;
+    padding-inline: 0.35rem;
+  }
+  .dot-keypad {
+    border: 1px solid var(--border-default);
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.8rem;
+  }
+  .dot-keypad legend {
+    font-weight: 700;
+    padding-inline: 0.25rem;
+  }
+  .dot-keypad p {
+    color: var(--text-secondary);
+    margin: 0;
+  }
+  .dot-toggle-grid {
+    display: grid;
+    gap: 0.4rem;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(2.8rem, 3.6rem));
+    grid-template-rows: repeat(3, 2.8rem);
+  }
+  .dot-toggle {
+    min-height: 2.8rem;
+    font-weight: 700;
+  }
+  .dot-toggle[aria-pressed="true"] {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--on-accent);
+  }
+  .checkbox-row {
+    align-items: start;
+    display: flex !important;
+    gap: 0.6rem !important;
+    line-height: 1.55;
+  }
+  .checkbox-row input {
+    accent-color: var(--accent-primary);
+    margin-top: 0.2rem;
+    min-height: 1rem;
+    width: 1rem;
+  }
+  .checkbox-row span {
+    font-weight: 500 !important;
+  }
+  .tool-note {
+    background: var(--background-secondary);
+    border-inline-start: 3px solid var(--accent-primary);
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+  }
+  .warning-status:not(:empty) {
+    background: color-mix(in srgb, #f2a33a 14%, var(--background-primary));
+    border-inline-start: 3px solid #b56c00;
+    color: var(--text-primary);
+    padding: 0.6rem 0.8rem;
+  }
+  .braille-actions {
+    border-top: 1px solid var(--border-default);
+    padding-top: var(--space-2);
+  }
+  .braille-reference {
+    border-top: 1px solid var(--border-default);
+    padding-top: var(--space-2);
+  }
+  .braille-reference summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .braille-reference > div {
+    color: var(--text-secondary);
+    line-height: 1.75;
+    max-width: 72rem;
+    padding-top: var(--space-1);
+  }
+  .braille-reference a {
+    color: var(--accent-primary);
+  }
+  @media (max-width: 880px) {
+    .editor-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .vertical-preview-card {
+      position: static;
+    }
+    .vertical-preview {
+      min-height: 22rem;
+    }
+    .vertical-preview-body {
+      min-height: 19rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .tool-switch {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tool-switch button {
+      min-height: 3.4rem;
+    }
+    .field-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .preview-card {
+      padding: var(--space-2);
+    }
+    .editor-actions button {
+      flex: 1 1 auto;
+    }
+  }
+</style>
