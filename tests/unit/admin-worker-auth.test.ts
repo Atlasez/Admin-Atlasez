@@ -2930,6 +2930,20 @@ describe("applicant stage server-side access", () => {
       const state = {
         status: "open",
         updatedAt: "2026-09-28T00:00:00.000Z",
+        participantStates: [] as Array<{
+          task_id: string;
+          email: string;
+          started_at: string | null;
+          completion_confirmed_at: string | null;
+          is_performer: number;
+          updated_at: string;
+        }>,
+        participantActions: [] as Array<{
+          task_id: string;
+          actor_email: string;
+          action: string;
+          idempotency_key: string;
+        }>,
         events: [] as Array<{
           entity_id: string;
           from_state: string;
@@ -2953,8 +2967,15 @@ describe("applicant stage server-side access", () => {
                 (event) => event.idempotency_key === idempotencyKey,
               ) ?? null) as T | null;
             }
+            if (query.includes("FROM editorial_task_participant_actions")) {
+              const [, idempotencyKey] = statement.boundValues;
+              return (state.participantActions.find(
+                (action) => action.idempotency_key === idempotencyKey,
+              ) ?? null) as T | null;
+            }
             if (query.includes("FROM editorial_tasks WHERE id=?"))
               return {
+                id: "task-1",
                 project_id: "atlas",
                 subject: null,
                 assignee_email: "task-admin@example.com",
@@ -2964,6 +2985,8 @@ describe("applicant stage server-side access", () => {
                 status: state.status,
                 updated_at: state.updatedAt,
                 archived_at: null,
+                cancelled_at: null,
+                allow_single_performer_completion: 0,
               } as T;
             if (
               query.includes("FROM atlasez_projects WHERE id = ? OR slug = ?")
@@ -2976,18 +2999,68 @@ describe("applicant stage server-side access", () => {
               } as T;
             return null as T | null;
           };
+          statement.all = async <T>() =>
+            query.includes("FROM editorial_task_participant_states s")
+              ? { results: state.participantStates as T[] }
+              : { results: [] as T[] };
           return statement;
         },
         async batch(statements: Statement[]) {
           const previous = {
             status: state.status,
             updatedAt: state.updatedAt,
+            participantStates: [...state.participantStates],
+            participantActions: [...state.participantActions],
             events: [...state.events],
           };
           const results: Array<{ meta: { changes: number } }> = [];
           let lastChanges = 0;
           try {
             for (const statement of statements) {
+              if (
+                statement.query.startsWith(
+                  "INSERT INTO editorial_task_participant_states",
+                )
+              ) {
+                const [
+                  taskId,
+                  email,
+                  startedAt,
+                  completionConfirmedAt,
+                  isPerformer,
+                  participantUpdatedAt,
+                  guardedTaskId,
+                  guardedStatus,
+                  guardedUpdatedAt,
+                  previousParticipantUpdatedAt,
+                ] = statement.boundValues;
+                const participant = state.participantStates.find(
+                  (row) => row.task_id === taskId && row.email === email,
+                );
+                const changed =
+                  taskId === "task-1" &&
+                  guardedTaskId === taskId &&
+                  state.status === guardedStatus &&
+                  state.updatedAt === guardedUpdatedAt &&
+                  (participant?.updated_at ?? null) ===
+                    previousParticipantUpdatedAt;
+                if (changed) {
+                  const next = {
+                    task_id: String(taskId),
+                    email: String(email),
+                    started_at: startedAt as string | null,
+                    completion_confirmed_at: completionConfirmedAt as
+                      string | null,
+                    is_performer: Number(isPerformer),
+                    updated_at: String(participantUpdatedAt),
+                  };
+                  if (participant) Object.assign(participant, next);
+                  else state.participantStates.push(next);
+                }
+                lastChanges = Number(changed);
+                results.push({ meta: { changes: lastChanges } });
+                continue;
+              }
               if (
                 statement.query.startsWith("UPDATE editorial_tasks SET status=")
               ) {
@@ -3002,12 +3075,32 @@ describe("applicant stage server-side access", () => {
                 ] = statement.boundValues;
                 const changed =
                   taskId === "task-1" &&
+                  lastChanges === 1 &&
                   state.status === fromState &&
                   state.updatedAt === expectedUpdatedAt;
                 if (changed) {
                   state.status = String(toState);
                   state.updatedAt = String(updatedAt);
                 }
+                lastChanges = Number(changed);
+                results.push({ meta: { changes: lastChanges } });
+                continue;
+              }
+              if (
+                statement.query.startsWith(
+                  "INSERT INTO editorial_task_participant_actions",
+                )
+              ) {
+                const [, taskId, actorEmail, action, idempotencyKey] =
+                  statement.boundValues;
+                const changed = lastChanges === 1;
+                if (changed)
+                  state.participantActions.push({
+                    task_id: String(taskId),
+                    actor_email: String(actorEmail),
+                    action: String(action),
+                    idempotency_key: String(idempotencyKey),
+                  });
                 lastChanges = Number(changed);
                 results.push({ meta: { changes: lastChanges } });
                 continue;
@@ -3048,6 +3141,8 @@ describe("applicant stage server-side access", () => {
           } catch (error) {
             state.status = previous.status;
             state.updatedAt = previous.updatedAt;
+            state.participantStates = previous.participantStates;
+            state.participantActions = previous.participantActions;
             state.events = previous.events;
             throw error;
           }
@@ -3093,6 +3188,20 @@ describe("applicant stage server-side access", () => {
     const state = {
       status: "open",
       updatedAt: "2026-09-28T00:00:00.000Z",
+      participantStates: [] as Array<{
+        task_id: string;
+        email: string;
+        started_at: string | null;
+        completion_confirmed_at: string | null;
+        is_performer: number;
+        updated_at: string;
+      }>,
+      participantActions: [] as Array<{
+        task_id: string;
+        actor_email: string;
+        action: string;
+        idempotency_key: string;
+      }>,
       events: [] as Array<{
         entity_type: string;
         entity_id: string;
@@ -3117,8 +3226,15 @@ describe("applicant stage server-side access", () => {
               (event) => event.idempotency_key === idempotencyKey,
             ) ?? null) as T | null;
           }
+          if (query.includes("FROM editorial_task_participant_actions")) {
+            const [, idempotencyKey] = statement.boundValues;
+            return (state.participantActions.find(
+              (action) => action.idempotency_key === idempotencyKey,
+            ) ?? null) as T | null;
+          }
           if (query.includes("FROM editorial_tasks WHERE id=?"))
             return {
+              id: "task-1",
               project_id: "atlas",
               subject: null,
               assignee_email: "task-admin@example.com",
@@ -3128,6 +3244,8 @@ describe("applicant stage server-side access", () => {
               status: state.status,
               updated_at: state.updatedAt,
               archived_at: null,
+              cancelled_at: null,
+              allow_single_performer_completion: 0,
             } as T;
           if (query.includes("FROM atlasez_projects WHERE id = ? OR slug = ?"))
             return {
@@ -3138,6 +3256,10 @@ describe("applicant stage server-side access", () => {
             } as T;
           return null as T | null;
         };
+        statement.all = async <T>() =>
+          query.includes("FROM editorial_task_participant_states s")
+            ? { results: state.participantStates as T[] }
+            : { results: [] as T[] };
         return statement;
       },
       async batch(statements: Statement[]) {
@@ -3145,18 +3267,81 @@ describe("applicant stage server-side access", () => {
         let lastChanges = 0;
         for (const statement of statements) {
           if (
+            statement.query.startsWith(
+              "INSERT INTO editorial_task_participant_states",
+            )
+          ) {
+            const [
+              taskId,
+              email,
+              startedAt,
+              completionConfirmedAt,
+              isPerformer,
+              participantUpdatedAt,
+              guardedTaskId,
+              guardedStatus,
+              guardedUpdatedAt,
+              previousParticipantUpdatedAt,
+            ] = statement.boundValues;
+            const participant = state.participantStates.find(
+              (row) => row.task_id === taskId && row.email === email,
+            );
+            const changed =
+              taskId === "task-1" &&
+              guardedTaskId === taskId &&
+              state.status === guardedStatus &&
+              state.updatedAt === guardedUpdatedAt &&
+              (participant?.updated_at ?? null) ===
+                previousParticipantUpdatedAt;
+            if (changed) {
+              const next = {
+                task_id: String(taskId),
+                email: String(email),
+                started_at: startedAt as string | null,
+                completion_confirmed_at: completionConfirmedAt as string | null,
+                is_performer: Number(isPerformer),
+                updated_at: String(participantUpdatedAt),
+              };
+              if (participant) Object.assign(participant, next);
+              else state.participantStates.push(next);
+            }
+            lastChanges = Number(changed);
+            results.push({ meta: { changes: lastChanges } });
+            continue;
+          }
+          if (
             statement.query.startsWith("UPDATE editorial_tasks SET status=")
           ) {
             const [toState, updatedAt, taskId, fromState, expectedUpdatedAt] =
               statement.boundValues;
             const changed =
               taskId === "task-1" &&
+              lastChanges === 1 &&
               state.status === fromState &&
               state.updatedAt === expectedUpdatedAt;
             if (changed) {
               state.status = String(toState);
               state.updatedAt = String(updatedAt);
             }
+            lastChanges = Number(changed);
+            results.push({ meta: { changes: lastChanges } });
+            continue;
+          }
+          if (
+            statement.query.startsWith(
+              "INSERT INTO editorial_task_participant_actions",
+            )
+          ) {
+            const [, taskId, actorEmail, action, idempotencyKey] =
+              statement.boundValues;
+            const changed = lastChanges === 1;
+            if (changed)
+              state.participantActions.push({
+                task_id: String(taskId),
+                actor_email: String(actorEmail),
+                action: String(action),
+                idempotency_key: String(idempotencyKey),
+              });
             lastChanges = Number(changed);
             results.push({ meta: { changes: lastChanges } });
             continue;
@@ -3225,7 +3410,7 @@ describe("applicant stage server-side access", () => {
       testEnv as never,
     );
 
-    expect(firstResponse.status).toBe(200);
+    expect(firstResponse.status, await firstResponse.clone().text()).toBe(200);
     expect(await firstResponse.json()).toMatchObject({
       ok: true,
       replayed: false,
