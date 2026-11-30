@@ -3102,6 +3102,15 @@ describe("applicant stage server-side access", () => {
         idempotency_key: string;
         created_at: string;
       }>,
+      actions: [] as Array<{
+        id: string;
+        task_id: string;
+        actor_email: string;
+        personal_status: string;
+        previous_status: string;
+        idempotency_key: string;
+        created_at: string;
+      }>,
     };
     const reports = {
       prepare(query: string) {
@@ -3138,6 +3147,12 @@ describe("applicant stage server-side access", () => {
             } as T;
           return null as T | null;
         };
+        statement.all = async <T>() => ({
+          results: state.actions.filter(
+            (action) =>
+              action.task_id === String(statement.boundValues[0] ?? ""),
+          ) as T[],
+        });
         return statement;
       },
       async batch(statements: Statement[]) {
@@ -3158,6 +3173,34 @@ describe("applicant stage server-side access", () => {
               state.updatedAt = String(updatedAt);
             }
             lastChanges = Number(changed);
+            results.push({ meta: { changes: lastChanges } });
+            continue;
+          }
+          if (
+            statement.query.startsWith(
+              "INSERT INTO editorial_task_member_progress_actions",
+            )
+          ) {
+            const [
+              id,
+              taskId,
+              actorEmail,
+              personalStatus,
+              previousStatus,
+              idempotencyKey,
+              createdAt,
+            ] = statement.boundValues;
+            if (lastChanges === 1)
+              state.actions.push({
+                id: String(id),
+                task_id: String(taskId),
+                actor_email: String(actorEmail),
+                personal_status: String(personalStatus),
+                previous_status: String(previousStatus),
+                idempotency_key: String(idempotencyKey),
+                created_at: String(createdAt),
+              });
+            lastChanges = Number(lastChanges === 1);
             results.push({ meta: { changes: lastChanges } });
             continue;
           }

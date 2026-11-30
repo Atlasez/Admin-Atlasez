@@ -2960,7 +2960,7 @@ async function transitionTaskState(
       .bind(nextAction.id, taskId, nextAction.actor_email, nextAction.personal_status, before.myStatus, idempotencyKey, now),
     workflowEventStatement(env, {
       entityType: "task", entityId: taskId, fromState: task.status, toState: next.globalStatus,
-      actorEmail: scope.email, idempotencyKey: `task-progress:${idempotencyKey}`, expectedUpdatedAt,
+      actorEmail: scope.email, idempotencyKey, expectedUpdatedAt,
       metadata: { projectId: task.project_id, personalStatus: nextAction.personal_status, completionConfirmedCount: next.confirmedCount, completionRequiredCount: next.requiredCount, completionComplete: next.complete },
       createdAt: now,
     }, true),
@@ -12426,8 +12426,8 @@ async function memberTasksOverview(
   const filteredValues = [...baseValues, ...filters.values];
   const [tasks, members, counts] = await Promise.all([
     env.REPORTS.prepare(
-      `SELECT id,project_id,subject,assignee_email,task_kind,title,details,status,completion_policy,member_progress_reset_at,due_at,due_timezone,is_test_data,
-        created_by,created_at,updated_at,archived_at,archived_by,archive_expires_at,cancelled_at,cancelled_by,cancellation_reason FROM editorial_tasks
+      `SELECT id,project_id,subject,assignee_email,task_kind,title,details,status,due_at,due_timezone,is_test_data,
+        created_by,created_at,updated_at,archived_at,archived_by,archive_expires_at,cancelled_at,cancelled_by,cancellation_reason,completion_policy,member_progress_reset_at FROM editorial_tasks
        WHERE ${filteredWhere}${taskCursorCondition ? ` AND ${taskCursorCondition}` : ""}
        ORDER BY ${statusRank},${archivedRank},${dueRank},COALESCE(due_at, '') ASC,updated_at DESC,id DESC LIMIT ?`,
     )
@@ -16266,8 +16266,6 @@ async function updateTask(
     return json({ error: "状態を確認してください。" }, 400);
   if (reminderAction && reminderAction !== "replace")
     return json({ error: "リマインダーの更新方法を確認してください。" }, 400);
-  if (requestedStatus !== null && (requestedArchived !== null || reminderAction || requestedTestData !== null))
-    return json({ error: "タスクの状態は他の更新と分けて変更してください。" }, 400);
   if (requestedStatus === null && requestedArchived === null && !reminderAction && requestedTestData === null)
     return json({ error: "更新内容を指定してください。" }, 400);
   const task = await env.REPORTS.prepare(
@@ -16309,6 +16307,8 @@ async function updateTask(
     return json({ error: "このタスクを更新する権限がありません。" }, 403);
   if (task.task_kind === "feedback" && await isFeedbackRequestWithdrawn(env, taskId))
     return json({ error: "取り下げ済みのフィードバック依頼は変更できません。", code: "FEEDBACK_REQUEST_WITHDRAWN" }, 409);
+  if (requestedStatus !== null && (requestedArchived !== null || reminderAction || requestedTestData !== null))
+    return json({ error: "タスクの状態は他の更新と分けて変更してください。" }, 400);
   // 状態変更だけは共通Workflow APIへ委譲する。既存のリマインダー・
   // アーカイブ更新は下の互換処理を維持し、段階的に移行できるようにする。
   if (requestedStatus !== null && requestedArchived === null && !reminderAction && requestedTestData === null)
