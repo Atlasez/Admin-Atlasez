@@ -257,7 +257,7 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
     };
     const postTransition = async (action: Action) => {
       const response = await fetch("/api/admin/workflow/transition", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...action, idempotencyKey: crypto.randomUUID() }) });
-      const result = await response.json().catch(() => ({})) as { error?: string; updatedAt?: string; transition?: { updatedAt?: string }; completion?: { completed?: boolean } };
+      const result = await response.json().catch(() => ({})) as { error?: string; updatedAt?: string; transition?: { updatedAt?: string }; completion?: { completed?: boolean; progressLabel?: string; ruleLabel?: string } };
       if (!response.ok) throw new Error(result.error || "状態を変更できませんでした。");
       return result;
     };
@@ -279,6 +279,14 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
         const result = await postTransition(action);
         offerUndo([{ action, expectedUpdatedAt: result.updatedAt ?? result.transition?.updatedAt, completed: result.completion?.completed }]);
         await load();
+        if (action.entityType === "task" && action.toState === "done") {
+          if (result.completion?.completed === false) {
+            const progress = result.completion.progressLabel || result.completion.ruleLabel;
+            updated.value = `完了確認を記録しました。${progress ? ` ${progress}` : ""}`;
+          } else if (result.completion?.completed !== true) {
+            updated.value = "完了確認の結果を確認できませんでした。再読み込みしてください。";
+          }
+        }
       } catch (transitionError) { button.disabled = false; button.textContent = transitionError instanceof Error ? transitionError.message : "変更失敗"; }
     };
     bulkAction.addEventListener("change", () => { bulkApply.disabled = !bulkAction.value; });
@@ -297,17 +305,36 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
       if (actions.some((action) => action.toState === "rejected") && !window.confirm(`${actions.length}件を見送りますか？`)) return;
       bulkApply.disabled = true;
       const undo: UndoEntry[] = [];
+      const pendingCompletionProgress: string[] = [];
+      let pendingCompletionCount = 0;
+      let unknownCompletionCount = 0;
       let failed = 0;
       for (const action of actions) {
         try {
           const result = await postTransition(action);
           undo.push({ action, expectedUpdatedAt: result.updatedAt ?? result.transition?.updatedAt, completed: result.completion?.completed });
+          if (action.entityType === "task" && action.toState === "done") {
+            if (result.completion?.completed === false) {
+              pendingCompletionCount += 1;
+              const progress = result.completion.progressLabel || result.completion.ruleLabel;
+              if (progress) pendingCompletionProgress.push(progress);
+            } else if (result.completion?.completed !== true) {
+              unknownCompletionCount += 1;
+            }
+          }
         } catch { failed += 1; }
       }
       selected.clear();
       offerUndo(undo);
       await load();
-      if (failed) updated.value = `${failed}件は状態が変わっているため適用できませんでした。`;
+      const messages = [];
+      if (pendingCompletionCount) {
+        const progress = [...new Set(pendingCompletionProgress)].join(" / ");
+        messages.push(`${pendingCompletionCount}件は完了確認を記録しましたが、完了条件を満たしていません。${progress ? ` ${progress}` : ""}`);
+      }
+      if (unknownCompletionCount) messages.push(`${unknownCompletionCount}件の完了確認結果を取得できませんでした。再読み込みしてください。`);
+      if (failed) messages.push(`${failed}件は状態が変わっているため適用できませんでした。`);
+      if (messages.length) updated.value = messages.join(" ");
     });
     undoButton.addEventListener("click", async () => {
       if (!undoEntries.length || !window.confirm(`${undoEntries.length}件を元に戻しますか？`)) return;
