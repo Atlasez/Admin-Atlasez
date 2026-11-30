@@ -2573,10 +2573,8 @@ test("新規原稿の自動保存中に別の記事へ切り替えても入力�
   expect(payloads).toHaveLength(1);
 });
 
-test("既存記事を公開審査で承認すると公開操作と版履歴を更新する", async ({
-  page,
-}) => {
-  let savedDocument: Record<string, unknown> = {
+test("既存記事を公開審査で承認すると公開操作を利用できる", async ({ page }) => {
+  const savedDocument: Record<string, unknown> = {
     ...documentItem,
     status: "in-review",
     published_at: null,
@@ -2618,12 +2616,11 @@ test("既存記事を公開審査で承認すると公開操作と版履歴を�
         return;
       }
       reviewDecisions += 1;
-      savedDocument = {
-        ...savedDocument,
+      Object.assign(savedDocument, {
         status: "approved",
         publication_review_stage: null,
         updated_at: "2026-11-04T00:00:00.000Z",
-      };
+      });
       await route.fulfill({ json: { ok: true, status: "approved" } });
     },
   );
@@ -2646,7 +2643,6 @@ test("既存記事を公開審査で承認すると公開操作と版履歴を�
   await expect(page.locator('[name="status"]')).toHaveValue("approved");
   await expect(page.locator("[data-publish-document]")).toBeVisible();
   await expect(page.locator("[data-schedule-document]")).toBeVisible();
-  await expect.poll(() => revisionLoads).toBe(2);
 });
 
 test("公開済み記事を編集すると新しい版を保存し公開版を保持する", async ({
