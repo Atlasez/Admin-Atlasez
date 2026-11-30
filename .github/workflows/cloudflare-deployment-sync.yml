@@ -29,11 +29,33 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Fetch sync branch when it exists
+      - name: Verify sync token and avoid duplicate audit PRs
         id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "GH_SYNC_TOKEN is not configured" >&2
+            exit 1
+          fi
+          open_sync_prs="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base main --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("ops/cloudflare-deployment-sync-"))] | length')"
+          if [[ "$open_sync_prs" != "0" ]]; then
+            echo "has_open_sync_pr=true" >> "$GITHUB_OUTPUT"
+            echo "An audit synchronization PR is already open; skipping this scheduled snapshot."
+          else
+            echo "has_open_sync_pr=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create fresh one-commit sync branch from main
+        if: steps.sync.outputs.has_open_sync_pr != 'true'
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: bash scripts/cloudflare-deployment-sync-branch.sh prepare
 
       - name: Record Cloudflare production status (read-only)
+        if: steps.sync.outputs.has_open_sync_pr != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npm run audit:cloudflare-deployments
@@ -41,22 +63,12 @@ jobs:
       - name: Commit and push changed record
         id: update
         shell: bash
+        if: steps.sync.outputs.has_open_sync_pr != 'true'
         env:
-          BASE_UPDATED: ${{ steps.sync.outputs.base_updated }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: bash scripts/cloudflare-deployment-sync-branch.sh persist
 
-      - name: Verify GH_SYNC_TOKEN can read pull requests
-        env:
-          GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "GH_SYNC_TOKEN is not configured" >&2
-            exit 1
-          fi
-          gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1 --json number >/dev/null
-
-      - name: Create or update synchronization PR
+      - name: Create synchronization PR
         if: steps.update.outputs.updated == 'true'
         env:
           # The organization policy blocks GITHUB_TOKEN from creating PRs.
@@ -64,11 +76,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
         run: |
           set -euo pipefail
-          branch="ops/cloudflare-deployment-sync"
-          if ! gh pr list --base main --head "${branch}" --state open --json number --jq 'length == 1' | grep -qx true; then
-            gh pr create \
-              --base main \
-              --head "${branch}" \
-              --title "ops: sync Cloudflare deployment status" \
-              --body "このPRはCloudflare本番のDeployment/Versionと公開build-info.jsonの監査記録を定期同期します。コードの正本はGitHub mainです。SHA不一致、Source不明、build-info欠落、100%配信先不一致がある場合は自動Mergeせず、手動確認してください。Cloudflareへの変更は行っていません。"
-          fi
+          branch="ops/cloudflare-deployment-sync-${GITHUB_RUN_ID}"
+          gh pr create \
+            --repo "${GITHUB_REPOSITORY}" \
+            --base main \
+            --head "${branch}" \
+            --title "ops: sync Cloudflare deployment status" \
+            --body "このPRはCloudflare本番のDeployment/Versionと公開build-info.jsonの監査記録を定期同期します。コードの正本はGitHub mainです。同期ブランチはmainから毎回作る1 commitの専用branchです。Worker配信に関係しない監査JSONのみの更新ではBuildを起動しないよう、Cloudflare Workers Buildsのwatch pathを設定します。SHA不一致、Source不明、build-info欠落、100%配信先不一致がある場合は自動Mergeせず、手動確認してください。Cloudflareへの書き込みは行いません。"

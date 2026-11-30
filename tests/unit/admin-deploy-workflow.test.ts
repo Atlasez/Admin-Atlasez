@@ -294,28 +294,61 @@ describe("ADMIN Workers Builds-only production policy", () => {
     ).not.toContain("CLOUDFLARE_DEPLOY_API_TOKEN");
   });
 
-  it("preflights GH_SYNC_TOKEN read access before conditional PR writes", () => {
+  it("avoids duplicate audit PRs and creates a one-commit snapshot branch", () => {
     const audit = parse(
       source(".github/workflows/cloudflare-deployment-sync.yml"),
     ) as Workflow;
     const steps = audit.jobs?.record?.steps ?? [];
-    const preflightIndex = steps.findIndex(
-      (step) => step.name === "Verify GH_SYNC_TOKEN can read pull requests",
+    const guardIndex = steps.findIndex(
+      (step) => step.name === "Verify sync token and avoid duplicate audit PRs",
     );
     const createPrIndex = steps.findIndex(
-      (step) => step.name === "Create or update synchronization PR",
+      (step) => step.name === "Create synchronization PR",
     );
-    const preflight = steps[preflightIndex];
+    const guard = steps[guardIndex];
 
-    expect(preflightIndex).toBeGreaterThanOrEqual(0);
-    expect(preflight?.if).toBeUndefined();
-    expect(preflight?.env?.GH_TOKEN).toBe("${{ secrets.GH_SYNC_TOKEN }}");
-    expect(preflight?.run).toContain("GH_SYNC_TOKEN is not configured");
-    expect(preflight?.run).toContain("gh pr list --repo");
-    expect(createPrIndex).toBeGreaterThan(preflightIndex);
+    expect(guardIndex).toBeGreaterThanOrEqual(0);
+    expect(guard?.if).toBeUndefined();
+    expect(guard?.env?.GH_TOKEN).toBe("${{ secrets.GH_SYNC_TOKEN }}");
+    expect(guard?.run).toContain("GH_SYNC_TOKEN is not configured");
+    expect(guard?.run).toContain("gh pr list --repo");
+    expect(guard?.run).toContain("has_open_sync_pr=true");
+    expect(createPrIndex).toBeGreaterThan(guardIndex);
     expect(steps[createPrIndex]?.if).toBe(
       "steps.update.outputs.updated == 'true'",
     );
+    for (const step of steps.filter((item) =>
+      [
+        "Create fresh one-commit sync branch from main",
+        "Record Cloudflare production status (read-only)",
+        "Commit and push changed record",
+      ].includes(item.name ?? ""),
+    )) {
+      expect(step.if).toBe("steps.sync.outputs.has_open_sync_pr != 'true'");
+    }
+    expect(source("scripts/cloudflare-deployment-sync-branch.sh")).toContain(
+      "branch_prefix}-${GITHUB_RUN_ID}",
+    );
+  });
+
+  it("documents production Workers Builds watch paths and rollback", () => {
+    const watchPaths = source("docs/ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md");
+    expect(watchPaths).toContain("Includes: `*`");
+    expect(watchPaths).toContain(
+      "Excludes: `docs/deployments/cloudflare-latest.json`",
+    );
+    expect(watchPaths).toContain("20 commit");
+    expect(watchPaths).toContain("復旧");
+    for (const path of [
+      "docs/ADMIN_DEPLOYMENT_POLICY.md",
+      "docs/ADMIN_CHANGE_WORKFLOW.md",
+      "docs/ADMIN_KNOWLEDGE_BASE.md",
+      "docs/DEPLOYMENT.md",
+    ]) {
+      expect(source(path), path).toContain(
+        "ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md",
+      );
+    }
   });
 
   it("keeps mandatory docs aligned with main-only Builds and migration prerequisites", () => {

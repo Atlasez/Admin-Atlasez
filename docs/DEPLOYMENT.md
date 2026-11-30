@@ -44,6 +44,8 @@ npm ci && npm ci --prefix prototypes/xai && npm run verify:deploy-config && npm 
 npx wrangler deploy --config wrangler.admin.jsonc --keep-vars
 ```
 
+ADMIN本番のWorkers Builds watch pathsとしてIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`を設定します。Dashboardで値を確認するまでは反映済みと扱いません。同期workflowは`main`から作った1 commitの専用branchを使い、監査PRが開いている間は重複同期を止めます。設定の適用・復旧・検証は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)に従ってください。
+
 Build checkout SHA・接続branch・build-infoを照合し、既存bindings・varsを維持します。任意のSHAを環境変数へ固定して成果物の身元を偽装しません。切替時は検証専用Workflowをmainへ先に反映し、旧Actions deployの待機・実行中runを別途停止・記録してからWorkers Buildsを接続します。二経路の同時有効化は禁止します。接続手順は[`ADMIN_WORKERS_BUILDS_RECONCILIATION.md`](ADMIN_WORKERS_BUILDS_RECONCILIATION.md)を参照してください。この文書変更だけではCloudflare接続や本番反映は完了しません。
 
 WorkerのGitHub同期はCronを分離して8件ずつ処理し、0130のD1チェックポイントから再開します。

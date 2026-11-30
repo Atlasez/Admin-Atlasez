@@ -43,6 +43,7 @@ Cloudflare Workers Buildsでrepositoryを`Atlasez/Admin-Atlasez`、Production br
 5. Build checkoutのHEAD、Production branch、生成されたbuild-infoのcommit/ref/targetを照合する。`CF_BRANCH=main`だけを接続branch確認の代用にしない。任意のSHAを環境変数へ固定して成果物の身元を偽装しない。Cloudflare既存bindings・varsを維持し、接続前後の値をレビューする。
 6. 通常Build/DeployではD1 migrationを実行しない。バックアップ・レビュー・適用・復旧方法を伴う別手順として、新Workerを配信する前に必要なmigrationの適用を記録する。今回の0127・0128・0129・0130が未適用なら初回Buildを開始しない。
 7. Custom Domain `admin.atlasez.org`だけを本番確認先とし、`workers_dev`と`preview_urls`を無効にする。
+8. ADMINのProduction Build watch pathsはIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`にする。監査JSONのみの同期PRで本番Workerを再配信しない。Cloudflare設定の適用・復旧・検証手順は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)に従う。
 
 このBuildのDeploy commandは`atlasez-admin`だけを配信する。外部binding先の`atlasez-editorial-collaboration`は別Workerであり、`npm run dry-run:admin:collaboration`は構文/Build確認専用で本番配信を行わない。DO Workerの変更を本番へ出す場合は、GitHub `main`を正本とするWorkers Buildsの対象・コマンド・Version検証・復旧方法を先にPRでレビューする。現在のBuild設定だけでDO Workerも更新されたと推測せず、直接Wrangler deployを使わない。
 
