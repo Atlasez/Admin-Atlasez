@@ -120,9 +120,8 @@ describe("production Wrangler configurations", () => {
     const invalid = verify(adminConfig + "[]");
     expect(invalid.status).toBe(1);
     expect(invalid.stderr).toContain("EndOfFileExpected");
-    const override = verify(
-      adminConfig.replace("{", '{"env":{"other":{"name":"other"}},'),
-    );
+    const overrideConfig = `{"env":{"other":{"name":"other"}},${adminConfig.slice(1)}`;
+    const override = verify(overrideConfig);
     expect(override.status).toBe(1);
     expect(override.stderr).toContain("wrangler.admin.jsonc: env");
   });
