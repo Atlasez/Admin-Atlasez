@@ -2460,7 +2460,9 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
       const loadedId = (form.elements.namedItem("documentId") as HTMLInputElement).value;
       if (loadedId !== documentId) return;
       const stage = stateData.stage ?? null;
-      const currentItem = documents.find((document) => document.id === documentId) ?? item;
+      // Prefer the document returned by the detail/refresh request. The list
+      // can still contain the pre-review status immediately after approval.
+      const currentItem = item ?? documents.find((document) => document.id === documentId);
       if (currentItem) {
         state.textContent = stage === "subject-coordinator" ? "公開審査中（分野統括）" : stage === "project-leader" ? "公開審査中（プロジェクトリーダー）" : statusLabel[currentItem.status];
         setPublicationState(currentItem);

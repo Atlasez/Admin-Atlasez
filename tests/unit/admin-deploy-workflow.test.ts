@@ -187,9 +187,12 @@ describe("ADMIN Workers Builds-only production policy", () => {
     expect(
       steps.find((step) => step.name === "Verify ADMIN build metadata")?.env,
     ).toMatchObject({ EXPECTED_REPOSITORY: "${{ github.repository }}" });
-    expect(
-      steps.find((step) => step.uses === "actions/upload-artifact@v6")?.with,
-    ).toMatchObject({
+    const artifactUpload = steps.find((step) =>
+      ["actions/upload-artifact@v6", "actions/upload-artifact@v7"].includes(
+        step.uses ?? "",
+      ),
+    );
+    expect(artifactUpload?.with).toMatchObject({
       path: "dist/",
       "if-no-files-found": "error",
       "retention-days": 7,

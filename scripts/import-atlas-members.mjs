@@ -2,6 +2,7 @@
 /** 現行Google Sitesの公開「運営紹介」から、全運営メンバーとアトラス担当者をJSONへ移植する。 */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { htmlText } from "./lib/html-text.mjs";
 
 const SOURCE_URL =
   "https://sites.google.com/view/atlasez/atlasez%E3%81%A8%E3%81%AF/%E9%81%8B%E5%96%B6%E7%B4%B9%E4%BB%8B";
@@ -17,18 +18,6 @@ const html = await response.text();
 const pageStart = html.lastIndexOf(">運営紹介</span></h2>");
 if (pageStart < 0) throw new Error("運営紹介の本文を検出できませんでした");
 
-function text(fragment) {
-  return fragment
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 const members = [];
 for (const section of html
   .slice(pageStart)
@@ -37,10 +26,10 @@ for (const section of html
   const headingEnd = section.indexOf("</h3>");
   if (headingEnd < 0) continue;
 
-  const name = text(section.slice(0, headingEnd));
+  const name = htmlText(section.slice(0, headingEnd));
   const body = section.slice(headingEnd + 5).split(/<h3[^>]*>/i)[0];
   const lines = [...body.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-    .map((match) => text(match[1]))
+    .map((match) => htmlText(match[1]))
     .filter(Boolean);
   const roleIndex = lines.findIndex((line) => line.startsWith("役職・担当："));
   if (roleIndex < 0) continue;

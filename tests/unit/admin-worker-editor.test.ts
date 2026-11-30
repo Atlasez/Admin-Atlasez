@@ -5774,8 +5774,10 @@ describe("admin worker editor APIs", () => {
             entry.values.includes("retry_wait") &&
             entry.values.includes("ci") &&
             entry.values.includes("ci_transient_failure") &&
-            entry.values.includes(
-              "https://github.com/Atlasez/Atlasez01/actions/runs/654/job/765",
+            entry.values.some(
+              (value) =>
+                value ===
+                "https://github.com/Atlasez/Atlasez01/actions/runs/654/job/765",
             ),
         ),
       ).toBe(true);
