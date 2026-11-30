@@ -2544,6 +2544,7 @@ type AdminAuditAction =
   | "outline_updated"
   | "outline_archived"
   | "outline_restored"
+  | "task_member_progress_updated"
   | "workflow_transition";
 
 type AdminAuditTarget =
