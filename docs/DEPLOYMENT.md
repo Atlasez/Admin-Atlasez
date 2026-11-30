@@ -60,9 +60,13 @@ Workers Builds未接続・内部エラー・CI失敗・SHA不一致なら配信�
 
 [Issue #509](https://github.com/Atlasez/Admin-Atlasez/issues/509) の配信障害は2026-11-04に解決。当日のBuild・Version・100%配信・Chromeの証跡はIssueにあります。
 
-2026-11-30に照合したmainは `d74dbb76bd620c55a97dc1776e8b8636215f61fd`（[#649](https://github.com/Atlasez/Admin-Atlasez/pull/649)）です。[main CI](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46309140889) と [ADMINビルド検証](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46309842311) は成功し、[Workers Builds](https://dash.cloudflare.com/812021e62fa20465950b61be55dfe064/workers/services/view/atlasez-admin/production/builds/1b161632-5377-4b52-9524-134229b8e383) は失敗しました。Cloudflareの当該Build詳細でログのダウンロード・コピーは無効で、失敗原因は未特定です。
+2026-11-30の最初の照合では、main `d74dbb76bd620c55a97dc1776e8b8636215f61fd`（[#649](https://github.com/Atlasez/Admin-Atlasez/pull/649)）の[main CI](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46309140889) と [ADMINビルド検証](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46309842311) は成功し、[Workers Builds](https://dash.cloudflare.com/812021e62fa20465950b61be55dfe064/workers/services/view/atlasez-admin/production/builds/1b161632-5377-4b52-9524-134229b8e383) は失敗しました。失敗したBuildのテストログは取得できず原因未特定でした。その後、[#659](https://github.com/Atlasez/Admin-Atlasez/pull/659) でmigration drillの時間依存テスト2件に30秒のtimeoutを設定し、テスト期待値や本番処理は変更せず解消しました。
 
-公開build-infoのSHAは `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` のままで、#649には監査JSON以外の差分があります。[読み取り専用の配信監査記録](https://github.com/Atlasez/Admin-Atlasez/blob/76607520fa3b1961f3a5c703effa342cddf59049/docs/deployments/cloudflare-latest.json)では#655のVersion `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` が100%です。#655のChrome確認は[受入試験](ADMIN_READINESS_ACCEPTANCE.md)を参照してください。#649の配信完了は保留し、Buildの原因と、checkout SHA・Version・配信率・認証済みChromeを確認します。
+最初の照合時点では公開build-infoが `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` のままでした。これは#649に監査JSON以外の差分があったため旧版成功扱いにせず停止した記録です。[読み取り専用の配信監査記録](https://github.com/Atlasez/Admin-Atlasez/blob/76607520fa3b1961f3a5c703effa342cddf59049/docs/deployments/cloudflare-latest.json)では、その時点で#655のVersion `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` が100%でした。
+
+同日、[#659](https://github.com/Atlasez/Admin-Atlasez/pull/659) のmain SHA `34e5530d0432be87c0cbdd43b4f860161749e15a` は [PR CI](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46384528788) と [main CI](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46385538580) に成功しました。Cloudflare Workers Build `55a7168f-ce6d-4322-b67b-82e391994c43` は `main` と同じSHAをcheckoutし、Build/Deploy成功を確認しました。固定Worker `atlasez-admin` のProduction Version `f19d8542-0d77-46a0-b6f6-3922c366734d` は100%配信です。公開 [`build-info.json`](https://admin.atlasez.org/build-info.json) もrepository `Atlasez/Admin-Atlasez`、commit `34e5530d0432be87c0cbdd43b4f860161749e15a`、ref `main`、target `admin` で一致しました。
+
+未認証GETではポータル、タスク、カレンダー、プロフィール、管理、記事の各画面がGoogleログインへ302で移動することを確認しました。これは認証境界の確認であり、ログイン後の画面動作確認ではありません。認証済みChromeによる主要ADMIN画面の確認は未完了です。この回復確認ではD1 migration、本番データ書込、手動deploy、Worker設定変更を行っていません。
 
 ## デプロイ後の最低確認
 
