@@ -12,7 +12,7 @@
 1. `main`へマージする前にCIを通す
 2. ローカルで `npm run verify:deploy-config` を実行する
 3. 公開サイトは`Atlasez/Atlasez01`の`main`を対象にしたCloudflare Workers Buildsだけで反映する。記事版マニフェストを作成し、Cloudflare候補Versionの内容をD1へ記録してから100%配信へ切り替える。詳細は公開repositoryの[デプロイ手順](https://github.com/Atlasez/Atlasez01/blob/main/docs/DEPLOYMENT.md)を参照する。Workers Buildsが候補登録まで含む経路として動作しない場合は公開を止め、手動deployで迂回しない。
-4. ADMINはPRのCI成功と通常のPR手順での確認後、`main`をProduction branchに固定したCloudflare Workers Buildsだけで反映する。`.github/workflows/deploy-admin-from-github.yml`は検証専用で配信しない。Workers Builds復旧は[Issue #509](https://github.com/Atlasez/Admin-Atlesez/issues/509)で進行中のため、Build/Version/SHAの証拠が揃うまで配信完了と扱わない。`npm run deploy:admin`は別途明示承認された緊急例外だけに限り、詳細は[`ADMIN_DEPLOYMENT_POLICY.md`](ADMIN_DEPLOYMENT_POLICY.md)を参照する。
+4. ADMINはPRのCI成功と通常のPR手順での確認後、`main`をProduction branchに固定したCloudflare Workers Buildsだけで反映する。`.github/workflows/deploy-admin-from-github.yml`は検証専用で配信しない。Workers Builds復旧は[Issue #509](https://github.com/Atlasez/Admin-Atlasez/issues/509)で進行中のため、Build/Version/SHAの証拠が揃うまで配信完了と扱わない。`npm run deploy:admin`は別途明示承認された緊急例外だけに限り、詳細は[`ADMIN_DEPLOYMENT_POLICY.md`](ADMIN_DEPLOYMENT_POLICY.md)を参照する。
 5. 配信成功を証拠で確認した後、Chromeで公開サイト、`/admin/portal/`、`/admin/member-calendar/`、`/admin/manage/?project=atlas`を確認する
 
 ADMINのmain protectionではCI status checkを維持し、レビュー承認の必須数は0のままとする。通常のPR変更手順でレビューを確認することは、branch protectionで承認を必須化することを意味しない。
@@ -34,7 +34,7 @@ ADMINのproduction buildは次を固定します。
 ATLASEZ_BUILD_TARGET=admin SITE_URL=https://admin.atlasez.org BASE_PATH=/
 ```
 
-Workers Buildsは固定repository `Atlasez/Admin-Atlesez` / Production branch `main` / Worker `atlasez-admin`を使います。PRのCI成功・レビューに加えて、Build側でも全検証を成功条件にします。
+Workers Buildsは固定repository `Atlasez/Admin-Atlasez` / Production branch `main` / Worker `atlasez-admin`を使います。PRのCI成功・レビューに加えて、Build側でも全検証を成功条件にします。
 
 ```bash
 # Workers Builds: Build command

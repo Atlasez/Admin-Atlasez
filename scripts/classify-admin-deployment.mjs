@@ -26,7 +26,7 @@ try {
   const buildInfo = await response.json();
 
   if (
-    buildInfo.repository !== "Atlasez/Admin-Atlesez" ||
+    buildInfo.repository !== "Atlasez/Admin-Atlasez" ||
     buildInfo.target !== "admin" ||
     buildInfo.ref !== "main" ||
     !/^[0-9a-f]{40}$/.test(buildInfo.commit ?? "")

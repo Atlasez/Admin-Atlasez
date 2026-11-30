@@ -31,7 +31,7 @@ test.describe("管理サイト ライブスモーク", () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/json");
     const body = (await response.json()) as Record<string, unknown>;
-    expect(body.repository).toBe("Atlasez/Admin-Atlesez");
+    expect(body.repository).toBe("Atlasez/Admin-Atlasez");
     expect(body.target).toBe("admin");
     expect(body.commit).toMatch(/^[a-f0-9]{40}$/);
     const expectedCommit = process.env.E2E_EXPECTED_MAIN_SHA;

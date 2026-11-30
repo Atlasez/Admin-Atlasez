@@ -35,7 +35,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       <p class="member-project-note" data-member-project-note hidden>基本情報は登録済みです。応募するプロジェクトを上から選ぶと、プロジェクト固有の入力画面へ進めます。</p>
 
       <form data-application data-form-ready="false" aria-busy="true">
-        <p class="privacy-notice"><span data-i18n="privacyNotice">個人情報の取り扱いについて：ご入力いただいた個人情報は、応募内容の確認・選考、応募に関する連絡、受入後のアカウント・担当設定および本人確認のために、必要な範囲で利用します。法令に基づく場合を除き、ご本人の同意なく第三者へ提供しません。選考・運営上必要な期間保管し、利用目的を終えた後は適切に削除します。</span> <a href="https://atlasez.org/privacy-policy/" target="_blank" rel="noopener noreferrer">詳しい個人情報の取り扱い</a></p>
+        <p class="privacy-notice"><span data-i18n="privacyNotice">個人情報の取り扱いについて：お名前、連絡先、所属・学年、応募先、参加希望や応募回答を、選考・連絡・受入後のアカウント設定に必要な範囲で利用します。運営サイトの保管にはCloudflare、ログインにはGoogle、メール通知にはResendを利用し、応募記録をDiscordへ転送しません。これらのサービス以外へは法令に基づく場合などを除き、本人の同意なく提供しません。採用・不採用が確定した応募記録は最終更新から180日後に削除します。審査中の応募情報と応募前の基本プロフィールは別に管理され、180日削除の対象外です。基本プロフィールは応募を送信しない場合も保存されます。登録情報の確認・訂正・削除の相談はお問い合わせ窓口へご連絡ください。</span> <a href="https://atlasez.org/privacy-policy/" target="_blank" rel="noopener noreferrer">詳しい個人情報の取り扱い</a></p>
         <input type="hidden" name="projectSlug" data-project-slug value="atlas" />
         <p class="form-loading" data-form-loading aria-live="polite">入力画面を準備しています…</p>
         <fieldset data-basic-fieldset hidden disabled>
@@ -105,6 +105,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
         <button type="submit" data-i18n="submit" disabled>応募を送信</button>
         <output data-result aria-live="polite"></output>
+        <a data-application-status-link href="/applicant/" hidden>応募状況を確認する</a>
       </form>
     </section>
   </main>
@@ -138,6 +139,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         return intakeStatus;
       })
       .catch(() => intakeStatus);
+    let applicationIntakeEnabled = true;
     void userStatusPromise
       .then(({ response, data }) => {
         if (response.ok && authenticatedEmail && data.email) authenticatedEmail.value = data.email;
@@ -174,6 +176,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
     const formLinks = [...page.querySelectorAll<HTMLAnchorElement>("[data-form-link]")];
     const formLoading = form.querySelector<HTMLElement>("[data-form-loading]")!;
     const intakePausedNotice = page.querySelector<HTMLElement>("[data-intake-paused]")!;
+    const applicationStatusLink = form.querySelector<HTMLAnchorElement>("[data-application-status-link]")!;
     const projectForms: Record<string, { title: string; intro: string; article: string; interests: string; message: string; motivation: string; roles: string; articlePlaceholder: string }> = {
       atlas: { title: "学習サイト「アトラス」運営応募", intro: "学習サイト「アトラス」の記事執筆・査読・翻訳・運営に関する応募フォームです。", article: "書いてみたい記事・テーマ", interests: "関心のあるプロジェクト・できること", message: "参加したい理由・自己紹介", motivation: "参加理由（複数ある場合はすべて）", roles: "希望担当（複数ある場合はすべて）", articlePlaceholder: "例：群論の基本概念、英語学習の語源マップ…" },
       "thinking-cafe": { title: "考えるカフェ参加・運営応募", intro: "考えるカフェで扱いたいテーマや、対話の場づくりへの関心をお聞きします。", article: "参加してみたいテーマ", interests: "興味のある対話分野・できること", message: "参加してみたい理由・自己紹介", motivation: "", roles: "", articlePlaceholder: "考えてみたい問いや話し合いたいテーマ" },
@@ -225,6 +228,29 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         control.disabled = disabled || (fieldset === projectFieldset && Boolean(control.closest("[hidden]")));
       }
     };
+    const renderIntakePausedState = () => {
+      if (applicationIntakeEnabled) return;
+      const message = applicationIntakePausedMessage(language.value);
+      formLoading.hidden = true;
+      intakePausedNotice.hidden = false;
+      intakePausedNotice.textContent = message;
+      result.value = message;
+      profileMessage.value = message;
+      formDirectory.hidden = true;
+      basicFieldset.hidden = true;
+      projectFieldset.hidden = true;
+      memberProjectNote.hidden = true;
+      basicNext.hidden = true;
+      submitButton.hidden = true;
+      submitButton.disabled = true;
+      nextProjectButton.disabled = true;
+      setFieldsetDisabled(basicFieldset, true);
+      setFieldsetDisabled(projectFieldset, true);
+      refreshRequiredMarkers();
+      form.dataset.formReady = "true";
+      form.setAttribute("aria-busy", "false");
+    };
+    language.addEventListener("change", renderIntakePausedState);
     const nameOrder = form.querySelector<HTMLSelectElement>("[data-name-order]")!;
     let nameOrderTouched = false;
     const requestedNameOrder = searchParams.get("nameOrder");
@@ -318,14 +344,14 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       const existingMember = ["ONBOARDING", "TUTORIAL", "MEMBER"].includes(stage);
       const markReady = () => {
         formLoading.hidden = true;
-        submitButton.disabled = submitButton.hidden;
+        submitButton.disabled = submitButton.hidden || !applicationIntakeEnabled;
         form.dataset.formReady = "true";
         form.setAttribute("aria-busy", "false");
       };
-      if (!intakeOpen) {
+      if (!intakeOpen || !applicationIntakeEnabled) {
         formLoading.hidden = true;
         intakePausedNotice.hidden = false;
-        intakePausedNotice.textContent = intakeStatusAvailable
+        intakePausedNotice.textContent = !applicationIntakeEnabled || intakeStatusAvailable
           ? applicationIntakePausedMessage(language.value)
           : "受付状況を確認できません。時間をおいてから再度アクセスしてください。";
         formDirectory.hidden = true;
@@ -550,7 +576,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
     document.addEventListener("click", (event) => { if (!(event.target instanceof Node) || !institutionInput.closest(".institution-picker")?.contains(event.target)) closeInstitutionCandidates(); });
     void loadInstitutionDirectory();
     try { const current = Intl.DateTimeFormat().resolvedOptions().timeZone; if ([...tz.options].some((option) => option.value === current)) tz.value = current; } catch { /* 古いブラウザでは既定値を使う */ }
-      const copy: Record<string, Record<string, string>> = { ja: { languageLabel: "表示言語", title: "運営参加応募", intro: "入力内容は運営参加の選考・連絡、承認後の担当設定にのみ使います。応募内容は運営内運営のみが閲覧します。", privacyNotice: "個人情報の取り扱いについて：ご入力いただいた個人情報は、応募内容の確認・選考、応募に関する連絡、受入後のアカウント・担当設定および本人確認のために、必要な範囲で利用します。法令に基づく場合を除き、ご本人の同意なく第三者へ提供しません。選考・運営上必要な期間保管し、利用目的を終えた後は適切に削除します。詳しくは", basic: "基本情報", familyName: "姓", givenName: "名", middleName: "ミドルネーム（任意）", nameOrder: "氏名の表示順", nameOrderHelp: "応募者名として表示する順番を選択できます。", nicknameToggle: "社会的に通用するニックネームを使う（チューレンなど）", nickname: "ニックネーム", nicknameHelp: "運営内で呼ばれたい、社会的に通用する呼称を入力してください。本名の代わりではなく、呼び名として扱います。", familyNameKana: "姓（ふりがな）", givenNameKana: "名（ふりがな）", email: "メールアドレス", affiliationEmail: "学校・所属先のメールアドレス", affiliationEmailHelp: "本人確認のために使用します。学校や勤務先など、所属先から発行されたメールアドレスを入力してください。", affiliationType: "所属区分", institution: "所属機関", institutionHelp: "候補にない学校・研究機関も入力できます。承認時に運営側で表記を確認します。", grade: "学習区分・学年", country: "居住国・地域", timezone: "普段使うタイムゾーン", timezoneHelp: "IANAのタイムゾーンから選択できます。日程表示の基準になります。", referralSource: "このプロジェクトをどこで知りましたか？", interestsTitle: "参加したい内容", subjectsLabel: "関心のある分野（複数選択可・上限なし）", articleIdeas: "書いてみたい記事・テーマ", skills: "関心のあるプロジェクト・できること", message: "参加したい理由・自己紹介", availability: "参加可能な時間帯など（任意）", submit: "応募を送信" }, en: { languageLabel: "Language", title: "Join Atlasez", intro: "We use this information only to review your application, contact you, and set your role after approval. Applications are visible only to the Atlasez management team.", privacyNotice: "Privacy notice: We use the personal information you provide only as needed to review and select applications, contact you, set up accounts and roles after acceptance, and verify your affiliation. We do not share it with third parties without your consent unless required by law. We retain it only as long as necessary for selection and operations, then delete it appropriately. Please see the ", basic: "Basic information", familyName: "Family name", givenName: "Given name", middleName: "Middle name (optional)", nameOrder: "Name display order", nameOrderHelp: "Choose the order used when displaying your applicant name.", nicknameToggle: "Use a socially recognized nickname (such as a Thai chue len)", nickname: "Nickname", nicknameHelp: "Enter the name you would like the team to use. This is stored as a form of address, not as a replacement for your legal name.", familyNameKana: "Family name (phonetic, optional)", givenNameKana: "Given name (phonetic, optional)", email: "Email address", affiliationEmail: "School / affiliation email", affiliationEmailHelp: "Used for identity verification. Enter an email address issued by your school, workplace, or other affiliated institution.", affiliationType: "Education or work category", institution: "Institution", institutionHelp: "You may enter a school or research institution not shown in the suggestions. The management team will verify the display name.", grade: "Study level / year", country: "Country or region", timezone: "Time zone", timezoneHelp: "Choose from the IANA time-zone list. This is used for event scheduling.", referralSource: "How did you hear about this project?", interestsTitle: "How you would like to participate", subjectsLabel: "Areas of interest (select any number)", articleIdeas: "Articles or topics you would like to write", skills: "Projects and skills you can contribute", message: "Why you would like to join / introduction", availability: "Available times (optional)", submit: "Submit application" } };
+      const copy: Record<string, Record<string, string>> = { ja: { languageLabel: "表示言語", title: "運営参加応募", intro: "入力内容は運営参加の選考・連絡、承認後の担当設定にのみ使います。応募内容は運営内運営のみが閲覧します。", privacyNotice: "個人情報の取り扱いについて：お名前、連絡先、所属・学年、応募先、参加希望や応募回答を、選考・連絡・受入後のアカウント設定に必要な範囲で利用します。運営サイトの保管にはCloudflare、ログインにはGoogle、メール通知にはResendを利用し、応募記録をDiscordへ転送しません。これらのサービス以外へは法令に基づく場合などを除き、本人の同意なく提供しません。採用・不採用が確定した応募記録は最終更新から180日後に削除します。審査中の応募情報と応募前の基本プロフィールは別に管理され、180日削除の対象外です。基本プロフィールは応募を送信しない場合も保存されます。登録情報の確認・訂正・削除の相談はお問い合わせ窓口へご連絡ください。詳しくは", basic: "基本情報", familyName: "姓", givenName: "名", middleName: "ミドルネーム（任意）", nameOrder: "氏名の表示順", nameOrderHelp: "応募者名として表示する順番を選択できます。", nicknameToggle: "社会的に通用するニックネームを使う（チューレンなど）", nickname: "ニックネーム", nicknameHelp: "運営内で呼ばれたい、社会的に通用する呼称を入力してください。本名の代わりではなく、呼び名として扱います。", familyNameKana: "姓（ふりがな）", givenNameKana: "名（ふりがな）", email: "メールアドレス", affiliationEmail: "学校・所属先のメールアドレス", affiliationEmailHelp: "本人確認のために使用します。学校や勤務先など、所属先から発行されたメールアドレスを入力してください。", affiliationType: "所属区分", institution: "所属機関", institutionHelp: "候補にない学校・研究機関も入力できます。承認時に運営側で表記を確認します。", grade: "学習区分・学年", country: "居住国・地域", timezone: "普段使うタイムゾーン", timezoneHelp: "IANAのタイムゾーンから選択できます。日程表示の基準になります。", referralSource: "このプロジェクトをどこで知りましたか？", interestsTitle: "参加したい内容", subjectsLabel: "関心のある分野（複数選択可・上限なし）", articleIdeas: "書いてみたい記事・テーマ", skills: "関心のあるプロジェクト・できること", message: "参加したい理由・自己紹介", availability: "参加可能な時間帯など（任意）", submit: "応募を送信" }, en: { languageLabel: "Language", title: "Join Atlasez", intro: "We use this information only to review your application, contact you, and set your role after approval. Applications are visible only to the Atlasez management team.", privacyNotice: "Privacy notice: We use your name, contact details, affiliation and study information, project choice, and application answers to review applications, contact you, and set up accounts after acceptance. Cloudflare stores operations data, Google provides sign-in, Resend delivers email notifications, We do not send application records to Discord. Other than these service providers, we do not share your information without consent unless required by law. A final accepted or rejected application record is deleted 180 days after its last update. Pending applications and basic profiles are managed separately and are not covered by that 180-day deletion. A basic profile is saved before submission and may remain even if no application is submitted. Contact us through the published contact channel to ask about access, correction, or deletion. Please see the ", basic: "Basic information", familyName: "Family name", givenName: "Given name", middleName: "Middle name (optional)", nameOrder: "Name display order", nameOrderHelp: "Choose the order used when displaying your applicant name.", nicknameToggle: "Use a socially recognized nickname (such as a Thai chue len)", nickname: "Nickname", nicknameHelp: "Enter the name you would like the team to use. This is stored as a form of address, not as a replacement for your legal name.", familyNameKana: "Family name (phonetic, optional)", givenNameKana: "Given name (phonetic, optional)", email: "Email address", affiliationEmail: "School / affiliation email", affiliationEmailHelp: "Used for identity verification. Enter an email address issued by your school, workplace, or other affiliated institution.", affiliationType: "Education or work category", institution: "Institution", institutionHelp: "You may enter a school or research institution not shown in the suggestions. The management team will verify the display name.", grade: "Study level / year", country: "Country or region", timezone: "Time zone", timezoneHelp: "Choose from the IANA time-zone list. This is used for event scheduling.", referralSource: "How did you hear about this project?", interestsTitle: "How you would like to participate", subjectsLabel: "Areas of interest (select any number)", articleIdeas: "Articles or topics you would like to write", skills: "Projects and skills you can contribute", message: "Why you would like to join / introduction", availability: "Available times (optional)", submit: "Submit application" } };
     const optionCopy: Record<string, Record<string, string>> = { ja: { "中学校": "中学校", "高等学校": "高等学校", "高等専門学校": "高等専門学校", "大学": "大学", "大学院": "大学院", "研究機関・教育機関": "研究機関・教育機関", "社会人": "社会人", "その他": "その他", "中1": "中1", "中2": "中2", "中3": "中3", "高1": "高1", "高2": "高2", "高3": "高3", "高専1": "高専1", "高専2": "高専2", "高専3": "高専3", "高専4": "高専4", "高専5": "高専5", "B1": "B1", "B2": "B2", "B3": "B3", "B4": "B4", "M1": "M1", "M2": "M2", "D1": "D1", "D2": "D2", "D3": "D3", "教職員・研究者": "教職員・研究者" }, en: { "中学校": "Middle school", "高等学校": "High school", "高等専門学校": "College of technology", "大学": "University", "大学院": "Graduate school", "研究機関・教育機関": "Research / education institution", "社会人": "Working professional", "その他": "Other", "中1": "Middle 1", "中2": "Middle 2", "中3": "Middle 3", "高1": "High 1", "高2": "High 2", "高3": "High 3", "高専1": "Kosen 1", "高専2": "Kosen 2", "高専3": "Kosen 3", "高専4": "Kosen 4", "高専5": "Kosen 5", "B1": "Bachelor 1", "B2": "Bachelor 2", "B3": "Bachelor 3", "B4": "Bachelor 4", "M1": "Master 1", "M2": "Master 2", "D1": "Doctoral 1", "D2": "Doctoral 2", "D3": "Doctoral 3", "教職員・研究者": "Faculty / researcher" } };
     const updateLanguage = () => { const lang = language.value as "ja" | "en"; for (const element of page.querySelectorAll<HTMLElement>("[data-i18n]")) { const key = element.dataset.i18n ?? ""; if (copy[lang][key]) element.textContent = copy[lang][key]; } for (const option of form.querySelectorAll<HTMLOptionElement>("[data-affiliation] option,[data-grade] option")) { if (option.value && optionCopy[lang][option.value]) option.textContent = optionCopy[lang][option.value]; } for (const option of form.querySelectorAll<HTMLOptionElement>("[data-name-order-option]")) option.textContent = option.dataset.nameOrderOption === "given" ? (lang === "en" ? "Given name → Family name" : "名 → 姓") : (lang === "en" ? "Family name → Given name" : "姓 → 名"); for (const subject of form.querySelectorAll<HTMLElement>("[data-subject-ja]")) subject.textContent = lang === "en" ? (subject.dataset.subjectEn ?? subject.dataset.subjectJa ?? "") : (subject.dataset.subjectJa ?? ""); middle.hidden = lang !== "en"; const kana = form.querySelectorAll<HTMLInputElement>('input[name$="NameKana"]'); for (const field of kana) field.required = lang === "ja"; if (!nameOrderTouched && !requestedNameOrder) nameOrder.value = lang === "en" ? "given-family" : "family-given"; document.documentElement.lang = lang; refreshRequiredMarkers(); };
     copy.ja.privacyNotice = copy.ja.privacyNotice.replace(/詳しくは$/, "");
@@ -577,6 +603,7 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       profileMessage.value = "基本情報を確認できませんでした。入力内容を確認して、もう一度お試しください。";
     });
     const saveBasicProfileAndContinue = async () => {
+      if (!applicationIntakeEnabled) { renderIntakePausedState(); return; }
       if (!basicFieldset.checkValidity()) { basicFieldset.reportValidity(); return; }
       nextProjectButton.disabled = true;
       profileMessage.value = "基本情報を保存中…";
@@ -585,7 +612,11 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
       for (const name of ["familyName", "givenName", "middleName", "nickname", "familyNameKana", "givenNameKana", "affiliationEmail", "affiliationType", "institution", "grade", "country", "timezone", "birthDate", "residenceCity", "currentOrganizations"]) fields[name] = fd.get(name) ?? "";
       try {
         const response = await fetch("/api/application-profile", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) });
-        const data = await response.json().catch(() => ({})) as { error?: string };
+        const data = await response.json().catch(() => ({})) as { error?: string; code?: string };
+        if (data.code === "APPLICATION_INTAKE_PAUSED") {
+          applicationIntakeEnabled = false;
+          renderIntakePausedState();
+        }
         if (!response.ok) throw new Error(data.error ?? "基本情報を保存できませんでした。");
         location.assign(`/apply/${encodeURIComponent(projectSlug)}/?nameOrder=${encodeURIComponent(nameOrder.value)}`);
       } catch (error) {
@@ -595,11 +626,12 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
     };
     nextProjectButton.addEventListener("click", () => { void saveBasicProfileAndContinue(); });
     let turnstileToken = "";
-    fetch("/api/public/application-config").then((response) => response.json()).then((config: { turnstileSiteKey?: string }) => { if (!config.turnstileSiteKey) return; const script = document.createElement("script"); script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; script.async = true; script.onload = () => { const turnstile = (window as unknown as { turnstile?: { render: (target: HTMLElement, options: Record<string, unknown>) => void } }).turnstile; turnstile?.render(slot, { sitekey: config.turnstileSiteKey, callback: (token: string) => { turnstileToken = token; }, "expired-callback": () => { turnstileToken = ""; } }); }; document.head.append(script); }).catch(() => undefined);
+    fetch("/api/public/application-config").then((response) => response.json()).then((config: { turnstileSiteKey?: string; intakeEnabled?: boolean }) => { if (config.intakeEnabled === false) { applicationIntakeEnabled = false; renderIntakePausedState(); } if (!config.turnstileSiteKey) return; const script = document.createElement("script"); script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; script.async = true; script.onload = () => { const turnstile = (window as unknown as { turnstile?: { render: (target: HTMLElement, options: Record<string, unknown>) => void } }).turnstile; turnstile?.render(slot, { sitekey: config.turnstileSiteKey, callback: (token: string) => { turnstileToken = token; }, "expired-callback": () => { turnstileToken = ""; } }); }; document.head.append(script); }).catch(() => undefined);
     let isSubmitting = false;
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!directProjectScreen) { await saveBasicProfileAndContinue(); return; }
+      if (!applicationIntakeEnabled) { renderIntakePausedState(); return; }
       if (isSubmitting) return;
       isSubmitting = true;
       submitButton.disabled = true;
@@ -629,7 +661,21 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ...fields, turnstileToken }),
         });
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+        if (data.code === "APPLICATION_INTAKE_PAUSED") {
+          isSubmitting = false;
+          applicationIntakeEnabled = false;
+          renderIntakePausedState();
+          return;
+        }
+        if (response.status === 409 && data.code === "APPLICATION_ALREADY_EXISTS") {
+          location.assign("/applicant/?submission=already-received");
+          return;
+        }
+        if (data.code === "APPLICATION_RESULT_UNCONFIRMED" || data.code === "APPLICATION_SETUP_REQUIRES_REVIEW") {
+          location.assign("/applicant/?submission=check");
+          return;
+        }
         if (!response.ok)
           throw new Error(
             data.error ??
@@ -638,9 +684,17 @@ const zoneGroups = timeZones.reduce<Record<string, string[]>>((groups, zone) => 
         result.value = submittedLanguage === "en" ? "Your application has been received." : "応募を受け付けました。";
         location.assign("/applicant/");
       } catch (error) {
-        result.value = error instanceof Error ? error.message : "送信できませんでした。";
+        if (error instanceof TypeError) {
+          result.value = submittedLanguage === "en"
+            ? "We could not confirm the submission result. Check your application status before submitting again."
+            : "送信結果を確認できませんでした。再送前に応募状況をご確認ください。";
+          applicationStatusLink.hidden = false;
+          applicationStatusLink.textContent = submittedLanguage === "en" ? "Check application status" : "応募状況を確認する";
+        } else {
+          result.value = error instanceof Error ? error.message : "送信できませんでした。";
+        }
         isSubmitting = false;
-        submitButton.disabled = false;
+        submitButton.disabled = !applicationIntakeEnabled;
       }
     });
   }

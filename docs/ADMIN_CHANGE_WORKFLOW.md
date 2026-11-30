@@ -4,7 +4,7 @@
 
 ## 1. 何をどこで変更するか
 
-- ADMIN本番の正本はGitHub `Atlasez/Admin-Atlesez` の`main`。
+- ADMIN本番の正本はGitHub `Atlasez/Admin-Atlasez` の`main`。
 - 本番URLは`https://admin.atlasez.org`だけ。Workerは`atlasez-admin`。
 - ページ、Worker、CSS、テスト、設定はGitHubのPRで変更する。
 - Cloudflare Dashboard Editorでコードを直接変更しない。
@@ -57,7 +57,7 @@ PR本文に必ず次を記載する。
 
 ## 5. 本番デプロイ
 
-ADMIN本番の唯一の通常デプロイ経路はCloudflare Workers Buildsで、repositoryを`Atlasez/Admin-Atlesez`、Production branchを`main`、Workerを`atlasez-admin`に固定する。PRのCI成功後、通常の変更手順に沿ってレビュー完了を確認し、Build側でも検証を成功条件にする。branch protectionのrequired approving reviewsは0を維持し、レビュー承認の必須化設定を追加しない。
+ADMIN本番の唯一の通常デプロイ経路はCloudflare Workers Buildsで、repositoryを`Atlasez/Admin-Atlasez`、Production branchを`main`、Workerを`atlasez-admin`に固定する。PRのCI成功後、通常の変更手順に沿ってレビュー完了を確認し、Build側でも検証を成功条件にする。branch protectionのrequired approving reviewsは0を維持し、レビュー承認の必須化設定を追加しない。
 
 ```bash
 # Workers Builds: Build command

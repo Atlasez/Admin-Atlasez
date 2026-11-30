@@ -134,7 +134,7 @@ test("運営ポータル最下部に最新macOSアプリのDMGダウンロード
   const download = page.getByRole("link", { name: "macOS版をダウンロード" });
   await expect(download).toHaveAttribute(
     "href",
-    "https://github.com/Atlasez/Admin-Atlesez/releases/latest/download/Atlasez-Admin.dmg",
+    "https://github.com/Atlasez/Admin-Atlasez/releases/latest/download/Atlasez-Admin.dmg",
   );
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeInViewport({ ratio: 0.5 });
@@ -624,7 +624,10 @@ for (const [label, path] of responsiveSmokePages) {
     test(`${label}が${width}pxで横方向に崩れない`, async ({ page }) => {
       await mockAdminApis(page);
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(path);
+      // This assertion measures layout. Wait for parsed markup and its
+      // render-blocking styles, not every later resource on the editor page.
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("main")).toBeVisible();
       const geometry = await page.evaluate(() => ({
         viewport: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,

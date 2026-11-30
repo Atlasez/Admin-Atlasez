@@ -65,7 +65,7 @@ function createMainCheckout() {
     "remote",
     "set-url",
     "admin",
-    "https://github.com/Atlasez/Admin-Atlesez.git",
+    "https://github.com/Atlasez/Admin-Atlasez.git",
   );
   return { checkout, sha: git(checkout, "rev-parse", "HEAD") };
 }
@@ -208,6 +208,19 @@ describe("admin local deploy context guard", () => {
       "https://github.com/example/fork.git",
     );
 
-    expect(runGuard(checkout, sha).stderr).toContain("Atlasez/Admin-Atlesez");
+    expect(runGuard(checkout, sha).stderr).toContain("Atlasez/Admin-Atlasez");
+  });
+
+  it("rejects the former repository alias after GitHub renamed the repository", () => {
+    const { checkout, sha } = createMainCheckout();
+    git(
+      checkout,
+      "remote",
+      "set-url",
+      "admin",
+      "https://github.com/Atlasez/Admin-Atlesez.git",
+    );
+
+    expect(runGuard(checkout, sha).stderr).toContain("Atlasez/Admin-Atlasez");
   });
 });
