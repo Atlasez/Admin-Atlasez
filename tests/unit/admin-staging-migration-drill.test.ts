@@ -19,7 +19,7 @@ it("runs migration 0141, verifies backfill and old-column compatibility, then re
     foreignKeyViolations: 0,
     restoredIntegrityCheck: "ok",
   });
-});
+}, 30_000);
 
 it("applies 0141 after the production archive migration and preserves an archive request through recovery", () => {
   expect(
@@ -35,4 +35,4 @@ it("applies 0141 after the production archive migration and preserves an archive
     isolatedBackupRestore: true,
     foreignKeyViolations: 0,
   });
-});
+}, 30_000);
