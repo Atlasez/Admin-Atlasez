@@ -2,6 +2,8 @@ ALTER TABLE editorial_tasks
   ADD COLUMN completion_policy TEXT NOT NULL DEFAULT 'consensus'
   CHECK (completion_policy IN ('consensus', 'single'));
 
+ALTER TABLE editorial_tasks ADD COLUMN member_progress_reset_at TEXT;
+
 UPDATE editorial_tasks
 SET completion_policy = 'single'
 WHERE id LIKE 'application-response:%'

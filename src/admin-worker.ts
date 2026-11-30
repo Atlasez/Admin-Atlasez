@@ -2908,10 +2908,10 @@ async function transitionTaskState(
   if (replay && (replay.entity_type !== "task" || replay.entity_id !== taskId || replay.from_state !== fromState || replay.to_state !== toState))
     return json({ error: "この操作キーは別の状態変更に使われています。", code: "IDEMPOTENCY_KEY_REUSED" }, 409);
   const task = await env.REPORTS.prepare(
-    "SELECT project_id,subject,assignee_email,task_kind,title,created_by,status,completion_policy,updated_at,archived_at,cancelled_at FROM editorial_tasks WHERE id=?",
+    "SELECT project_id,subject,assignee_email,task_kind,title,created_by,status,completion_policy,member_progress_reset_at,updated_at,archived_at,cancelled_at FROM editorial_tasks WHERE id=?",
   ).bind(taskId).first<{
     project_id: string; subject: string | null; assignee_email: string | null; task_kind: string;
-    title: string; created_by: string; status: string; completion_policy: string; updated_at: string;
+    title: string; created_by: string; status: string; completion_policy: string; member_progress_reset_at: string | null; updated_at: string;
     archived_at: string | null; cancelled_at: string | null;
   }>();
   if (!task) return json({ error: "タスクが見つかりません。" }, 404);
@@ -9693,6 +9693,7 @@ function applicationIntakeRecoveryTaskStatement(
      ON CONFLICT(id) DO UPDATE SET
        details=excluded.details,
        status=CASE WHEN editorial_tasks.status='done' THEN 'open' ELSE editorial_tasks.status END,
+       member_progress_reset_at=CASE WHEN editorial_tasks.status='done' THEN excluded.updated_at ELSE editorial_tasks.member_progress_reset_at END,
        updated_at=excluded.updated_at`,
   ).bind(
     taskId,
@@ -12424,7 +12425,7 @@ async function memberTasksOverview(
   const filteredValues = [...baseValues, ...filters.values];
   const [tasks, members, counts] = await Promise.all([
     env.REPORTS.prepare(
-      `SELECT id,project_id,subject,assignee_email,task_kind,title,details,status,completion_policy,due_at,due_timezone,is_test_data,
+      `SELECT id,project_id,subject,assignee_email,task_kind,title,details,status,completion_policy,member_progress_reset_at,due_at,due_timezone,is_test_data,
         created_by,created_at,updated_at,archived_at,archived_by,archive_expires_at,cancelled_at,cancelled_by,cancellation_reason FROM editorial_tasks
        WHERE ${filteredWhere}${taskCursorCondition ? ` AND ${taskCursorCondition}` : ""}
        ORDER BY ${statusRank},${archivedRank},${dueRank},COALESCE(due_at, '') ASC,updated_at DESC,id DESC LIMIT ?`,
@@ -15496,7 +15497,7 @@ async function operationsOverview(
   const [tasks, events, progress, members, availability, availabilityBlocks, availabilityRules] =
     await Promise.all([
       env.REPORTS.prepare(
-        `SELECT id, project_id, subject, assignee_email, task_kind, title, details, status, completion_policy, due_at, due_timezone, reminder_at, reminder_repeat, reminder_email, is_test_data, created_by, created_at, updated_at, archived_at, archived_by, archive_expires_at, cancelled_at, cancelled_by, cancellation_reason FROM editorial_tasks${where} ORDER BY ${statusRank}, ${archivedRank}, ${dueRank}, COALESCE(due_at, '') ASC, updated_at DESC, id DESC LIMIT ?`,
+        `SELECT id, project_id, subject, assignee_email, task_kind, title, details, status, completion_policy, member_progress_reset_at, due_at, due_timezone, reminder_at, reminder_repeat, reminder_email, is_test_data, created_by, created_at, updated_at, archived_at, archived_by, archive_expires_at, cancelled_at, cancelled_by, cancellation_reason FROM editorial_tasks${where} ORDER BY ${statusRank}, ${archivedRank}, ${dueRank}, COALESCE(due_at, '') ASC, updated_at DESC, id DESC LIMIT ?`,
       )
         .bind(...values, pageLimit + 1)
         .all(),
@@ -16264,6 +16265,8 @@ async function updateTask(
     return json({ error: "状態を確認してください。" }, 400);
   if (reminderAction && reminderAction !== "replace")
     return json({ error: "リマインダーの更新方法を確認してください。" }, 400);
+  if (requestedStatus !== null && (requestedArchived !== null || reminderAction || requestedTestData !== null))
+    return json({ error: "タスクの状態は他の更新と分けて変更してください。" }, 400);
   if (requestedStatus === null && requestedArchived === null && !reminderAction && requestedTestData === null)
     return json({ error: "更新内容を指定してください。" }, 400);
   const task = await env.REPORTS.prepare(

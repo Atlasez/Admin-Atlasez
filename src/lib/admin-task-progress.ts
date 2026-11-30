@@ -5,6 +5,7 @@ export type TaskProgressTask = {
   completion_policy?: string | null;
   assignee_email?: string | null;
   created_by?: string | null;
+  member_progress_reset_at?: string | null;
 };
 
 export type TaskProgressAction = {
@@ -37,7 +38,9 @@ export function summarizeTaskProgress(
   viewerEmail: string,
 ): TaskProgressSnapshot {
   const latestByActor = new Map<string, TaskProgressAction>();
-  const orderedRows = [...actionRows].sort(
+  const resetAt = task.member_progress_reset_at ?? "";
+  const currentRows = resetAt ? actionRows.filter((row) => row.created_at > resetAt) : actionRows;
+  const orderedRows = [...currentRows].sort(
     (a, b) =>
       a.created_at.localeCompare(b.created_at) ||
       String(a.id ?? "").localeCompare(String(b.id ?? "")),
