@@ -135,7 +135,7 @@ jobs:
         run: npm run verification:summary
       - name: 検証証拠をArtifactに保存
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
