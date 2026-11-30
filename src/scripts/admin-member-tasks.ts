@@ -18,6 +18,11 @@ type Task = {
   title: string;
   details?: string;
   status: string;
+  my_task_status?: "open" | "doing" | "done";
+  completion_confirmed_count?: number;
+  completion_required_count?: number;
+  completion_complete?: boolean;
+  updated_at?: string;
   due_at?: string | null;
   due_timezone?: string;
   archived_at?: string | null;
@@ -259,6 +264,8 @@ function initialize() {
             approvalLink =
               '<a class="approval-link" href="/admin/profile-requests/">メンバー情報の承認 →</a>';
           const editable = task.can_update === true;
+          const personalStatus = task.my_task_status ?? task.status;
+          const completionSummary = task.status === "done" ? "" : `<span class="badge">完了確認 ${task.completion_confirmed_count ?? 0}/${task.completion_required_count ?? 2}</span>`;
           const archiveAction = !editable
             ? ""
             : task.archived_at
@@ -272,16 +279,16 @@ function initialize() {
           const testToggle = manager
             ? `<button type="button" class="status-button" data-test-task="${escape(task.id)}" data-test-next="${task.is_test_data ? "false" : "true"}">${task.is_test_data ? "通常タスクに戻す" : "テスト用に設定"}</button>`
             : "";
-          return `<article class="task status-${escape(task.status)} ${task.archived_at ? "is-archived" : ""}${focusId === task.id ? " is-focused" : ""}" data-task-id="${escape(task.id)}" ${focusId === task.id ? 'tabindex="-1"' : ""}><div class="task-body"><div class="task-title"><span class="status-dot" aria-hidden="true"></span><h3>${escape(task.title)}</h3>${task.is_test_data ? '<span class="badge badge-status">テストデータ</span>' : ""}${task.archived_at ? '<span class="badge badge-status">アーカイブ済み</span>' : ""}</div><div class="task-meta"><span class="badge">${task.task_kind === "feedback" ? "フィードバック依頼" : "タスク依頼"}</span><span class="badge">${escape(project?.name ?? task.project_id)}</span><span class="badge badge-status">${statusLabel}</span>${assignee ? `<span class="badge">担当: ${escape(assignee)}</span>` : ""}</div>${task.details ? `<p>${escape(task.details)}</p>` : ""}${task.due_at ? `<p>期限: ${escape(formatTaskDeadline(task.due_at, task.due_timezone || "Asia/Tokyo"))}</p>` : ""}${approvalLink}<a href="/admin/task-detail/?task=${encodeURIComponent(task.id)}" data-task-detail-link>詳細・引き継ぎ →</a></div>${
+          return `<article class="task status-${escape(task.status)} ${task.archived_at ? "is-archived" : ""}${focusId === task.id ? " is-focused" : ""}" data-task-id="${escape(task.id)}" ${focusId === task.id ? 'tabindex="-1"' : ""}><div class="task-body"><div class="task-title"><span class="status-dot" aria-hidden="true"></span><h3>${escape(task.title)}</h3>${task.is_test_data ? '<span class="badge badge-status">テストデータ</span>' : ""}${task.archived_at ? '<span class="badge badge-status">アーカイブ済み</span>' : ""}</div><div class="task-meta"><span class="badge">${task.task_kind === "feedback" ? "フィードバック依頼" : "タスク依頼"}</span><span class="badge">${escape(project?.name ?? task.project_id)}</span><span class="badge badge-status">${statusLabel}</span>${completionSummary}${assignee ? `<span class="badge">担当: ${escape(assignee)}</span>` : ""}</div>${task.details ? `<p>${escape(task.details)}</p>` : ""}${task.due_at ? `<p>期限: ${escape(formatTaskDeadline(task.due_at, task.due_timezone || "Asia/Tokyo"))}</p>` : ""}${approvalLink}<a href="/admin/task-detail/?task=${encodeURIComponent(task.id)}" data-task-detail-link>詳細・引き継ぎ →</a></div>${
             editable
-              ? `<div class="task-actions"><label class="status-control"><span>進捗</span><select aria-label="${escape(task.title)}の状態" data-task-status="${escape(task.id)}">${[
+              ? `<div class="task-actions"><label class="status-control"><span>自分の状態</span><select aria-label="${escape(task.title)}の自分の状態" data-task-status="${escape(task.id)}">${[
                   ["open", "未着手"],
-                  ["doing", "進行中"],
-                  ["done", "完了"],
+                  ["doing", "着手済み"],
+                  ["done", "完了確認"],
                 ]
                   .map(
                     ([value, label]) =>
-                      `<option value="${value}" ${task.status === value ? "selected" : ""}>${label}</option>`,
+                      `<option value="${value}" ${personalStatus === value ? "selected" : ""}>${label}</option>`,
                   )
                   .join(
                     "",
@@ -502,13 +509,16 @@ function initialize() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await readAdminApiJson<{ error?: string }>(
+      const result = await readAdminApiJson<{ error?: string; taskProgress?: { complete?: boolean; confirmedCount?: number; requiredCount?: number } }>(
         response,
         "更新できませんでした。",
       );
       if (!response.ok)
         throw new Error(result.error ?? "更新できませんでした。");
-      message.value = success;
+      const chosenStatus = payload && typeof payload === "object" ? (payload as { status?: unknown }).status : undefined;
+      message.value = chosenStatus === "done" && result.taskProgress?.complete === false
+        ? `完了確認を記録しました（${result.taskProgress.confirmedCount ?? 0}/${result.taskProgress.requiredCount ?? 2}）。他のメンバーの確認を待っています。`
+        : success;
       done?.();
       await load();
     } catch (error) {
@@ -580,6 +590,8 @@ function initialize() {
             status: list.querySelector<HTMLSelectElement>(
               `[data-task-status="${CSS.escape(id)}"]`,
             )?.value,
+            expectedUpdatedAt: data.tasks?.find((task) => task.id === id)?.updated_at,
+            idempotencyKey: crypto.randomUUID(),
           };
     void mutate(
       button,
