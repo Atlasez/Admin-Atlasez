@@ -66,6 +66,14 @@ function initializeRepositories() {
   git(seed, "push", "--set-upstream", "origin", "main");
 
   git(seed, "switch", "--create", "ops/cloudflare-deployment-sync");
+  for (let index = 0; index < 25; index += 1) {
+    commitFile(
+      seed,
+      `legacy-sync-${index}.txt`,
+      `${index}\n`,
+      `legacy sync commit ${index}`,
+    );
+  }
   git(seed, "push", "--set-upstream", "origin", "HEAD");
   git(seed, "switch", "main");
 
@@ -85,26 +93,25 @@ function prepareRunner(runner: string, remote: string) {
 function runWorkflowScript(
   mode: "prepare" | "persist",
   directory: string,
-  baseUpdated?: string,
+  runId: string,
 ) {
   const outputFile = join(temporaryDirectory!, `${mode}.output`);
   writeFileSync(outputFile, "");
   command("bash", [script, mode], directory, {
-    BASE_UPDATED: baseUpdated,
     GITHUB_OUTPUT: outputFile,
+    GITHUB_RUN_ID: runId,
   });
   return readFileSync(outputFile, "utf8").trim();
 }
 
-function remoteSyncSha(remote: string) {
+function branchForRun(runId: string) {
+  return `ops/cloudflare-deployment-sync-${runId}`;
+}
+
+function remoteSyncSha(remote: string, branch: string) {
   return command(
     "git",
-    [
-      "--git-dir",
-      remote,
-      "rev-parse",
-      "refs/heads/ops/cloudflare-deployment-sync",
-    ],
+    ["--git-dir", remote, "rev-parse", `refs/heads/${branch}`],
     temporaryDirectory!,
   );
 }
@@ -116,58 +123,40 @@ afterEach(() => {
 });
 
 describe("Cloudflare deployment sync branch workflow", () => {
-  it("pushes main's merge even when the audit record is unchanged", () => {
+  it("creates a one-commit branch from main without inheriting legacy sync history", () => {
     const { remote, runner, seed } = initializeRepositories();
-    commitFile(seed, "app.txt", "main advanced\n", "advance main");
-    git(seed, "push", "origin", "main");
     const mainSha = git(seed, "rev-parse", "main");
-
+    const branch = branchForRun("12345");
     prepareRunner(runner, remote);
-    expect(runWorkflowScript("prepare", runner)).toBe("base_updated=true");
+    expect(runWorkflowScript("prepare", runner, "12345")).toBe("");
+    expect(git(runner, "branch", "--show-current")).toBe(branch);
     expect(readFileSync(join(runner, recordPath), "utf8")).toBe(
       '{"state":"stable"}\n',
     );
-    expect(runWorkflowScript("persist", runner, "true")).toBe("updated=true");
-    expect(remoteSyncSha(remote)).toBe(git(runner, "rev-parse", "HEAD"));
+    writeFileSync(join(runner, recordPath), '{"state":"latest"}\n');
+    expect(runWorkflowScript("persist", runner, "12345")).toBe("updated=true");
+
+    const syncSha = remoteSyncSha(remote, branch);
+    expect(syncSha).toBe(git(runner, "rev-parse", "HEAD"));
+    expect(git(runner, "rev-parse", `${syncSha}^`)).toBe(mainSha);
+    expect(git(runner, "rev-list", "--count", `${mainSha}..${syncSha}`)).toBe(
+      "1",
+    );
+  });
+
+  it("skips the branch push when the audit record is unchanged", () => {
+    const { remote, runner } = initializeRepositories();
+    prepareRunner(runner, remote);
+    expect(runWorkflowScript("prepare", runner, "67890")).toBe("");
+    expect(runWorkflowScript("persist", runner, "67890")).toBe("updated=false");
     expect(
       spawnSync("git", [
         "--git-dir",
         remote,
-        "merge-base",
-        "--is-ancestor",
-        mainSha,
-        "refs/heads/ops/cloudflare-deployment-sync",
+        "show-ref",
+        "--verify",
+        `refs/heads/${branchForRun("67890")}`,
       ]).status,
-    ).toBe(0);
-  });
-
-  it("skips the push and PR update when neither main nor the audit record changed", () => {
-    const { remote, runner } = initializeRepositories();
-    prepareRunner(runner, remote);
-    expect(runWorkflowScript("prepare", runner)).toBe("base_updated=false");
-
-    const previousSha = remoteSyncSha(remote);
-    expect(runWorkflowScript("persist", runner, "false")).toBe("updated=false");
-    expect(remoteSyncSha(remote)).toBe(previousSha);
-  });
-
-  it("commits and pushes a changed audit record", () => {
-    const { remote, runner } = initializeRepositories();
-    prepareRunner(runner, remote);
-    expect(runWorkflowScript("prepare", runner)).toBe("base_updated=false");
-
-    writeFileSync(join(runner, recordPath), '{"state":"changed"}\n');
-    expect(runWorkflowScript("persist", runner, "false")).toBe("updated=true");
-    const persistedFile = command(
-      "git",
-      [
-        "--git-dir",
-        remote,
-        "show",
-        `refs/heads/ops/cloudflare-deployment-sync:${recordPath}`,
-      ],
-      temporaryDirectory!,
-    );
-    expect(persistedFile).toBe('{"state":"changed"}');
+    ).not.toBe(0);
   });
 });

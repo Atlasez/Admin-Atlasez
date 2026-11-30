@@ -67,6 +67,8 @@ npm ci && npm ci --prefix prototypes/xai && npm run verify:deploy-config && npm 
 npx wrangler deploy --config wrangler.admin.jsonc --keep-vars
 ```
 
+Workers BuildsのProduction watch pathsはIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`に固定する。監査JSONだけのPRで本番Buildを再起動しないよう、同期Workflowはmainから毎回1 commitのbranchを作成し、開いた同期PRがある間は重複PR作成を止める。Cloudflare設定の反映後確認と復旧方法は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)を参照する。
+
 Build checkoutのHEAD、接続Production branch、build-infoのcommit/ref/targetを照合する。任意SHAを固定してmetadataを上書きしない。既存bindings・varsを維持し、Account・Worker・repository・branch・コマンド・影響・復旧方法を接続前にレビューする。
 
 `.github/workflows/deploy-admin-from-github.yml`は検証専用で、main CI成功後にbuild/dry-run/artifact保存だけを行う。production Environment、deploy job、Cloudflare書き込みtokenは持たない。切替PRをmainへ反映しても旧定義で待機・実行中のrunは残るため、別途停止・記録してからWorkers Buildsを接続する。詳細は[`ADMIN_WORKERS_BUILDS_RECONCILIATION.md`](ADMIN_WORKERS_BUILDS_RECONCILIATION.md)を参照する。
