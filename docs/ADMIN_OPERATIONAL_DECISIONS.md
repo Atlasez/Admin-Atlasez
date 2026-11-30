@@ -57,12 +57,13 @@ OPSD-01〜09を承認可能な記入欄、staging準備、合成アカウント�
 | 隔離受入環境           | release staging Worker/D1、応募者/memberとmanager/reviewerのGoogleログイン、Atlas限定の閲覧権限、別project/memberからの拒否をChromeで確認済み。審査確定操作と独立Playwright/API自動受入は未検証。                    |
 | PR #529 試作の対象     | XAI試作とポータル試作は開発者だけに限定する。修正PRは通常フローに載せ、本番へは反映しない。                                                                                                                          |
 
-## 応募受付の手動停止スイッチ — PR #649候補
+## 応募受付の安全スイッチ — 2026-11-30監査
 
-- `ADMIN_APPLICATION_INTAKE_MODE` が正確に `open` の場合だけ受け付け、`paused`・未知値・空文字ではprofileとapplicationの書込APIをHTTP 503 / `APPLICATION_INTAKE_PAUSED`で拒否する。未設定は既存設定との互換性のため `open` とする。
-- 停止中のフォーム表示は補助であり、Worker側の拒否が強制境界となる。10件・3営業日の容量停止も別に受付APIで強制する。停止状態はメール送信や既存queue/Cronを止めない。
-- 2026-11-29にstaging runtimeの `open → paused → open` を演習し、Version read-backを確認。停止時の公開configは `intakeEnabled:false`、復旧後はVersion `d4b15f83` が100%で、公開APIは `open:true` / `intakeEnabled:true` を返す。liveの3書込経路が503かつD1不変であること、停止中のフォーム画面は未確認。PR #649 head `6c10b2d195749658fae29015051a5812ec03c845` はmain未反映で、本番設定値も変更していない。
-- 本番での手動停止・再開は対象Worker名、設定、影響、復旧方法を先にレビューし、停止/再開を行える担当者と責任者の承認経路を決めてから実施する。障害がメール/Discord/公開Worker/共有D1へ及ぶ場合、このスイッチだけで止まると扱わない。
+- 受付を有効にするには `ADMIN_APPLICATION_INTAKE_MODE=open`、`ADMIN_APPLICATION_INTAKE_GO=true`、Turnstileの公開site keyと秘密secretをすべて設定する。未設定、空値、未知値、GOなし、いずれかのkey欠落は既定で閉じる。応募プロフィール・応募・公開Workerからの取り込みの書込APIはHTTP 503 / `APPLICATION_INTAKE_PAUSED`を返し、フォーム側の表示だけに依存しない。
+- レビュー対象の`wrangler.admin.jsonc`は `paused` / `false` を固定し、運用レビュー済みの変更で明示的に開くまで受付を閉じる。Cloudflareの現在値は直接変更しておらず、この安全設定が有効になるのはPRレビュー・CI成功後に`main`からWorkers Buildsで配信された後。
+- 2026-11-30監査時点の本番公開APIは `intakeEnabled:true` / `open:true` を返し、公開site keyは空だった。現在の本番受付は、次のレビュー済みmain配信が完了するまで従来コードのまま開いている。配信後は公開configが `intakeEnabled:false`、状態APIが `open:false` となることを読み取り確認する。
+- 10件・3営業日の容量停止もWorker側で強制する。受付停止はメール送信や既存queue/Cronを止めない。2026-11-29のstaging `open → paused → open` 記録は旧ガードでの履歴であり、新しい明示GO/Turnstile条件を満たした受入ではない。
+- 本番で再開する場合はmode・GO・Turnstile両keyを変更するPRの設定値、影響、復旧方法を先にレビューし、責任者と実施者を記録する。障害がメール/Discord/公開Worker/共有D1へ及ぶ場合、このswitchだけで止まると扱わない。
 
 ## 決定が必要な項目
 

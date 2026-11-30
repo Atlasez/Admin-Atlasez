@@ -654,7 +654,10 @@ describe("admin worker editor APIs", () => {
     const subjectResponse = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           kind: "subject",
           name: "データサイエンス",
@@ -691,7 +694,10 @@ describe("admin worker editor APIs", () => {
     const categoryResponse = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           kind: "category",
           subject: subject.slug,
@@ -720,7 +726,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({ kind: "subject", name: "情報" }),
       }),
       emptyEnv as never,
@@ -795,7 +804,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           id: taxonomyId,
           action: "update",
@@ -881,7 +893,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           id: taxonomyId,
           action: "update",
@@ -940,7 +955,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/taxonomy", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           action: "reorder",
           items: [
@@ -993,7 +1011,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/outline", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           action: "reorder",
           items: [{ id: outlineId, sortOrder: 20 }],
@@ -1056,7 +1077,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/outline", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           action: "reorder",
           items: [
@@ -1278,7 +1302,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/outline", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           id: outlineId,
           action: "update",
@@ -1354,7 +1381,10 @@ describe("admin worker editor APIs", () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/admin/editor/outline", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "http://localhost",
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           id: outlineId,
           action: "update",
@@ -2236,7 +2266,7 @@ describe("admin worker editor APIs", () => {
       const response = await worker.fetch(
         new Request(
           "http://localhost/api/admin/editor/sync-publication-status?documentId=document-1",
-          { method: "POST" },
+          { method: "POST", headers: { origin: "http://localhost" } },
         ),
         publicationEnv as never,
       );
@@ -4210,7 +4240,10 @@ describe("admin worker editor APIs", () => {
         `http://localhost/api/admin/editor/documents/${documentId}/deletion-request`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            origin: "http://localhost",
+            "content-type": "application/json",
+          },
           body: JSON.stringify({ reason: "重複記事" }),
         },
       ),
@@ -4290,7 +4323,10 @@ describe("admin worker editor APIs", () => {
         `http://localhost/api/admin/editor/deletion-requests/${requestId}`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            origin: "http://localhost",
+            "content-type": "application/json",
+          },
           body: JSON.stringify({ decision: "approved", reason: "重複記事" }),
         },
       ),
@@ -4356,7 +4392,10 @@ describe("admin worker editor APIs", () => {
         `http://localhost/api/admin/editor/deletion-requests/${requestId}`,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            origin: "http://localhost",
+            "content-type": "application/json",
+          },
           body: JSON.stringify({ decision: "approved" }),
         },
       ),
@@ -4457,7 +4496,10 @@ describe("admin worker editor APIs", () => {
           `http://localhost/api/admin/editor/deletion-requests/${requestId}`,
           {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: {
+              origin: "http://localhost",
+              "content-type": "application/json",
+            },
             body: JSON.stringify({ decision: "approved" }),
           },
         ),

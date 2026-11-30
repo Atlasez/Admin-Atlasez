@@ -30,6 +30,7 @@
     "backup:admin-d1:preflight": "node scripts/preflight-admin-d1-backup.mjs",
     "backup:admin-d1": "node scripts/run-admin-d1-backup.mjs",
     "backup:admin-d1:monitor": "node scripts/check-admin-d1-backup.mjs",
+    "backup:admin-d1:restore-check": "node scripts/restore-check-admin-d1-backup.mjs",
     "audit:cloudflare-deployments": "node scripts/record-cloudflare-deployments.mjs",
     "tikz:server": "node scripts/tikz-renderer-server.mjs",
     "search:index": "pagefind --site dist",

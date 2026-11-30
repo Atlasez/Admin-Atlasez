@@ -38,7 +38,15 @@ const databases: DatabaseSync[] = [];
 beforeEach(() =>
   vi.stubGlobal(
     "fetch",
-    vi.fn(() => {
+    vi.fn((input: RequestInfo | URL) => {
+      const url =
+        input instanceof Request
+          ? input.url
+          : input instanceof URL
+            ? input.href
+            : input;
+      if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify")
+        return Promise.resolve(Response.json({ success: true }));
       throw new Error("隔離受入検証から外部通信は禁止");
     }),
   ),
@@ -67,7 +75,10 @@ function environment() {
   const env = {
     ADMIN_AUTH_MODE: "google-oauth",
     ADMIN_PRIMARY_EMAIL: "global@atlasez.test",
-    ADMIN_APPLICATION_INTAKE_MODE: undefined as string | undefined,
+    ADMIN_APPLICATION_INTAKE_MODE: "open" as string | undefined,
+    ADMIN_APPLICATION_INTAKE_GO: "true",
+    TURNSTILE_SECRET_KEY: "isolated-turnstile-secret" as string | undefined,
+    PUBLIC_TURNSTILE_SITE_KEY: "isolated-site-key" as string | undefined,
     PUBLIC_APPLICATION_INGEST_TOKEN: undefined as string | undefined,
     APPLICATION_OPERATIONS_EMAILS: "operator@atlasez.test",
     REPORTS: {
@@ -115,8 +126,15 @@ function environment() {
     body?: unknown,
     origin = "https://admin.atlasez.test",
     method?: string,
-  ) =>
-    worker.fetch(
+  ) => {
+    const requestBody =
+      path === "/api/apply" &&
+      body !== null &&
+      typeof body === "object" &&
+      !Array.isArray(body)
+        ? { ...body, turnstileToken: "isolated-turnstile-token" }
+        : body;
+    return worker.fetch(
       new Request(`https://admin.atlasez.test${path}`, {
         method: method ?? (body === undefined ? "GET" : "POST"),
         headers: {
@@ -124,10 +142,13 @@ function environment() {
           origin,
           "content-type": "application/json",
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(requestBody === undefined
+          ? {}
+          : { body: JSON.stringify(requestBody) }),
       }),
       env as never,
     );
+  };
   return { db, request, env };
 }
 
@@ -1332,13 +1353,33 @@ it("最古の未処理が3営業日に達したら基本情報保存を停止す
   ).toEqual({ count: 0 });
 });
 
-it("未設定なら従来どおり応募受付を開き、未知のmodeは閉じる", async () => {
+it("受付はowner GO・open・Turnstileの全設定が揃うまで閉じる", async () => {
   const { request, env } = environment();
   const getConfig = () =>
     worker.fetch(
       new Request("https://admin.atlasez.test/api/public/application-config"),
       env as never,
     );
+  env.ADMIN_APPLICATION_INTAKE_MODE = undefined;
+  expect(await (await getConfig()).json()).toMatchObject({
+    intakeEnabled: false,
+  });
+  env.ADMIN_APPLICATION_INTAKE_MODE = "open";
+  env.ADMIN_APPLICATION_INTAKE_GO = "false";
+  expect(await (await getConfig()).json()).toMatchObject({
+    intakeEnabled: false,
+  });
+  env.ADMIN_APPLICATION_INTAKE_GO = "true";
+  env.TURNSTILE_SECRET_KEY = undefined;
+  expect(await (await getConfig()).json()).toMatchObject({
+    intakeEnabled: false,
+  });
+  env.TURNSTILE_SECRET_KEY = "isolated-turnstile-secret";
+  env.PUBLIC_TURNSTILE_SITE_KEY = undefined;
+  expect(await (await getConfig()).json()).toMatchObject({
+    intakeEnabled: false,
+  });
+  env.PUBLIC_TURNSTILE_SITE_KEY = "isolated-site-key";
   expect(await (await getConfig()).json()).toMatchObject({
     intakeEnabled: true,
   });
@@ -1357,6 +1398,56 @@ it("未設定なら従来どおり応募受付を開き、未知のmodeは閉じ
   expect(await paused.json()).toMatchObject({
     code: "APPLICATION_INTAKE_PAUSED",
   });
+});
+
+it("Turnstile検証サービスが停止した応募は保存せず503で閉じる", async () => {
+  const { db, request } = environment();
+  const email = "turnstile-unavailable@atlasez.test";
+  const profile = {
+    familyName: "検証",
+    givenName: "太郎",
+    familyNameKana: "けんしょう",
+    givenNameKana: "たろう",
+    formLanguage: "ja",
+    affiliationEmail: "school@atlasez.test",
+    affiliationType: "大学",
+    institution: "検証大学",
+    grade: "B1",
+    country: "日本",
+    timezone: "Asia/Tokyo",
+    birthDate: "2000-01-01",
+    residenceCity: "検証市",
+  };
+  expect(
+    (await request("/api/application-profile", email, profile)).status,
+  ).toBe(200);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new Error("isolated Turnstile outage"))),
+  );
+
+  const response = await request("/api/apply", email, {
+    projectSlug: "thinking-cafe",
+    interests: "討論",
+    message: "CAPTCHA障害時の隔離検証",
+    referralSource: "公式サイト",
+    interviewAvailability: "平日18時 Asia/Tokyo",
+    projectAnswers: { theme: "学び" },
+  });
+
+  expect(response.status).toBe(503);
+  expect(
+    db
+      .prepare("SELECT COUNT(*) AS count FROM atlasez_member_applications")
+      .get(),
+  ).toEqual({ count: 0 });
+  expect(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS count FROM atlasez_application_email_deliveries",
+      )
+      .get(),
+  ).toEqual({ count: 0 });
 });
 
 it("仮の新規利用者の基本情報保存・応募・二重応募防止・本人以外の非公開を実APIで確認する", async () => {

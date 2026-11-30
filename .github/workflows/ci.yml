@@ -26,6 +26,12 @@ jobs:
           cache: npm
       - name: 依存関係のインストール
         run: npm ci
+      - name: 依存脆弱性の監査
+        run: npm audit --audit-level=moderate
+      - name: xAI試作の依存関係をインストール
+        run: npm ci --prefix prototypes/xai
+      - name: xAI試作の依存脆弱性の監査
+        run: npm audit --prefix prototypes/xai --audit-level=moderate
       - name: Cloudflare本番ターゲット検証
         id: deploy-config
         run: npm run verify:deploy-config

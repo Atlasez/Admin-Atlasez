@@ -15,6 +15,8 @@
   ],
   "vars": {
     "ADMIN_AUTH_MODE": "google-oauth",
+    "ADMIN_APPLICATION_INTAKE_MODE": "paused",
+    "ADMIN_APPLICATION_INTAKE_GO": "false",
     "ADMIN_PUBLIC_ORIGIN": "https://admin.atlasez.org",
     "PUBLIC_ANALYTICS_ORIGIN": "https://atlasez.org",
     "PUBLIC_SITE_ORIGIN": "https://atlasez.org",

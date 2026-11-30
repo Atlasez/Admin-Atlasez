@@ -76,6 +76,22 @@ describe("production Wrangler configurations", () => {
       (source: string) => source.replace('"google-oauth"', '"local"'),
     ],
     [
+      "vars.ADMIN_APPLICATION_INTAKE_MODE",
+      (source: string) =>
+        source.replace(
+          '"ADMIN_APPLICATION_INTAKE_MODE": "paused"',
+          '"ADMIN_APPLICATION_INTAKE_MODE": "open"',
+        ),
+    ],
+    [
+      "vars.ADMIN_APPLICATION_INTAKE_GO",
+      (source: string) =>
+        source.replace(
+          '"ADMIN_APPLICATION_INTAKE_GO": "false"',
+          '"ADMIN_APPLICATION_INTAKE_GO": "true"',
+        ),
+    ],
+    [
       "durable_objects.bindings",
       (source: string) =>
         source.replace(

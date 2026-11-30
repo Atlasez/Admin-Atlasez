@@ -116,6 +116,8 @@ interface Env {
   ADMIN_PUBLIC_ORIGIN?: string;
   /** Runtime emergency switch for new member applications and applicant-profile writes. */
   ADMIN_APPLICATION_INTAKE_MODE?: string;
+  /** Explicit owner approval required before public application intake opens. */
+  ADMIN_APPLICATION_INTAKE_GO?: string;
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   ATLASEZ_STAGING_GOOGLE_LOGIN_ALLOWLIST?: string;
@@ -1912,8 +1914,16 @@ async function enforceAdminApiAccessPolicy(
 }
 
 const isSameOrigin = (request: Request) => {
+  const expectedOrigin = new URL(request.url).origin;
   const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  if (origin !== null) return origin === expectedOrigin;
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
+  try {
+    return new URL(referer).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
 };
 
 const hasArticleReportIngestToken = (request: Request, env: Env) => {
@@ -16918,19 +16928,32 @@ async function submitMemberApplication(
     const token = text(payload.turnstileToken, 2_500);
     if (!token)
       return json({ error: "人による操作の確認を完了してください。" }, 400);
-    const verification = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          secret: env.TURNSTILE_SECRET_KEY,
-          response: token,
-          remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
-        }),
-      },
-    );
-    const result = (await verification.json()) as { success?: boolean };
+    let result: { success?: boolean };
+    try {
+      const verification = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            secret: env.TURNSTILE_SECRET_KEY,
+            response: token,
+            remoteip: request.headers.get("CF-Connecting-IP") ?? undefined,
+          }),
+        },
+      );
+      if (!verification.ok)
+        return json(
+          { error: "人による操作の確認サービスを利用できません。時間をおいて再度お試しください。" },
+          503,
+        );
+      result = (await verification.json()) as { success?: boolean };
+    } catch {
+      return json(
+        { error: "人による操作の確認サービスを利用できません。時間をおいて再度お試しください。" },
+        503,
+      );
+    }
     if (!result.success)
       return json(
         { error: "人による操作の確認に失敗しました。もう一度お試しください。" },
@@ -17451,11 +17474,13 @@ async function submitMemberApplication(
 }
 
 const isApplicationIntakeEnabled = (env: Env): boolean => {
-  const mode =
-    env.ADMIN_APPLICATION_INTAKE_MODE === undefined
-      ? "open"
-      : env.ADMIN_APPLICATION_INTAKE_MODE.trim().toLowerCase();
-  return mode === "open";
+  const mode = env.ADMIN_APPLICATION_INTAKE_MODE?.trim().toLowerCase();
+  return (
+    mode === "open" &&
+    env.ADMIN_APPLICATION_INTAKE_GO === "true" &&
+    Boolean(env.TURNSTILE_SECRET_KEY?.trim()) &&
+    Boolean(env.PUBLIC_TURNSTILE_SITE_KEY?.trim())
+  );
 };
 
 async function getApplicationIntakePauseReason(env: Env) {

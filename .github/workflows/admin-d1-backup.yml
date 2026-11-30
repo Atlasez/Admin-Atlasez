@@ -15,8 +15,14 @@ on:
           - preflight
           - backup
           - monitor
+          - restore-check
       confirm_production_export:
         description: Confirm a live export of the production D1 database
+        type: boolean
+        required: true
+        default: false
+      confirm_backup_restore:
+        description: Confirm downloading the latest private R2 backup to an ephemeral runner for isolated SQLite verification
         type: boolean
         required: true
         default: false
@@ -38,6 +44,7 @@ jobs:
       BACKUP_OPERATION: ${{ github.event_name == 'schedule' && (github.event.schedule == '0 18 * * *' && 'backup' || 'monitor') || inputs.operation }}
       ADMIN_D1_BACKUP_ENABLED: ${{ vars.ADMIN_D1_BACKUP_ENABLED }}
       ADMIN_D1_BACKUP_CONFIRM_PRODUCTION_EXPORT: ${{ github.event_name == 'schedule' && vars.ADMIN_D1_BACKUP_ENABLED == 'true' || inputs.confirm_production_export }}
+      ADMIN_D1_BACKUP_CONFIRM_RESTORE: ${{ inputs.confirm_backup_restore }}
     steps:
       - name: Check out main
         uses: actions/checkout@v5
@@ -84,6 +91,14 @@ jobs:
           ADMIN_D1_BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.ADMIN_D1_BACKUP_R2_SECRET_ACCESS_KEY }}
         run: node scripts/check-admin-d1-backup.mjs
 
+      - name: Restore the latest R2 backup to isolated in-memory SQLite
+        id: restore-check
+        if: ${{ env.BACKUP_OPERATION == 'restore-check' && vars.ADMIN_D1_BACKUP_ENABLED == 'true' && inputs.confirm_backup_restore == true }}
+        env:
+          ADMIN_D1_BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.ADMIN_D1_BACKUP_R2_ACCESS_KEY_ID }}
+          ADMIN_D1_BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.ADMIN_D1_BACKUP_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/restore-check-admin-d1-backup.mjs
+
       - name: Export, validate, and upload the production D1 database
         id: export
         if: ${{ env.BACKUP_OPERATION == 'backup' && vars.ADMIN_D1_BACKUP_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.confirm_production_export == true) }}
@@ -105,6 +120,18 @@ jobs:
           echo "Set the repository variable ADMIN_D1_BACKUP_ENABLED only after the owner-approved setup is complete." >&2
           exit 1
 
+      - name: Reject an unconfirmed isolated backup restore check
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'restore-check' && inputs.confirm_backup_restore != true }}
+        run: |
+          echo "A restore check downloads private D1 backup data to an ephemeral GitHub runner and requires confirm_backup_restore=true." >&2
+          exit 1
+
+      - name: Reject a restore check while backup access is disabled
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'restore-check' && vars.ADMIN_D1_BACKUP_ENABLED != 'true' }}
+        run: |
+          echo "Configure and verify the private R2 backup environment before requesting a restore check." >&2
+          exit 1
+
       - name: Summarize backup status
         if: ${{ always() }}
         env:
@@ -112,6 +139,7 @@ jobs:
           PREFLIGHT: ${{ env.BACKUP_OPERATION == 'preflight' && steps.preflight.outcome || steps.export-preflight.outcome }}
           EXPORT: ${{ steps.export.outcome }}
           MONITOR: ${{ steps.monitor.outcome }}
+          RESTORE_CHECK: ${{ steps.restore-check.outcome }}
           BACKUP_COMPLETED: ${{ steps.monitor.outputs.completed_at || steps.export.outputs.completed_at }}
           BACKUP_EXPIRES: ${{ steps.monitor.outputs.expires_at }}
         shell: bash
@@ -139,6 +167,7 @@ jobs:
             printf '| R2事前確認 | %s |\n' "$(label "$PREFLIGHT")"
             printf '| 本番D1の取得と検証 | %s |\n' "$(label "$EXPORT")"
             printf '| 保管済みバックアップの監視 | %s |\n' "$(label "$MONITOR")"
+            printf '| R2 backupの隔離restore check | %s |\n' "$(label "$RESTORE_CHECK")"
             printf '| 今回確認できた最終取得日時（UTC） | %s |\n' "${BACKUP_COMPLETED:-未確認}"
             printf '| R2の削除予定日時（UTC） | %s |\n' "${BACKUP_EXPIRES:-未確認}"
             if [[ -r docs/ADMIN_D1_RECOVERY.md ]]; then

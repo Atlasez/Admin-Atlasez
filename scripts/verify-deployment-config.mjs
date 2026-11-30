@@ -32,6 +32,8 @@ const targets = [
     ],
     vars: {
       ADMIN_AUTH_MODE: "google-oauth",
+      ADMIN_APPLICATION_INTAKE_MODE: "paused",
+      ADMIN_APPLICATION_INTAKE_GO: "false",
       ADMIN_PUBLIC_ORIGIN: "https://admin." + domain,
       PUBLIC_ANALYTICS_ORIGIN: "https://" + domain,
       PUBLIC_SITE_ORIGIN: "https://" + domain,
