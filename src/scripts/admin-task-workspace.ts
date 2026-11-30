@@ -1,4 +1,5 @@
 import { readAdminApiJson } from "../lib/admin-api";
+import { buildEditorDocumentUrl } from "../lib/editor-document-url";
 import { createAdminLoadRetry } from "./admin-load-retry";
 import type { ChecklistItem } from "../lib/admin-task-workspace";
 
@@ -156,12 +157,15 @@ const initialize = () => {
       field("summary").value = workspace.summary;
       field("nextAction").value = workspace.nextAction;
       field("waitingFor").value = workspace.waitingFor;
-      field("documentUrl").value = workspace.documentId
-        ? `/admin/editor/?document=${workspace.documentId}`
+      const documentUrl = workspace.documentId
+        ? buildEditorDocumentUrl(workspace.documentId, window.location.origin)
+        : null;
+      field("documentUrl").value = documentUrl
+        ? `${documentUrl.pathname}${documentUrl.search}`
         : "";
       const link = get<HTMLAnchorElement>("[data-document-link]");
-      link.hidden = !workspace.documentId;
-      if (workspace.documentId) link.href = field("documentUrl").value;
+      link.hidden = !documentUrl;
+      if (documentUrl) link.href = documentUrl.href;
       field("handoff").checked = false;
       checklist = workspace.checklist.map((item) => ({ ...item }));
       dependencies = data.dependencies.map((item) => ({ ...item }));

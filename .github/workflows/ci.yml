@@ -32,6 +32,10 @@ jobs:
         run: npm ci --prefix prototypes/xai
       - name: xAI試作の依存脆弱性の監査
         run: npm audit --prefix prototypes/xai --audit-level=moderate
+      - name: 旧バージョンの依存脆弱性の監査
+        run: npm audit --prefix versions/v1 --audit-level=moderate
+      - name: ADMIN UI試作の依存脆弱性の監査
+        run: npm audit --prefix prototypes/admin-ui-review --audit-level=moderate
       - name: Cloudflare本番ターゲット検証
         id: deploy-config
         run: npm run verify:deploy-config

@@ -19,4 +19,31 @@ describe("admin API response reader", () => {
       readAdminApiJson(response, "プロフィール情報を読み込めませんでした。"),
     ).rejects.toThrow("プロフィール情報を読み込めませんでした。（HTTP 500）");
   });
+
+  it("recognizes Cloudflare Access by parsed hostname", async () => {
+    const response = new Response("<html>Sign in</html>", {
+      headers: { "content-type": "text/html" },
+    });
+    Object.defineProperty(response, "url", {
+      value: "https://atlasez.cloudflareaccess.com/cdn-cgi/access/login",
+    });
+
+    await expect(
+      readAdminApiJson(response, "読み込めませんでした。"),
+    ).rejects.toThrow("認証が切れました。ページを再読み込みしてください。");
+  });
+
+  it("does not mistake a URL containing the Access hostname as an Access redirect", async () => {
+    const response = new Response("<html>Not found</html>", {
+      status: 404,
+      headers: { "content-type": "text/html" },
+    });
+    Object.defineProperty(response, "url", {
+      value: "https://cloudflareaccess.com.attacker.example/login",
+    });
+
+    await expect(
+      readAdminApiJson(response, "読み込めませんでした。"),
+    ).rejects.toThrow("読み込めませんでした。（HTTP 404）");
+  });
 });

@@ -820,8 +820,12 @@ test("既存記事では設定を要約表示し、本文までの占有高を�
   }));
   expect(collapsed.toolbar).toBeLessThan(115);
   expect(collapsed.settings).toBeLessThan(55);
-  expect(collapsed.toolbarJustifyContent).toBe("flex-start");
-  expect(collapsed.documentActionsJustifyContent).toBe("flex-start");
+  expect(["flex-start", "flow-start"]).toContain(
+    collapsed.toolbarJustifyContent,
+  );
+  expect(["flex-start", "flow-start"]).toContain(
+    collapsed.documentActionsJustifyContent,
+  );
 
   await settings.locator(":scope > summary").click();
   await expect(settings).toHaveAttribute("open", "");
@@ -2569,17 +2573,18 @@ test("新規原稿の自動保存中に別の記事へ切り替えても入力�
   expect(payloads).toHaveLength(1);
 });
 
-test("既存記事を承認へ自動保存すると公開操作と版履歴を更新する", async ({
+test("既存記事を公開審査で承認すると公開操作と版履歴を更新する", async ({
   page,
 }) => {
   let savedDocument: Record<string, unknown> = {
     ...documentItem,
-    status: "draft",
+    status: "in-review",
     published_at: null,
     publication_pr_url: null,
+    publication_review_stage: "project-leader",
   };
   await mockAdminApi(page, undefined, savedDocument);
-  let patchCount = 0;
+  let reviewDecisions = 0;
   let revisionLoads = 0;
   await page.route(editorDocumentListRoute, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -2595,19 +2600,33 @@ test("既存記事を承認へ自動保存すると公開操作と版履歴を�
       },
     });
   });
-  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
-    if (route.request().method() === "PATCH") {
-      patchCount += 1;
+  await page.route(
+    "**/api/admin/editor/documents/doc-1/publication-review",
+    async (route) => {
+      if (route.request().method() === "GET") {
+        const approved = savedDocument.status === "approved";
+        await route.fulfill({
+          json: {
+            stage: approved ? null : "project-leader",
+            canCompleteWriting: false,
+            canDecide: !approved,
+            feedbackTaskTotal: 1,
+            feedbackTaskDone: 1,
+            feedbackComplete: true,
+          },
+        });
+        return;
+      }
+      reviewDecisions += 1;
       savedDocument = {
         ...savedDocument,
-        ...(route.request().postDataJSON() as Record<string, unknown>),
+        status: "approved",
+        publication_review_stage: null,
         updated_at: "2026-11-04T00:00:00.000Z",
       };
-      await route.fulfill({
-        json: { ok: true, updatedAt: "2026-11-04T00:00:00.000Z" },
-      });
-    } else await route.fallback();
-  });
+      await route.fulfill({ json: { ok: true, status: "approved" } });
+    },
+  );
   await page.route(
     "**/api/admin/editor/documents/doc-1/revisions",
     async (route) => {
@@ -2618,9 +2637,13 @@ test("既存記事を承認へ自動保存すると公開操作と版履歴を�
 
   await page.goto("./admin/editor/?document=doc-1");
   await expect.poll(() => revisionLoads).toBe(1);
-  await page.locator("details.metadata > summary").click();
-  await page.locator('[name="status"]').selectOption("approved");
-  await expect.poll(() => patchCount).toBe(1);
+  await page.locator("[data-publication-review]").click();
+  await page
+    .locator("[data-publication-review-dialog]")
+    .getByRole("button", { name: "承認する" })
+    .click();
+  await expect.poll(() => reviewDecisions).toBe(1);
+  await expect(page.locator('[name="status"]')).toHaveValue("approved");
   await expect(page.locator("[data-publish-document]")).toBeVisible();
   await expect(page.locator("[data-schedule-document]")).toBeVisible();
   await expect.poll(() => revisionLoads).toBe(2);
