@@ -56,10 +56,15 @@ export function summarizeTaskProgress(
   const creator = String(task.created_by ?? "").trim().toLowerCase();
   const rawAssignees = String(task.assignee_email ?? "").trim();
   const wildcardAssignees = rawAssignees === "*";
-  const assignees = wildcardAssignees ? [] : normalizedAssignees(rawAssignees);
+  let assignees: string[] = [];
+  if (!wildcardAssignees) {
+    assignees = normalizedAssignees(rawAssignees);
+  }
   const hasExplicitAssignees = assignees.length > 0;
-  const isPerformer = (actor: string) =>
-    hasExplicitAssignees ? assignees.includes(actor) : actor !== creator;
+  const isPerformer = (actor: string) => {
+    if (hasExplicitAssignees) return assignees.includes(actor);
+    return actor !== creator;
+  };
 
   const doneActors = new Set(
     [...latestByActor.entries()]
@@ -81,33 +86,47 @@ export function summarizeTaskProgress(
     }
   }
 
+  const requesterConfirmed = Boolean(creator && doneActors.has(creator));
   const requesterAndPerformer =
-    Boolean(creator && doneActors.has(creator)) &&
-    performerVotes.some((actor) => actor !== creator);
+    requesterConfirmed && performerVotes.some((actor) => actor !== creator);
   const multiplePerformers = new Set(performerVotes).size >= 2;
   const consensusComplete = requesterAndPerformer || multiplePerformers;
   let complete = consensusComplete;
-  if (isSinglePolicy) complete = singleComplete;
-  if (legacyDone) complete = true;
+  if (isSinglePolicy) {
+    complete = singleComplete;
+  }
+  if (legacyDone) {
+    complete = true;
+  }
 
-  let eligibleConfirmations = new Set([
-    ...(creator && doneActors.has(creator) ? [creator] : []),
+  const confirmedActors = new Set([
+    ...(requesterConfirmed ? [creator] : []),
     ...performerVotes,
-  ]).size;
-  if (isSinglePolicy) eligibleConfirmations = Number(singleComplete);
+  ]);
+  let eligibleConfirmations = confirmedActors.size;
+  if (isSinglePolicy) {
+    eligibleConfirmations = singleComplete ? 1 : 0;
+  }
 
   const hasProgress = [...latestByActor.values()].some(
-    (row) => row.personal_status === "doing" || row.personal_status === "done",
+    (row) =>
+      row.personal_status === "doing" || row.personal_status === "done",
   );
   let globalStatus: TaskProgressStatus = "open";
-  if (legacyDone || complete) globalStatus = "done";
-  else if (hasProgress) globalStatus = "doing";
+  if (legacyDone || complete) {
+    globalStatus = "done";
+  } else if (hasProgress) {
+    globalStatus = "doing";
+  }
 
   const viewer = viewerEmail.trim().toLowerCase();
   const ownAction = latestByActor.get(viewer);
   let myStatus = validStatus(task.status);
-  if (ownAction) myStatus = ownAction.personal_status;
-  else if (latestByActor.size > 0) myStatus = "open";
+  if (ownAction) {
+    myStatus = ownAction.personal_status;
+  } else if (latestByActor.size > 0) {
+    myStatus = "open";
+  }
 
   return {
     myStatus,
