@@ -31,6 +31,16 @@ describe("Japanese article authoring helpers", () => {
     expect(markdown).toContain("岩石や砂に関する語。");
   });
 
+  it("escapes backslashes and table separators in generated cells", () => {
+    const markdown = buildKanjiArticleMarkdown({
+      sectionHeading: "いわ",
+      singleEntries: "岩\\石 | 音 | 訓",
+      compoundEntries: "",
+    });
+
+    expect(markdown).toContain("| 岩\\\\石 | 音 \\| 訓 |");
+  });
+
   it("adds a labeled vertical directive and avoids closing fence collisions", () => {
     expect(buildVerticalArticleMarkdown("kobun", "｜昔《むかし》の話。")).toBe(
       ":::vertical[古文]\n\n｜昔《むかし》の話。\n\n:::",

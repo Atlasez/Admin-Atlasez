@@ -40,7 +40,7 @@ export function parseKanjiEntries(source: string): KanjiEntryParseResult {
 }
 
 function tableCell(value: string): string {
-  return normalizeLine(value).replace(/\|/gu, "\\|");
+  return normalizeLine(value).replace(/\\/gu, "\\\\").replace(/\|/gu, "\\|");
 }
 
 function entryTable(entries: KanjiEntry[]): string[] {
