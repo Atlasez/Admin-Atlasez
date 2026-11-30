@@ -265,7 +265,10 @@ function initialize() {
               '<a class="approval-link" href="/admin/profile-requests/">メンバー情報の承認 →</a>';
           const editable = task.can_update === true;
           const personalStatus = task.my_task_status ?? task.status;
-          const completionSummary = task.status === "done" ? "" : `<span class="badge">完了確認 ${task.completion_confirmed_count ?? 0}/${task.completion_required_count ?? 2}</span>`;
+          const completionSummary =
+            task.status === "done"
+              ? ""
+              : `<span class="badge">完了確認 ${task.completion_confirmed_count ?? 0}/${task.completion_required_count ?? 2}</span>`;
           const archiveAction = !editable
             ? ""
             : task.archived_at
@@ -509,16 +512,24 @@ function initialize() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await readAdminApiJson<{ error?: string; taskProgress?: { complete?: boolean; confirmedCount?: number; requiredCount?: number } }>(
-        response,
-        "更新できませんでした。",
-      );
+      const result = await readAdminApiJson<{
+        error?: string;
+        taskProgress?: {
+          complete?: boolean;
+          confirmedCount?: number;
+          requiredCount?: number;
+        };
+      }>(response, "更新できませんでした。");
       if (!response.ok)
         throw new Error(result.error ?? "更新できませんでした。");
-      const chosenStatus = payload && typeof payload === "object" ? (payload as { status?: unknown }).status : undefined;
-      message.value = chosenStatus === "done" && result.taskProgress?.complete === false
-        ? `完了確認を記録しました（${result.taskProgress.confirmedCount ?? 0}/${result.taskProgress.requiredCount ?? 2}）。他のメンバーの確認を待っています。`
-        : success;
+      const chosenStatus =
+        payload && typeof payload === "object"
+          ? (payload as { status?: unknown }).status
+          : undefined;
+      message.value =
+        chosenStatus === "done" && result.taskProgress?.complete === false
+          ? `完了確認を記録しました（${result.taskProgress.confirmedCount ?? 0}/${result.taskProgress.requiredCount ?? 2}）。他のメンバーの確認を待っています。`
+          : success;
       done?.();
       await load();
     } catch (error) {
@@ -582,6 +593,9 @@ function initialize() {
     const id = archiveId ?? testId ?? button.dataset.saveStatus!;
     if (!data.tasks?.some((task) => task.id === id && task.can_update === true))
       return;
+    const expectedUpdatedAt = data.tasks?.find(
+      (task) => task.id === id,
+    )?.updated_at;
     const payload = testId
       ? { isTestData: button.dataset.testNext === "true" }
       : archiveId
@@ -590,7 +604,7 @@ function initialize() {
             status: list.querySelector<HTMLSelectElement>(
               `[data-task-status="${CSS.escape(id)}"]`,
             )?.value,
-            expectedUpdatedAt: data.tasks?.find((task) => task.id === id)?.updated_at,
+            expectedUpdatedAt,
             idempotencyKey: crypto.randomUUID(),
           };
     void mutate(

@@ -39,7 +39,9 @@ export function summarizeTaskProgress(
 ): TaskProgressSnapshot {
   const latestByActor = new Map<string, TaskProgressAction>();
   const resetAt = task.member_progress_reset_at ?? "";
-  const currentRows = resetAt ? actionRows.filter((row) => row.created_at > resetAt) : actionRows;
+  const currentRows = resetAt
+    ? actionRows.filter((row) => row.created_at > resetAt)
+    : actionRows;
   const orderedRows = [...currentRows].sort(
     (a, b) =>
       a.created_at.localeCompare(b.created_at) ||
@@ -56,13 +58,8 @@ export function summarizeTaskProgress(
   const wildcardAssignees = rawAssignees === "*";
   const assignees = wildcardAssignees ? [] : normalizedAssignees(rawAssignees);
   const hasExplicitAssignees = assignees.length > 0;
-
-  // A worker is one of the named assignees. For an unassigned task, any
-  // member other than its requester can count as a worker.
   const isPerformer = (actor: string) =>
-    hasExplicitAssignees
-      ? assignees.includes(actor)
-      : actor !== creator;
+    hasExplicitAssignees ? assignees.includes(actor) : actor !== creator;
 
   const doneActors = new Set(
     [...latestByActor.entries()]
@@ -73,49 +70,44 @@ export function summarizeTaskProgress(
   const isSinglePolicy = task.completion_policy === "single";
   const legacyDone = latestByActor.size === 0 && task.status === "done";
 
-  const singleComplete =
-    isSinglePolicy &&
-    (wildcardAssignees
-      ? [...doneActors].some((actor) => actor !== creator)
-      : hasExplicitAssignees
-        ? performerVotes.length > 0
-        : doneActors.size > 0);
+  let singleComplete = false;
+  if (isSinglePolicy) {
+    if (hasExplicitAssignees) {
+      singleComplete = performerVotes.length > 0;
+    } else if (wildcardAssignees) {
+      singleComplete = [...doneActors].some((actor) => actor !== creator);
+    } else {
+      singleComplete = doneActors.size > 0;
+    }
+  }
 
-  // Consensus tasks need two distinct people: requester + worker, or two
-  // workers. A person who requested and performed the task counts once.
   const requesterAndPerformer =
     Boolean(creator && doneActors.has(creator)) &&
     performerVotes.some((actor) => actor !== creator);
   const multiplePerformers = new Set(performerVotes).size >= 2;
   const consensusComplete = requesterAndPerformer || multiplePerformers;
-  const complete =
-    legacyDone ||
-    (isSinglePolicy ? singleComplete : consensusComplete);
+  let complete = consensusComplete;
+  if (isSinglePolicy) complete = singleComplete;
+  if (legacyDone) complete = true;
 
-  const eligibleConfirmations = isSinglePolicy
-    ? singleComplete
-      ? 1
-      : 0
-    : new Set([
-        ...(creator && doneActors.has(creator) ? [creator] : []),
-        ...performerVotes,
-      ]).size;
+  let eligibleConfirmations = new Set([
+    ...(creator && doneActors.has(creator) ? [creator] : []),
+    ...performerVotes,
+  ]).size;
+  if (isSinglePolicy) eligibleConfirmations = Number(singleComplete);
+
   const hasProgress = [...latestByActor.values()].some(
     (row) => row.personal_status === "doing" || row.personal_status === "done",
   );
-  const globalStatus: TaskProgressStatus = legacyDone || complete
-    ? "done"
-    : hasProgress
-      ? "doing"
-      : "open";
+  let globalStatus: TaskProgressStatus = "open";
+  if (legacyDone || complete) globalStatus = "done";
+  else if (hasProgress) globalStatus = "doing";
 
   const viewer = viewerEmail.trim().toLowerCase();
   const ownAction = latestByActor.get(viewer);
-  const myStatus = ownAction
-    ? ownAction.personal_status
-    : latestByActor.size === 0
-      ? validStatus(task.status)
-      : "open";
+  let myStatus = validStatus(task.status);
+  if (ownAction) myStatus = ownAction.personal_status;
+  else if (latestByActor.size > 0) myStatus = "open";
 
   return {
     myStatus,
