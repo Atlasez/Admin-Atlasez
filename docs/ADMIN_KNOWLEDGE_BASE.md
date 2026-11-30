@@ -102,7 +102,6 @@ curl -fsS https://atlasez.org/sitemap-0.xml
 
 - `/admin/articles/`: 編集・フィードバックの記事一覧
 - `/admin/editor/?document=<ID>`: 記事編集スペース
-- `/admin/japanese-tools/`: 漢字の項目メモ、古文・漢文の縦書き、点字編集。下書きはブラウザープロファイル内に保存し、Markdown/TXTで持ち出します。記事本文やD1には自動送信しません。
 - `/admin/applications/?project=atlas`: 運営参加応募の確認
 - `/admin/permissions/?project=atlas`: 権限管理
 - `/admin/member-management/?project=atlas`: 運営メンバー管理
