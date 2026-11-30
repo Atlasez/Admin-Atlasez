@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
 import { parse } from "yaml";
 import {
   DeleteObjectCommand,
@@ -28,6 +30,7 @@ import {
   assertAdminD1BackupExpiration,
   verifyAdminD1BackupRetention,
 } from "../../scripts/lib/admin-d1-backup-r2.mjs";
+import { restoreAdminD1BackupFromR2 } from "../../scripts/lib/admin-d1-backup-restore.mjs";
 
 const manifest = (overrides: Record<string, unknown> = {}) => ({
   schemaVersion: 1,
@@ -249,6 +252,50 @@ describe("R2 backup expiration", () => {
   });
 });
 
+describe("isolated R2 backup restore check", () => {
+  it("downloads the manifest object and restores it to an in-memory SQLite database", async () => {
+    const sql = Buffer.from(
+      "CREATE TABLE fixture (id INTEGER PRIMARY KEY); INSERT INTO fixture VALUES (1);",
+    );
+    const sha256 = createHash("sha256").update(sql).digest("hex");
+    const backup = manifest({ bytes: sql.length, sha256 });
+    const client = {
+      async send(command: unknown) {
+        expect(command).toBeInstanceOf(GetObjectCommand);
+        expect((command as GetObjectCommand).input).toMatchObject({
+          Bucket: ADMIN_D1_BACKUP_BUCKET,
+          Key: backup.objectKey,
+        });
+        return {
+          Body: Readable.from([sql]),
+          ContentLength: sql.length,
+        };
+      },
+    };
+
+    await expect(restoreAdminD1BackupFromR2(client, backup)).resolves.toEqual({
+      objectKey: backup.objectKey,
+      bytes: sql.length,
+      sha256,
+      tableCount: 1,
+    });
+  });
+
+  it("rejects an R2 object that does not match its manifest hash", async () => {
+    const sql = Buffer.from("CREATE TABLE fixture (id INTEGER PRIMARY KEY);");
+    const backup = manifest({ bytes: sql.length, sha256: "a".repeat(64) });
+    const client = {
+      async send() {
+        return { Body: Readable.from([sql]), ContentLength: sql.length };
+      },
+    };
+
+    await expect(
+      restoreAdminD1BackupFromR2(client, backup),
+    ).rejects.toMatchObject({ code: "backup_restore_hash_mismatch" });
+  });
+});
+
 describe("workflow guardrails", () => {
   it("only accepts the official repository and main branch", () => {
     expect(() =>
@@ -279,7 +326,11 @@ describe("workflow guardrails", () => {
       on: {
         schedule: unknown[];
         workflow_dispatch: {
-          inputs: { confirm_production_export: { default: boolean } };
+          inputs: {
+            operation: { options: string[] };
+            confirm_production_export: { default: boolean };
+            confirm_backup_restore: { default: boolean };
+          };
         };
       };
       jobs: { backup: { environment: string; steps: Array<{ name: string }> } };
@@ -290,11 +341,19 @@ describe("workflow guardrails", () => {
     expect(
       workflow.on.workflow_dispatch.inputs.confirm_production_export.default,
     ).toBe(false);
+    expect(
+      workflow.on.workflow_dispatch.inputs.confirm_backup_restore.default,
+    ).toBe(false);
+    expect(workflow.on.workflow_dispatch.inputs.operation.options).toContain(
+      "restore-check",
+    );
     const text = readFileSync(".github/workflows/admin-d1-backup.yml", "utf8");
     expect(text).toContain("vars.ADMIN_D1_BACKUP_ENABLED == 'true'");
     expect(text).toContain("inputs.confirm_production_export == true");
     expect(text).toContain("github.repository == 'Atlasez/Admin-Atlasez'");
     expect(text).toContain("github.ref == 'refs/heads/main'");
+    expect(text).toContain("inputs.confirm_backup_restore == true");
+    expect(text).toContain("scripts/restore-check-admin-d1-backup.mjs");
     const steps = workflow.jobs.backup.steps.map(({ name }) => name);
     expect(
       steps.indexOf(

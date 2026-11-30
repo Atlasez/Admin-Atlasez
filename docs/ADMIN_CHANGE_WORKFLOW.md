@@ -85,9 +85,9 @@ npx wrangler versions list --config wrangler.admin.jsonc
 
 `build-info.json.commit`がマージした`main`のSHAと一致し、Versionが`atlasez-admin`のProductionへ100%配信されていなければ停止する。監査JSONだけのmain advanceを許容する場合も、公開SHAの祖先関係と差分が`docs/deployments/cloudflare-latest.json`だけであることを検証する。
 
-## 6. 現在のCloudflare連携障害時
+## 6. Cloudflare連携の障害時
 
-Workers Buildsが未接続・内部エラー・CI失敗・SHA不一致なら配信を停止し、PR/Issueにrun ID・時刻・対象SHA・固定Worker・停止理由を記録する。
+Workers Buildsが未接続・内部エラー・CI失敗・SHA不一致なら配信を停止し、PR/Issueにrun ID・時刻・対象SHA・固定Worker・停止理由を記録する。[配信履歴と直近の照合結果](DEPLOYMENT.md#2026-11-30の本番照合記録)を参照する。
 
 - Actions deployの再開、Dashboard Editor、別Worker、Route変更、Versionsのpromote/rollback、cache purgeを推測で行わない。
 - `main`でないbranch・未コミット変更から本番へ出さない。

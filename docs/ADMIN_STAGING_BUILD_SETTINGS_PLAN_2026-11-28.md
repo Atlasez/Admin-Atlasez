@@ -1,5 +1,7 @@
 # ADMIN staging Build設定変更計画・実施記録
 
+> **後続の監査補足（2026-11-30）:** 以下の受付switch演習は旧実装での履歴です。現在のWorkerは`ADMIN_APPLICATION_INTAKE_MODE=open`だけでは再開せず、staging専用の`ADMIN_APPLICATION_INTAKE_GO=true`とTurnstile site/secret keyも必要です。production設定へ値を転用しないでください。
+
 更新日: 2026-11-28
 
 ## 実施結果

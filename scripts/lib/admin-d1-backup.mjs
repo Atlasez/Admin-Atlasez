@@ -1,3 +1,5 @@
+import { appendFile } from "node:fs/promises";
+
 export const ADMIN_D1_BACKUP_ACCOUNT_ID = "812021e62fa20465950b61be55dfe064";
 export const ADMIN_D1_BACKUP_DATABASE_NAME = "atlasez-reports";
 export const ADMIN_D1_BACKUP_DATABASE_ID =
@@ -167,4 +169,14 @@ export function buildAdminD1BackupManifest({
     encryptionAtRest: "Cloudflare R2 AES-256 with Cloudflare-managed keys",
     encryptionInTransit: "TLS",
   };
+}
+
+export async function writeAdminD1BackupStatus({ completedAt, expiresAt }) {
+  if (!process.env.GITHUB_OUTPUT) return;
+  const completed = new Date(completedAt).toISOString();
+  const expiry = expiresAt ? new Date(expiresAt).toISOString() : "";
+  await appendFile(
+    process.env.GITHUB_OUTPUT,
+    `completed_at=${completed}\nexpires_at=${expiry}\n`,
+  );
 }

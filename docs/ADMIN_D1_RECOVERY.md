@@ -4,14 +4,29 @@
 
 **影響範囲:** 公開Worker `atlasez01` と運営Worker `atlasez-admin` は同じ本番D1を使う。Time Travel restoreは片方のアプリだけを戻す操作ではなく、公開応募・記事報告・ADMINの全データをDB全体で巻き戻す。Cloudflareの[Time Travel仕様](https://developers.cloudflare.com/d1/reference/time-travel/)によればrestoreは全データを上書きし、実行中query/transactionをcancelする。現在の本番DB `version` とTime Travel利用可能期間を、復旧時に読み取り確認する。Time Travelの最大保持はWorkers Paidで30日、Freeで7日だが、対象DBの実際のversion/planを確認するまで本番の保持範囲として決め打ちしない。
 
-## 2026-11-29 運用決定と実装状況
+## 2026-11-30 運用決定と実装状況
 
 - 所有者は日次export、専用R2 bucket `atlasez-admin-d1-backups`、35日保持を承認した。保存先は同じCloudflare Accountで、Cloudflare管理AES-256の保存時暗号化とTLSを使う。別Account災害から独立するbackupではない。
-- GitHub PR用branchに、main限定のWorkflow、固定本番Account/DB ID、SQL integrity/FK検証、R2書込み後のSHA-256/size read-back、成功manifest、26時間超の古いbackup検知を実装中。PRがmainへ入るまでは未運用。
+- mainに[#655](https://github.com/Atlasez/Admin-Atlasez/pull/655)で、main限定のWorkflow、固定本番Account/DB ID、SQL integrity/FK検証、R2書込み後のSHA-256/size read-back、成功manifest、26時間超の古いbackup検知が入りました。運用状況は[受入記録](#日次バックアップの受入記録)を参照してください。
 - R2 `daily/` prefixに、Lifecycle rule ID `atlasez-admin-d1-backups-35-day-expiration`、expiration 35 daysをCloudflare側で設定する必要がある。R2 preflightはD1へ触れず一時markerを同prefixに書き、`HeadObject`の`x-amz-expiration`がこのrule IDと35日の期間を示さない限り失敗する。Cloudflareは期限時刻から通常24時間以内に削除すると説明しているため、保存期間は35日+最大約24時間となり得る（[R2 object lifecycle](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)）。Lifecycle設定はbucket-level操作なので、GitHub Actionsへ管理用R2書込権限は与えない。
-- Workflow、R2 bucket/lifecycle、R2資格情報、Cloudflare D1 Write API token、GitHub Environmentはまだ本番に作成・設定していない。scheduleと手動exportは既定で無効。定期本番export/restore、追加migration、D1設定変更は実施していない。
+- GitHub Environment `admin-d1-backup` は存在します。[定期run](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46209092532) では有効化フラグが無効でexportと監視をスキップ。[手動preflight](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46241917220) はR2アクセスキーIDを取得できず停止しました。R2の保存先・保持設定と最初の成功manifestの実証が必要です。
 - 26時間超チェックはGitHub Actions runを失敗させる設計で、運営者への通知先・通知受信は未設定/未実証。担当者と代理、RPO/RTO、隔離restore演習も未確定。
 - Exportを有効化する前に、所有者はD1 Write権限のToken発行と、export中に両サイトのqueryが一時停止する可能性を個別に承認する。既存のCloudflare read-only deployment tokenを流用しない。R2 bucket/lifecycle・資格情報・Environmentを用意して、非exportのR2 preflightが通るまでD1 tokenをActions secretへ登録しない。
+- 2026-11-30再監査でも`admin-d1-backup` Environmentの変数は空で、自動取得は無効だった。成功表示のある実行もexport/monitorの実施を意味しない。R2 keyがないため、本番exportの実取得、R2からの読戻し、日次backupの隔離復元は未実施。
+
+## 日次バックアップの受入記録
+
+GitHub Actionsの「ADMIN D1 encrypted backup」の実行サマリーで、自動取得の有効状態、事前確認・取得・監視の結果、今回確認できた取得時刻とR2の削除予定時刻、下表の通知先・最終隔離復元を確認します。取得時刻はR2への保存と読戻しを終えたrunまたは監視run、削除予定時刻は保管済みオブジェクトを検査した監視runに表示されます。
+
+| 確認項目                     | 2026-11-30時点の記録                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 最終成功した日次バックアップ | 未確認。自動取得は無効                                                                                                                                                                      |
+| R2の削除予定                 | 35日保持を承認済み。実設定と削除予定時刻は未確認                                                                                                                                            |
+| 通知先と代理                 | 未決定。失敗通知と26時間超の通知を担当者が受信できるか確認が必要                                                                                                                            |
+| 最終隔離復元                 | 2026-11-30に合成データで `npm run verify:admin-staging-migration` を再実行し、0141/0144の互換性、隔離SQLiteへの復元、integrity check、外部キー違反0件を確認した。日次R2保管分の復元は未実施 |
+| 復旧目標                     | RPO 24時間・RTO 8時間は仮案。承認・実測は未完了                                                                                                                                             |
+
+有効化前に、専用R2 bucket/lifecycleの作成・確認、GitHub EnvironmentへのR2専用資格情報の登録、非export preflight、隔離環境での復元時間とクエリ影響の測定、通知先と代理の受信確認を記録してください。秘密値をチャットやPRへ貼らず、EnvironmentのSecretsへ直接登録します。本番D1のexportは、D1 Write tokenと両サイトへの一時的な影響について所有者が個別承認した後に限ります。初回backup後は`restore-check`を手動実行し、取得済みR2 SQLを一時runner内のSQLiteへ隔離復元してintegrity/FKとmanifest hashを検証します。合成データの検証を実R2 backupの復元成功として記録しないでください。
 
 ## 2026-11-28 本番migration 0141の実施記録
 
@@ -20,7 +35,7 @@
 - exportを別の隔離SQLiteへ実復元し、整合性と外部キーを検査してから0141を適用した。applications、email deliveries、archive requestsの行数、0144のmigration履歴、通知先backfill、JSON、index、受付照合markerを集計で確認し、すべて合格した。レコード値は表示・記録していない。
 - D1所有者の明示承認後、固定本番D1へ0141を適用。直後のremote migration listは `No migrations to apply!`。read-backでは0141/0144と対象indexが存在し、marker、invalid JSON、missing backfillはいずれも0だった。
 - exportと隔離復元ファイルは所有者限定の暗号化ローカル領域に保持している。受入完了までは削除せず、リポジトリ・Issueへ添付しない。この一回のmigration backupは定期backup、独立保管、RPO/RTOまたは全体復旧演習の達成を示さない。
-- 本番Workerのdeploy、Route変更、Time Travel restoreは行っていない。PR #649のコードはまだmainへmergeしていない。
+- 本番Workerのdeploy、Route変更、Time Travel restoreは行っていない。これは11月28日時点の記録です。PR #649のその後の状況は[受入試験](ADMIN_READINESS_ACCEPTANCE.md)を参照してください。
 
 ## 2026-10-12時点の確認（履歴）
 
