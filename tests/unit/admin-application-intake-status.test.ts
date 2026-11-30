@@ -4,7 +4,13 @@ import worker from "../../src/admin-worker";
 const statusEnv = (
   unresolvedCount: number,
   oldestCreatedAt: string | null,
+  overrides: Record<string, string | undefined> = {},
 ) => ({
+  ADMIN_APPLICATION_INTAKE_MODE: "open",
+  ADMIN_APPLICATION_INTAKE_GO: "true",
+  TURNSTILE_SECRET_KEY: "isolated-secret",
+  PUBLIC_TURNSTILE_SITE_KEY: "isolated-site-key",
+  ...overrides,
   REPORTS: {
     prepare(query: string) {
       return {
@@ -43,5 +49,21 @@ describe("public application intake status", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ open: false });
+  });
+
+  it("reports closed until owner approval and both Turnstile keys are configured", async () => {
+    for (const overrides of [
+      { ADMIN_APPLICATION_INTAKE_GO: "false" },
+      { TURNSTILE_SECRET_KEY: undefined },
+      { PUBLIC_TURNSTILE_SITE_KEY: undefined },
+    ]) {
+      const response = await worker.fetch(
+        new Request(
+          "https://admin.example/api/public/application-intake-status",
+        ),
+        statusEnv(0, new Date().toISOString(), overrides) as never,
+      );
+      expect(await response.json()).toEqual({ open: false });
+    }
   });
 });

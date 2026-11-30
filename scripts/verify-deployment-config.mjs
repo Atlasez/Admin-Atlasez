@@ -1,44 +1,153 @@
 import { readFile } from "node:fs/promises";
+import { getNodeValue, parseTree, printParseErrorCode } from "jsonc-parser";
 
+const accountId = "812021e62fa20465950b61be55dfe064";
+const domain = "atlasez.org";
+const database = {
+  binding: "REPORTS",
+  database_name: "atlasez-reports",
+  database_id: "d5112a62-7ed6-49c8-b6a2-18ee2dbab678",
+};
+const collaboration = {
+  name: "EDITORIAL_COLLABORATION",
+  class_name: "EditorialCollaborationRoom",
+  script_name: "atlasez-editorial-collaboration",
+};
 const targets = [
   {
     file: "wrangler.jsonc",
-    values: [
-      '"account_id": "812021e62fa20465950b61be55dfe064"',
-      '"name": "atlasez01"',
-      '"pattern": "atlasez.org/*"',
-      '"pattern": "www.atlasez.org/*"',
-      '"database_id": "d5112a62-7ed6-49c8-b6a2-18ee2dbab678"',
+    name: "atlasez01",
+    main: "src/worker.ts",
+    routes: [
+      { pattern: domain + "/*", zone_name: domain },
+      { pattern: "www." + domain + "/*", zone_name: domain },
     ],
   },
   {
     file: "wrangler.admin.jsonc",
-    values: [
-      '"account_id": "812021e62fa20465950b61be55dfe064"',
-      '"name": "atlasez-admin"',
-      '"pattern": "admin.atlasez.org"',
-      '"PUBLIC_ANALYTICS_ORIGIN": "https://atlasez.org"',
-      '"database_id": "d5112a62-7ed6-49c8-b6a2-18ee2dbab678"',
+    name: "atlasez-admin",
+    main: "src/admin-worker.ts",
+    routes: [
+      { pattern: "admin." + domain, zone_name: domain, custom_domain: true },
     ],
+    vars: {
+      ADMIN_AUTH_MODE: "google-oauth",
+      ADMIN_APPLICATION_INTAKE_MODE: "paused",
+      ADMIN_APPLICATION_INTAKE_GO: "false",
+      ADMIN_PUBLIC_ORIGIN: "https://admin." + domain,
+      PUBLIC_ANALYTICS_ORIGIN: "https://" + domain,
+      PUBLIC_SITE_ORIGIN: "https://" + domain,
+    },
   },
 ];
 
-const failures = [];
-for (const target of targets) {
-  const source = await readFile(target.file, "utf8");
-  for (const value of target.values) {
-    if (!source.includes(value)) failures.push(`${target.file}: ${value}`);
+function checkDuplicateKeys(node, path = "") {
+  if (node.type === "object") {
+    const seen = new Set();
+    for (const {
+      children: [key, value],
+    } of node.children ?? []) {
+      const property = path ? path + "." + key.value : key.value;
+      if (seen.has(key.value)) throw new Error("重複キー " + property);
+      seen.add(key.value);
+      checkDuplicateKeys(value, property);
+    }
+  } else if (node.type === "array") {
+    (node.children ?? []).forEach((child, index) =>
+      checkDuplicateKeys(child, path + "[" + index + "]"),
+    );
   }
 }
 
-if (failures.length > 0) {
-  console.error(
-    "Cloudflare本番ターゲットの検証に失敗しました。誤ったWorkerへデプロイしないでください。\n",
-  );
-  console.error(failures.join("\n"));
-  process.exit(1);
+function parseConfig(source) {
+  const errors = [];
+  const tree = parseTree(source, errors, { allowTrailingComma: true });
+  if (errors.length) {
+    const { error, offset } = errors[0];
+    throw new Error(printParseErrorCode(error) + " (offset " + offset + ")");
+  }
+  if (tree?.type !== "object")
+    throw new Error("設定はオブジェクトで指定してください");
+  checkDuplicateKeys(tree);
+  return getNodeValue(tree);
 }
 
-console.log(
-  "Cloudflare本番ターゲットを検証しました: atlasez01 / atlasez-admin",
-);
+const matches = (actual, expected) =>
+  actual !== null &&
+  typeof actual === "object" &&
+  Object.entries(expected).every(([key, value]) => actual[key] === value);
+
+const matchesList = (actual, expected, predicate = matches) =>
+  Array.isArray(actual) &&
+  actual.length === expected.length &&
+  expected.every((entry) => actual.some((item) => predicate(item, entry)));
+
+function checkTarget(config, target) {
+  const failures = [];
+  const requireValue = (valid, field) => {
+    if (!valid) failures.push(target.file + ": " + field);
+  };
+  requireValue(config.account_id === accountId, "account_id");
+  requireValue(config.name === target.name, "name");
+  requireValue(config.main === target.main, "main");
+  requireValue(
+    config.env === undefined,
+    "env（本番の設定はトップレベルに固定）",
+  );
+  requireValue(
+    config.route === undefined &&
+      matchesList(
+        config.routes,
+        target.routes,
+        (route, expected) =>
+          matches(route, expected) &&
+          route.zone_id === undefined &&
+          route.custom_domain === expected.custom_domain,
+      ),
+    "routes",
+  );
+  requireValue(
+    matchesList(config.d1_databases, [database]),
+    "d1_databases.REPORTS",
+  );
+  if (target.vars) {
+    requireValue(config.workers_dev === false, "workers_dev");
+    requireValue(config.preview_urls === false, "preview_urls");
+    requireValue(
+      matches(config.assets, { directory: "./dist", binding: "ASSETS" }) &&
+        Array.isArray(config.assets.run_worker_first) &&
+        config.assets.run_worker_first.length === 1 &&
+        config.assets.run_worker_first[0] === "/*",
+      "assets（ADMINの全経路をWorkerで処理）",
+    );
+    for (const [key, value] of Object.entries(target.vars)) {
+      requireValue(config.vars?.[key] === value, "vars." + key);
+    }
+    requireValue(
+      matchesList(config.durable_objects?.bindings, [collaboration]),
+      "durable_objects.bindings.EDITORIAL_COLLABORATION",
+    );
+  }
+  return failures;
+}
+
+const failures = [];
+for (const target of targets) {
+  try {
+    const config = parseConfig(await readFile(target.file, "utf8"));
+    failures.push(...checkTarget(config, target));
+  } catch (error) {
+    // Parser diagnostics name the field or offset without echoing config values.
+    failures.push(target.file + ": " + error.message);
+  }
+}
+
+if (failures.length) {
+  console.error("Cloudflare本番ターゲットの検証に失敗しました。");
+  console.error(failures.join("\n"));
+  process.exitCode = 1;
+} else {
+  console.log(
+    "Cloudflare本番ターゲットを検証しました: atlasez01 / atlasez-admin",
+  );
+}

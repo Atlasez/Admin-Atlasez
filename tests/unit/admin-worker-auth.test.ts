@@ -161,8 +161,43 @@ const stageEnv = (
 
 const loggedInRequest = (pathname: string) =>
   new Request(`https://admin.example${pathname}`, {
-    headers: { cookie: "atlasez_admin_session=logged-in" },
+    headers: {
+      cookie: "atlasez_admin_session=logged-in",
+      origin: "https://admin.example",
+    },
   });
+
+describe("same-origin mutation checks", () => {
+  it("rejects missing or invalid origin metadata and accepts same-origin referer fallback", async () => {
+    const requestFor = (headers: HeadersInit = {}) =>
+      new Request("https://admin.example/api/application-profile", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ familyName: "Test" }),
+      });
+    const config = env("google-oauth");
+
+    expect((await worker.fetch(requestFor(), config as never)).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await worker.fetch(
+          requestFor({ referer: "https://evil.example/form" }),
+          config as never,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await worker.fetch(
+          requestFor({ referer: "https://admin.example/form" }),
+          config as never,
+        )
+      ).status,
+    ).not.toBe(403);
+  });
+});
 
 describe("admin auth-status access capability", () => {
   it.each([
@@ -532,7 +567,10 @@ const projectOperationsRosterEnv = (
 describe("admin logout contract", () => {
   it("logs out through Cloudflare Access without entering Google OAuth", async () => {
     const response = await worker.fetch(
-      new Request("https://admin.example/auth/logout", { method: "POST" }),
+      new Request("https://admin.example/auth/logout", {
+        method: "POST",
+        headers: { origin: "https://admin.example" },
+      }),
       env("cloudflare-access") as never,
     );
     expect(response.status).toBe(303);
@@ -546,7 +584,10 @@ describe("admin logout contract", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/auth/logout", {
         method: "POST",
-        headers: { cookie: "admin_session=%E0%A4%A" },
+        headers: {
+          cookie: "admin_session=%E0%A4%A",
+          origin: "https://admin.example",
+        },
       }),
       env("google-oauth") as never,
     );
@@ -624,7 +665,9 @@ describe("admin logout contract", () => {
         }
         return statement;
       };
-      const params = new URLSearchParams({ application: testUuid() });
+      const params = new URLSearchParams({
+        application: "12345678-1234-4234-8234-123456789abc",
+      });
       if (project) params.set("project", project);
       const response = await worker.fetch(
         loggedInRequest(`/admin/application-interview/?${params}`),
@@ -2413,7 +2456,10 @@ describe("applicant stage server-side access", () => {
     const response = await worker.fetch(
       new Request("https://admin.example/api/apply", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          origin: "https://admin.example",
+          "content-type": "application/json",
+        },
         body: "{}",
       }),
       env("google-oauth") as never,
@@ -2423,6 +2469,10 @@ describe("applicant stage server-side access", () => {
 
   it("accepts a complete student-council application and records its project", async () => {
     const db = new DatabaseSync(":memory:");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ success: true })),
+    );
     try {
       const migrationDirectory = new URL("../../migrations/", import.meta.url);
       for (const file of readdirSync(migrationDirectory)
@@ -2440,6 +2490,10 @@ describe("applicant stage server-side access", () => {
       );
       const applicationEnv = {
         ADMIN_AUTH_MODE: "google-oauth",
+        ADMIN_APPLICATION_INTAKE_MODE: "open",
+        ADMIN_APPLICATION_INTAKE_GO: "true",
+        TURNSTILE_SECRET_KEY: "isolated-turnstile-secret",
+        PUBLIC_TURNSTILE_SITE_KEY: "isolated-site-key",
         APPLICATION_OPERATIONS_EMAILS: "operator@atlasez.test",
         REPORTS: {
           prepare: (query: string) => {
@@ -2498,6 +2552,7 @@ describe("applicant stage server-side access", () => {
           },
           body: JSON.stringify({
             projectSlug: "student-council-exchange",
+            turnstileToken: "isolated-turnstile-token",
             familyName: "テスト",
             givenName: "太郎",
             familyNameKana: "てすと",
@@ -2557,6 +2612,7 @@ describe("applicant stage server-side access", () => {
           .get(),
       ).toEqual({ count: 2 });
     } finally {
+      vi.unstubAllGlobals();
       db.close();
     }
   });

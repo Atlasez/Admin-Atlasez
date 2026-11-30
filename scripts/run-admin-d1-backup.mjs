@@ -26,6 +26,7 @@ import {
   buildAdminD1BackupManifest,
   buildAdminD1BackupObjectKey,
   parseD1ExportResponse,
+  writeAdminD1BackupStatus,
 } from "./lib/admin-d1-backup.mjs";
 import { verifyAdminD1BackupRetention } from "./lib/admin-d1-backup-r2.mjs";
 
@@ -281,6 +282,7 @@ async function run() {
     } catch {
       throw new AdminD1BackupError("r2_backup_manifest_write_failed");
     }
+    await writeAdminD1BackupStatus({ completedAt });
     console.log(
       JSON.stringify({
         status: "success",

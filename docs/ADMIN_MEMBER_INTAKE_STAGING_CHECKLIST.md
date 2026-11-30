@@ -19,10 +19,10 @@
 - この受入はChrome上で2 identityを順次サインインして行った。`scripts/verify-staging-oauth-roles.mjs` が作る独立Playwright contextsでの自動受入、APIのHTTP statusを含む機械判定、審査の確定操作は未実施。応募・プロフィール・審査行の更新、メール、Discordは行っていません。
 - account chooserに表示されたアカウント情報やOAuth URL/state、応募者の個人情報は証跡へ保存していません。staging Worker/D1、Build/Versionの基準と正確な残件は以下の2026-11-29記録を参照してください。
 
-## 2026-11-29 main/prod基準と最新staging受入結果
+## #649マージ前のmain・本番・stagingの記録
 
-- 最新main `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はPR #655としてmerge済み。CI success、Workers Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、固定Worker `atlasez-admin` Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` の100%配信、公開build-info SHA、認証済みChrome主要画面を照合済み。
-- PR #649はopen・非Draft・未merge。最新PR head `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のCI run [46264651889](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651889) とmacOS run [46264651838](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651838) は成功。実装コードは `5af077840290b6109def7f41863169aa6093fba0` でstaging build済み。その後のPR head更新は運用記録のみ。PRレビューは未提出。
+- 当時のmain `bfded1f4d2c5635cea124d2fb68ed2196772c3cd` はPR #655としてmerge済み。CI success、Workers Build `6f4a43a9-1c20-4433-9e4f-58780c0626be`、固定Worker `atlasez-admin` Version `cb2d9a1a-474e-42a5-b02e-23b73a4510b7` の100%配信、公開build-info SHA、認証済みChrome主要画面を照合済み。
+- マージ前のPR #649のhead `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のCI run [46264651889](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651889) とmacOS run [46264651838](https://github.com/Atlasez/Admin-Atlasez/actions/runs/46264651838) は成功。実装コードは `5af077840290b6109def7f41863169aa6093fba0` でstaging build済み。マージ後の状況は[受入試験](ADMIN_READINESS_ACCEPTANCE.md)を参照。
 - 最新staging code build [`8dbef64c-3952-425e-87c5-fd7ef8585792`](https://dash.cloudflare.com/812021e62fa20465950b61be55dfe064/workers/services/view/atlasez-admin-release-staging/production/builds/8dbef64c-3952-425e-87c5-fd7ef8585792) はbranch `codex/staging-intake-649`、SHA `5af077840290b6109def7f41863169aa6093fba0`。Build guard・Build・Deployは成功し、Worker Version `8f69b110` は100% Ready。公開build-infoのrepository/commitは一致し、Workers Builds上の`ref`は`unknown`。branchはCloudflare Build recordで確認した。
 - staging専用D1 `atlasez-admin-release-staging-reports` (`437fd386-26a0-4fbc-9ad8-12358ef1dcc3`) のbindingは維持。今回のBuildや受付switch操作でmigrationは適用していない。stagingは`ATLASEZ_STAGING_MODE=true`、email/Discord delivery disabled、Cron triggerなし。
 - staging member用synthetic Google loginで応募者ページを表示。既存の合成応募を保持し、再送信・変更していない。受付を `open → paused → open` とし、pause Version `e3d02b2b`、restore後のactive Version `c5d0f6b6` をread-back。active Versionは2026-11-29 09:57:49 UTCにDashboardから配信され、100% Ready。最終runtime値は`open`。
@@ -210,14 +210,14 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 - 現行のrelease stagingは専用Worker `atlasez-admin-release-staging` / D1 `atlasez-admin-release-staging-reports`。Build/Version/応募者memberログインの証拠は上記2026-11-29節と[Build設定実施記録](ADMIN_STAGING_BUILD_SETTINGS_PLAN_2026-11-28.md)を参照する。旧 `atlasez-admin-staging` / `atlasez-admin-staging-reports` の2026-11-04 read-backは履歴であり、release stagingの現在値ではない。
 - 応募者/memberとmanager/reviewerのsynthetic OAuthは成功。manager/reviewer identityはstaging allowlist登録済み。2026-11-30のChrome受入でAtlas応募管理を許可し、別projectおよびmemberからの直接アクセスを拒否することを確認した。独立Playwright contextsでの自動role script、API HTTP status、審査確定操作は未確認。実メールアドレスやsecret値、パスワードはrepo/PRに記録しない。
 - 現行stagingの最終状態は`open`。受付停止・再開の公開APIと認証済みmember画面をliveで確認済み。停止中の3書込APIのlive 503/D1不変は未確認で、memberの既存応募を使った重複・破壊的書込は行わない。
-- PR #649はopen・非Draft・未merge。現在のhead `e3b58824cacc1d62ae96b9665b0fabc7dd5dfc2a` のCIはsuccess。staging code build SHAは `5af077840290b6109def7f41863169aa6093fba0`、runtime variable変更VersionはDashboard発行。PRレビューは未提出であり、mainへのmerge gateは未達。
+- PR #649はmainへマージ済み。本番への配信照合は保留で、限定受入はNO-GO。詳細は[受入試験](ADMIN_READINESS_ACCEPTANCE.md)を参照。
 - 実メール到達、Discord実role grant/revoke、role別Chrome受入: **未実施**。stagingではemail/Discord delivery disabled、Cronなし。
 - SQLite/Worker/Mock providerを使う自動試験: 該当するPRのexact-head CIとテスト報告で確認する。これらは実サービス到達の代替ではない。
 - OPSD-01〜09: **一部のみ承認**。OPSD-01の初回返信期限、OPSD-02の応募受付停止閾値、OPSD-03の確定済み応募行180日保持、OPSD-05の日次R2/35日保持方針は所有者承認済み。担当氏名/代理、通知窓口、残る個人データ範囲、D1 Write/export停止影響、RPO/RTO、restore、停止・復旧、Discord、manager role境界などは未承認/未実証。
 
 - 運営責任者: ____　決定日: ____　承認対象環境: ____　承認対象commit: ____
 - セキュリティ/プライバシー確認role: ____　staging owner: ____　cleanup owner: ____
-- 限定受入への判断: [ ] NO-GO [ ] 別途承認後に再判定　根拠記録: ____
+- 限定受入への判断: [x] NO-GO [ ] 別途承認後に再判定　根拠記録: ____
 
 このチェックリストへの署名だけで、本番配信、D1変更、実メール、Discord変更、実ユーザー招待、募集開始を許可しない。各行為は既存の明示承認・変更手順に従う。
 
@@ -236,7 +236,7 @@ before/afterの行数・状態 / PIIを除いた画像またはログ / cleanup�
 
 ### mergeと配信の順序
 
-PR #649は現行mainとの競合解消、exact-head CI、staging manager/reviewer受入、ライブ受付停止API確認、運営GOが揃うまでmergeしない。merge後にWorkers Buildsがproductionへ配信するかは設定をread-only確認し、対象main SHAのCI、checkout SHA、Version、100%配信、build-info、Chromeを一致させる。Workers Builds設定が確認できない、または自動配信状況が説明できない場合はmergeを止める。
+次のリリース候補では対象PRのCIとレビュー、staging審査担当の受入、受付停止API、運営の判断を記録する。マージ後はWorkers Buildsの対象main SHA、checkout SHA、Version、100%配信、build-info、Chromeを照合する。Workers Builds設定が確認できない、または自動配信状況が説明できない場合はmergeを止める。
 
 各merge後にmain SHA、CI run、Cloudflare Build/Deployment/Version、配信率、build-infoを記録する。異常があれば次のPRをmergeせず、deploy・rollback・promote・cache purgeを推測で実行しない。
 

@@ -18,6 +18,8 @@
 
 GitHubの`main`を唯一の本番ソースとする。ADMIN本番の通常配信は、Production branchを`main`に固定したCloudflare Workers Buildsだけから固定Workerへ行う。Cloudflare Dashboardのコードエディター、Workers.dev URL、GitHub Pages、ローカルの`dist/`は本番の正本ではない。
 
+GitHub APIで旧名 `Atlasez/Admin-Atlesez` と現名称 `Atlasez/Admin-Atlasez` は同じリポジトリID `1330374002` に解決することを確認済み。現行の設定、リンク、成果物の検証には現名称を使う。旧名を返す過去のbuild-infoは、その時点のSHA・Versionとともに履歴へ記録する。現在の配信先と一致するかは[照合記録](DEPLOYMENT.md#2026-11-30の本番照合記録)で確認する。
+
 ## 2. 正規デプロイ経路
 
 Cloudflare Workers Buildsでrepositoryを`Atlasez/Admin-Atlasez`、Production branchを`main`、root directoryをリポジトリルートに固定する。固定Worker・Account・Custom Domain・D1・DOを変更しない。他branchの自動配信・Preview配信は有効にしない。
@@ -75,7 +77,7 @@ curl -fsS https://admin.atlasez.org/build-info.json
 - `git status`で既存変更を確認し、他人の変更を破棄しない。
 - 変更がADMIN本番に影響することをPR本文に明記する。
 - Worker名、Account ID、Custom Domain、D1、DOの差分を確認する。
-- `npm run verify:deploy-config`、型検査、Lint、単体テスト、Format、ビルドを実行する。
+- `npm run verify:deploy-config`、型検査、Lint、単体テスト、Format、ビルドを実行する。ターゲット検証はWranglerのJSONCを解析し、Worker・アカウント・エントリーポイント・ルート・D1と、ADMINの認証・公開範囲・共同編集bindingの設定値を確認する。
 - `dist/build-info.json`がPRのコミットSHAを指すことを確認する。
 
 ### マージ後
