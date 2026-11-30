@@ -57,7 +57,9 @@ export function summarizeTaskProgress(
     }
   }
 
-  const creator = String(task.created_by ?? "").trim().toLowerCase();
+  const creator = String(task.created_by ?? "")
+    .trim()
+    .toLowerCase();
   const rawAssignees = String(task.assignee_email ?? "").trim();
   const wildcardAssignees = rawAssignees === "*";
   let assignees: string[] = [];
