@@ -8,7 +8,7 @@ import {
 
 describe("admin page routes", () => {
   it("exposes every generated admin page through the Worker", () => {
-    expect(ADMIN_PAGE_PATHS).toHaveLength(48);
+    expect(ADMIN_PAGE_PATHS).toHaveLength(47);
     expect(isAdminPagePath("/admin/deletion-requests/")).toBe(true);
     expect(isAdminPagePath("/admin/getting-started/")).toBe(true);
     expect(isAdminPagePath("/admin/getting-started")).toBe(true);
@@ -16,8 +16,6 @@ describe("admin page routes", () => {
     expect(isAdminPagePath("/admin/task-templates/")).toBe(true);
     expect(isAdminPagePath("/admin/portal-prototype/")).toBe(true);
     expect(ADMIN_PAGE_PATHS).toContain("/admin/portal-prototype");
-    expect(ADMIN_PAGE_PATHS).toContain("/admin/japanese-tools");
-    expect(isAdminPagePath("/admin/japanese-tools/")).toBe(true);
 
     for (const path of ADMIN_PAGE_PATHS) {
       expect(isAdminPagePath(path)).toBe(true);
@@ -95,13 +93,6 @@ describe("admin page routes", () => {
       current: "member-profile-edit",
       home: "/admin/portal/",
       label: "Atlasezメンバー用サイト",
-    });
-    expect(resolveAdminNavRoute("/admin/japanese-tools/")).toEqual({
-      site: "atlas",
-      slug: "atlas",
-      current: "japanese-tools",
-      home: "/admin/atlas/",
-      label: "学習サイト「アトラス」運営用サイト",
     });
   });
 });
