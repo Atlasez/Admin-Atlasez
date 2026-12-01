@@ -2,7 +2,6 @@ import remarkMath from "remark-math";
 import {
   remarkArticleDirectives,
   remarkArticleOrderedListContinuation,
-  remarkJapaneseRuby,
 } from "./article-directives.mjs";
 import {
   rehypeArticleKatex,
@@ -135,7 +134,6 @@ export function remarkArticleTikz() {
 /** @type {import("@astrojs/markdown-remark").AstroMarkdownOptions["remarkPlugins"]} */
 export const ARTICLE_REMARK_PLUGINS = [
   remarkArticleDirectives,
-  remarkJapaneseRuby,
   remarkMath,
   remarkArticleOrderedListContinuation,
   remarkJapaneseStrong,
