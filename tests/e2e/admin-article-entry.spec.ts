@@ -743,8 +743,8 @@ test.describe("A/D 原稿一覧の作業導線", () => {
           await route.fulfill({
             json: {
               scope: { email: "alice@example.com", allSubjects: true },
-              documents: [makeMathArticle(101)],
-              pagination: { limit: 100, hasMore: false, nextCursor: null },
+              documents: [makeMathArticle(21)],
+              pagination: { limit: 20, hasMore: false, nextCursor: null },
             },
           });
           return;
@@ -752,11 +752,11 @@ test.describe("A/D 原稿一覧の作業導線", () => {
         await route.fulfill({
           json: {
             scope: { email: "alice@example.com", allSubjects: true },
-            documents: Array.from({ length: 100 }, (_, index) =>
+            documents: Array.from({ length: 20 }, (_, index) =>
               makeMathArticle(index + 1),
             ),
             pagination: {
-              limit: 100,
+              limit: 20,
               hasMore: true,
               nextCursor: "math-page-2",
             },
@@ -779,7 +779,7 @@ test.describe("A/D 原稿一覧の作業導線", () => {
                 published_at: null,
               },
             ],
-            pagination: { limit: 100, hasMore: false, nextCursor: null },
+            pagination: { limit: 20, hasMore: false, nextCursor: null },
           },
         });
         return;
@@ -800,7 +800,7 @@ test.describe("A/D 原稿一覧の作業導線", () => {
             },
           ],
           pagination: {
-            limit: 100,
+            limit: 20,
             hasMore: true,
             nextCursor: "global-page-2",
           },
@@ -824,15 +824,15 @@ test.describe("A/D 原稿一覧の作業導線", () => {
       requestedUrls.some(
         (url) =>
           new URL(url).searchParams.get("cursor") === "global-page-2" &&
-          new URL(url).searchParams.get("limit") === "100",
+          new URL(url).searchParams.get("limit") === "20",
       ),
     ).toBe(true);
     await page.locator('[data-subject-quick="mathematics"]').click();
 
-    await expect(page.locator("[data-list] .article")).toHaveCount(101);
+    await expect(page.locator("[data-list] .article")).toHaveCount(21);
     await expect(
-      page.locator('[data-document-id="math-doc-101"]'),
-    ).toContainText("数学の記事 101");
+      page.locator('[data-document-id="math-doc-21"]'),
+    ).toContainText("数学の記事 21");
     await expect(
       page.locator("[data-list] [data-expand-category]"),
     ).toHaveCount(0);
