@@ -231,19 +231,27 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
           </details>
 
           <details class="metadata" data-metadata>
-            <summary><span class="metadata-summary-title">記事設定</span><span class="metadata-summary-value" data-metadata-summary>必須項目を確認</span><span class="metadata-summary-action">編集</span></summary>
+            <summary><span class="metadata-summary-title">記事設定</span><span class="metadata-summary-value" data-metadata-summary>必須項目を確認</span></summary>
             <div class="metadata-grid">
               <label class="metadata-field metadata-title"><span class="field-heading">タイトル<span class="required-mark" aria-hidden="true">*</span></span><input name="title" required maxlength="180" placeholder="例：群の定義" /></label>
-              <label class="metadata-field metadata-abstract"><span class="field-heading">要約<span class="required-mark" aria-hidden="true">*</span></span><input name="summary" required maxlength="800" placeholder="記事一覧に表示される短い説明" /></label>
+              <label class="metadata-field metadata-abstract"><span class="field-heading">要約<span class="required-mark" aria-hidden="true">*</span></span><input name="summary" required maxlength="800" placeholder="概要を入力" /></label>
               <label class="metadata-field metadata-subject"><span class="field-heading">分野<span class="required-mark" aria-hidden="true">*</span></span><select name="subject" required data-subject></select></label>
               <label class="metadata-field metadata-category"><span class="field-heading">カテゴリ<span class="required-mark" aria-hidden="true">*</span></span><select name="category" required data-category></select></label>
-              <label class="metadata-field metadata-slug"><span class="field-heading">URL用の名前<span class="required-mark" aria-hidden="true">*</span></span><input name="slug" required pattern="[a-z0-9-]+" maxlength="100" placeholder="group-definition" /><small>タイトルから自動入力します。必要な場合だけ変更してください。</small></label>
-      <label class="metadata-field metadata-concept concept-picker-field"><span class="field-heading">学習地図への登録<span class="required-mark" aria-hidden="true">*</span></span><select data-concept-picker aria-label="学習地図への登録"><option value="">自動設定</option></select><small>通常は記事の分野・カテゴリ・URL名から自動設定されます。</small><output class="concept-id-preview" data-concept-id-preview aria-live="polite">自動設定</output></label>
-      <details class="concept-id-advanced"><summary>概念IDの確認・手入力（上級者向け）</summary><label><span class="field-heading">概念ID<span class="required-mark" aria-hidden="true">*</span></span><input name="conceptId" required pattern="[a-z0-9-]+\.[a-z0-9-]+\.[a-z0-9-]+" maxlength="180" placeholder="例：math.group-theory.group-definition" /></label><label class="concept-registration-toggle"><input type="checkbox" data-register-concept /> 新しい概念として公開PRに追加する</label><div class="concept-registration-fields" data-concept-registration-fields hidden><label><span class="field-heading">概念名（日本語）<span class="required-mark" aria-hidden="true">*</span></span><input name="conceptName" maxlength="180" placeholder="例：群の中心" /></label><label><span class="field-heading">概念名（英語・任意）</span><input name="conceptNameEn" maxlength="180" placeholder="例：The Center of a Group" /></label><small>チェックすると、この概念IDと概念名を記事の公開PRで concepts.yaml に追加します。学習地図に登録されるのはPRのCI成功後です。</small></div><small>概念一覧にない新しい概念や、既存記事の旧IDを扱う場合だけ使用します。</small></details>
-              <label class="metadata-field metadata-locale">言語<select name="locale"><option value="ja">日本語</option><option value="en">English</option></select></label>
-              <label class="metadata-field metadata-latex">LaTeX形式<select name="latexEngine"><option value="uplatex">upLaTeX（日本語文書）</option><option value="pdflatex">LaTeX標準</option><option value="xelatex">XeLaTeX</option><option value="lualatex">LuaLaTeX</option></select><small>外部LaTeX処理で使用。画面内プレビューはKaTeXです。</small></label>
-      <label class="metadata-field metadata-status">状態<select name="status"><option value="draft">下書き</option><option value="in-review">フィードバック中</option><option value="on-hold">保留</option><option value="approved" disabled>フィードバック済み（公開審査後のみ）</option></select><small data-status-help>公開審査で承認されたときに自動で変更されます。</small></label>
             </div>
+            <button type="button" class="metadata-more-button" data-open-metadata-dialog aria-haspopup="dialog" aria-controls="metadata-dialog">詳細設定</button>
+            <dialog class="metadata-dialog" data-metadata-dialog id="metadata-dialog" aria-labelledby="metadata-dialog-title">
+              <div class="metadata-dialog-inner">
+                <div class="metadata-dialog-header"><div><h2 id="metadata-dialog-title">詳細設定</h2><p>自動設定された項目は、必要なときだけ変更してください。</p></div><button type="button" class="help-close" data-close-metadata-dialog aria-label="設定を閉じる">×</button></div>
+                <div class="metadata-secondary-grid">
+                  <label class="metadata-field metadata-slug"><span class="field-heading">URL用の名前<span class="required-mark" aria-hidden="true">*</span></span><input name="slug" required pattern="[a-z0-9-]+" maxlength="100" placeholder="group-definition" /></label>
+                  <label class="metadata-field metadata-concept concept-picker-field"><span class="field-heading">学習地図への登録<span class="required-mark" aria-hidden="true">*</span></span><select data-concept-picker aria-label="学習地図への登録"><option value="">自動設定</option></select><output class="concept-id-preview" data-concept-id-preview aria-live="polite">自動設定</output></label>
+                  <details class="concept-id-advanced"><summary>概念IDを確認・編集</summary><label><span class="field-heading">概念ID<span class="required-mark" aria-hidden="true">*</span></span><input name="conceptId" required pattern="[a-z0-9-]+\.[a-z0-9-]+\.[a-z0-9-]+" maxlength="180" placeholder="例：math.group-theory.group-definition" /></label><label class="concept-registration-toggle"><input type="checkbox" data-register-concept /> 新しい概念として登録する</label><div class="concept-registration-fields" data-concept-registration-fields hidden><label><span class="field-heading">概念名（日本語）<span class="required-mark" aria-hidden="true">*</span></span><input name="conceptName" maxlength="180" placeholder="例：群の中心" /></label><label><span class="field-heading">概念名（英語・任意）</span><input name="conceptNameEn" maxlength="180" placeholder="例：The Center of a Group" /></label><small>新しい概念は記事の公開PRに追加され、PRのCI成功後に学習地図へ反映されます。</small></div></details>
+                  <label class="metadata-field metadata-locale">言語<select name="locale"><option value="ja">日本語</option><option value="en">English</option></select></label>
+                  <label class="metadata-field metadata-latex">LaTeX形式<select name="latexEngine"><option value="uplatex">upLaTeX（日本語文書）</option><option value="pdflatex">LaTeX標準</option><option value="xelatex">XeLaTeX</option><option value="lualatex">LuaLaTeX</option></select><small>外部LaTeX処理に使います。画面内プレビューはKaTeXです。</small></label>
+                  <label class="metadata-field metadata-status">状態<select name="status"><option value="draft">下書き</option><option value="in-review">フィードバック中</option><option value="on-hold">保留</option><option value="approved" disabled>フィードバック済み（公開審査後のみ）</option></select><small data-status-help>公開審査で承認されたときに自動で変更されます。</small></label>
+                </div>
+              </div>
+            </dialog>
           </details>
 
           <details class="article-reports-panel" data-article-reports>
@@ -900,31 +908,36 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
   .metadata[open] > summary { border-bottom: 1px solid var(--border); }
   .metadata-summary-title { color: var(--text); flex: 0 0 auto; }
   .metadata-summary-value { color: var(--muted); flex: 1 1 auto; font-size: .7rem; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .metadata-summary-action { background: var(--accent-subtle); border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border)); border-radius: 999px; color: var(--accent); flex: 0 0 auto; font-size: .66rem; padding: .12rem .4rem; }
   .metadata[data-completion="incomplete"] .metadata-summary-value { color: var(--danger, #a03123); }
-  .metadata-grid { gap: .38rem; grid-auto-flow: row dense; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: .5rem; }
+  .metadata-grid { gap: .38rem; grid-auto-flow: row dense; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: .5rem; }
   .metadata label { background: color-mix(in srgb, var(--surface), var(--surface-alt) 45%); border: 1px solid color-mix(in srgb, var(--border), transparent 12%); border-radius: .36rem; gap: .18rem; min-width: 0; padding: .32rem .42rem; }
   .metadata .field-heading, .metadata > .metadata-grid > label { color: var(--text); font-size: .69rem; }
   .metadata input, .metadata select { font-size: .76rem; min-height: 2rem; padding: .25rem .42rem; }
   .metadata label small { font-size: .63rem; line-height: 1.32; margin: 0; }
-  .metadata .metadata-title { grid-column: span 4; }
-  .metadata .metadata-abstract { grid-column: span 8; }
-  .metadata .metadata-subject, .metadata .metadata-category, .metadata .metadata-slug, .metadata .metadata-status { grid-column: span 3; }
-  .metadata .metadata-concept { grid-column: span 6; }
-  .metadata .metadata-locale { grid-column: span 2; }
-  .metadata .metadata-latex { grid-column: span 4; }
-  .metadata .concept-id-advanced { grid-column: 1 / -1; padding: .3rem .42rem .38rem; }
+  .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 2; }
+  .metadata-more-button { background: transparent; border: 1px solid var(--border); border-radius: .4rem; color: var(--accent); cursor: pointer; font: inherit; font-size: .72rem; font-weight: 750; margin: 0 .5rem .5rem; min-height: 2rem; padding: .32rem .6rem; }
+  .metadata-more-button:hover { background: var(--accent-subtle); }
+  .metadata-dialog { background: var(--surface); border: 1px solid var(--border); border-radius: .7rem; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / .3); color: var(--text); max-height: min(86vh, 46rem); max-width: none; padding: 0; width: min(92vw, 48rem); }
+  .metadata-dialog::backdrop { background: rgb(5 12 18 / .62); }
+  .metadata-dialog-inner { max-height: min(86vh, 46rem); overflow: auto; padding: .9rem 1rem 1rem; }
+  .metadata-dialog-header { align-items: start; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; justify-content: space-between; margin-bottom: .65rem; padding-bottom: .65rem; }
+  .metadata-dialog-header h2 { font-size: 1rem; margin: .1rem 0 .2rem; }
+  .metadata-dialog-header p { color: var(--muted); font-size: .7rem; margin: 0; }
+  .metadata-secondary-grid { display: grid; gap: .4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metadata .metadata-slug, .metadata .metadata-concept, .metadata .metadata-status, .metadata .metadata-latex, .metadata .metadata-locale, .metadata .concept-id-advanced { grid-column: span 1; }
+  .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: 1 / -1; }
+  .metadata .concept-id-advanced { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: .45rem; padding: .3rem .42rem .38rem; }
   .metadata .concept-id-advanced summary { font-size: .67rem; min-height: 1.45rem; }
   .metadata .concept-id-advanced label { margin-top: .35rem; }
   .metadata .concept-id-preview { font-size: .62rem; }
   @media (max-width: 1080px) {
     .document-toolbar { grid-template-columns: 1fr; }
     .metadata-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category, .metadata .metadata-slug, .metadata .metadata-status, .metadata .metadata-locale, .metadata .metadata-latex { grid-column: span 1; }
-    .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: span 2; }
+    .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 1; }
   }
   @media (max-width: 700px) {
     .metadata-grid { grid-template-columns: 1fr; }
+    .metadata-secondary-grid { grid-template-columns: 1fr; }
     .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category, .metadata .metadata-slug, .metadata .metadata-status, .metadata .metadata-locale, .metadata .metadata-latex, .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: auto; }
     .metadata-summary-value { display: none; }
   }
@@ -1478,6 +1491,7 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
     let slugEdited = false;
     const metadata = root.querySelector<HTMLDetailsElement>("[data-metadata]")!;
     const metadataSummary = root.querySelector<HTMLElement>("[data-metadata-summary]")!;
+    const metadataDialog = root.querySelector<HTMLDialogElement>("[data-metadata-dialog]")!;
     const body = root.querySelector<HTMLTextAreaElement>("[data-body]")!;
     const bodySurface = root.querySelector<HTMLElement>("[data-body-surface]")!;
     const diagnosticsPanel = root.querySelector<HTMLDialogElement>("[data-editor-diagnostics]")!;
@@ -1602,6 +1616,11 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
     const authoringHelpDialog = root.querySelector<HTMLDialogElement>("[data-authoring-help-dialog]")!;
     const helpTopicButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-help-topic]")];
     const helpTopicPanels = [...root.querySelectorAll<HTMLElement>("[data-help-panel]")];
+    root.querySelector<HTMLButtonElement>("[data-open-metadata-dialog]")!.addEventListener("click", () => {
+      if (!metadataDialog.open) metadataDialog.showModal();
+    });
+    root.querySelector<HTMLButtonElement>("[data-close-metadata-dialog]")!.addEventListener("click", () => metadataDialog.close());
+    metadataDialog.addEventListener("click", (event) => { if (event.target === metadataDialog) metadataDialog.close(); });
     const selectHelpTopic = (topic: string) => {
       helpTopicButtons.forEach((button) => {
         const selected = button.dataset.helpTopic === topic;
@@ -2272,8 +2291,7 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
         metadataSummary.textContent = `未入力・要確認 ${missing}件`;
         return;
       }
-      const locale = form.elements.namedItem("locale") as HTMLSelectElement;
-      metadataSummary.textContent = [selectedOptionLabel(subject), selectedOptionLabel(category), selectedOptionLabel(locale), statusLabel[status.value as keyof typeof statusLabel] ?? selectedOptionLabel(status)].filter(Boolean).join(" / ");
+      metadataSummary.textContent = [selectedOptionLabel(subject), selectedOptionLabel(category)].filter(Boolean).join(" / ");
     };
     const hasUnpublishedPublicationChanges = (item: Pick<Document, "published_at" | "current_version_id" | "published_version_id">) => {
       return Boolean(item.published_at && item.current_version_id && item.published_version_id && item.current_version_id !== item.published_version_id);
@@ -5546,7 +5564,10 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
     form.addEventListener("input", handleDocumentFieldEdit);
     form.addEventListener("change", handleDocumentFieldEdit);
     form.addEventListener("invalid", (event) => {
-      if (event.target instanceof HTMLElement && metadata.contains(event.target)) metadata.open = true;
+      if (event.target instanceof HTMLElement && metadata.contains(event.target)) {
+        metadata.open = true;
+        if (metadataDialog.contains(event.target) && !metadataDialog.open) metadataDialog.showModal();
+      }
     }, true);
     newDocumentButton.addEventListener("click", () => {
       emptyDocument();

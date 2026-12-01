@@ -156,6 +156,20 @@ async function useReviewPane(page: Page) {
   });
 }
 
+async function openMetadataDialog(page: Page) {
+  await expect(
+    page.locator('[data-editor-workspace][data-editor-initialized="true"]'),
+  ).toBeVisible();
+  const settings = page.locator("[data-metadata]");
+  const button = page.locator("[data-open-metadata-dialog]");
+  if ((await settings.getAttribute("open")) === null) {
+    await settings.locator(":scope > summary").click();
+  }
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.locator("[data-metadata-dialog]")).toBeVisible();
+}
+
 test("E-5: 記事設定には担当分野だけを表示する", async ({ page }) => {
   await mockAdminApi(page, {
     email: "alice@example.com",
@@ -178,6 +192,23 @@ test("E-5: 記事設定には担当分野だけを表示する", async ({ page }
   await expect(settings).not.toHaveAttribute("open", "");
   await personalNotebook.locator("summary").click();
   await expect(personalNotebook).toHaveAttribute("open", "");
+});
+
+test("記事の詳細設定は必要なときだけポップアップで表示する", async ({
+  page,
+}) => {
+  await mockAdminApi(page);
+  await page.goto("./admin/editor/?new=1");
+
+  await expect(page.locator("[data-metadata-dialog]")).toBeHidden();
+  await expect(page.getByText("上級者向け")).toHaveCount(0);
+  await openMetadataDialog(page);
+  await expect(page.locator('[name="slug"]')).toBeVisible();
+  await expect(page.locator(".concept-id-advanced summary")).toHaveText(
+    "概念IDを確認・編集",
+  );
+  await page.locator("[data-close-metadata-dialog]").click();
+  await expect(page.locator("[data-metadata-dialog]")).toBeHidden();
 });
 
 test("削除は記事編集画面から申請し、申請中は公開・審査操作を止める", async ({
@@ -1097,6 +1128,7 @@ test("概念名を選ぶと内部IDが自動設定され、利用者はIDを覚�
   await page.goto("./admin/editor/?new=1");
 
   await page.locator('select[name="category"]').selectOption("group-theory");
+  await openMetadataDialog(page);
   const picker = page.locator("[data-concept-picker]");
   await expect(
     picker.locator('option[value="math.group-theory.group-definition"]'),
@@ -1120,6 +1152,7 @@ test("新規記事には概念IDを初期値として設定する", async ({ pag
     page.locator('[data-editor-workspace][data-editor-initialized="true"]'),
   ).toBeVisible();
 
+  await openMetadataDialog(page);
   const slug = page.locator('[name="slug"]');
   await expect(slug).toHaveValue(/^new-article-[a-z0-9-]+$/);
   const draftSlug = await slug.inputValue();
@@ -1141,8 +1174,9 @@ test("新しい概念を選ぶと記事と一緒に学習地図へ登録するID
 
   await page.locator('[name="subject"]').selectOption("mathematics");
   await page.locator('[name="category"]').selectOption("group-theory");
-  await page.locator('[name="slug"]').fill("group-center");
   await page.locator('[name="title"]').fill("群の中心");
+  await openMetadataDialog(page);
+  await page.locator('[name="slug"]').fill("group-center");
   await page.locator("[data-concept-picker]").selectOption("__new_concept__");
 
   await expect(page.locator('[name="conceptId"]')).toHaveValue(
@@ -1164,6 +1198,7 @@ test("フィードバック済みは公開審査の承認前に状態選択で�
   await mockAdminApi(page);
   await page.goto("./admin/editor/?new=1");
 
+  await openMetadataDialog(page);
   const status = page.locator('[name="status"]');
   await expect(status).toHaveValue("draft");
   await expect(status.locator('option[value="approved"]')).toHaveAttribute(
@@ -4193,11 +4228,13 @@ test("IM-2: uploadから保存・参照解除・asset削除まで一連で成功
   await page.goto("./admin/editor/?new=1");
   await page.locator('[name="title"]').fill("画像フローのテスト");
   await page.locator('[name="summary"]').fill("画像の一連操作を確認します。");
+  await openMetadataDialog(page);
   await page.locator('[name="slug"]').fill("image-flow-test");
   await page.locator(".concept-id-advanced summary").click();
   await page
     .locator('[name="conceptId"]')
     .fill("math.group-theory.image-flow-test");
+  await page.locator("[data-close-metadata-dialog]").click();
   await page.locator("[data-body]").fill("## 画像");
 
   await page.locator('[data-pane-tab="media"]').click();
