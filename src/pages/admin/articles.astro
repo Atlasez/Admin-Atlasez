@@ -1435,8 +1435,9 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
             if (trashView) params.set("archivedOnly", "1");
             if (querySubject) params.set("subject", querySubject);
             if (pageCursor) params.set("cursor", pageCursor);
+            if (!trashView && workflow.value === "review") params.set("includeReviewAssignments", "1");
             // Keep each D1-backed list request inside the Worker CPU budget.
-            // The API defaults to 20 because each row is enriched with review data.
+            // The API defaults to 20 so each request stays within the Worker CPU budget.
             params.set("limit", "20");
             const queryString = params.toString();
             const endpoint = queryString ? `/api/admin/editor/documents?${queryString}` : "/api/admin/editor/documents";
@@ -1579,7 +1580,11 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
     subject.addEventListener("change", () => { updateCategoryOptions(); saveFilterState(); void reloadForSelection(); });
     query.addEventListener("input", render);
     [category, status, publication, test].forEach((element) => element.addEventListener("change", render));
-    workflow.addEventListener("change", () => { syncWorkflowLocation(); render(); });
+    workflow.addEventListener("change", () => {
+      syncWorkflowLocation();
+      if (workflow.value === "review") void reloadForSelection();
+      else render();
+    });
     list.addEventListener("click", async (event) => {
       const target = event.target as HTMLElement;
       const expandButton = target.closest<HTMLButtonElement>("[data-expand-category]");
