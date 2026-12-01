@@ -4,6 +4,8 @@ import {
   buildVerticalArticleMarkdown,
   parseKanjiArticleSections,
   parseKanjiEntries,
+  type KanjiArticleCategoryStyle,
+  type JapaneseVerticalArticleSections,
 } from "../lib/japanese-article-tools";
 
 interface TextRange {
@@ -126,6 +128,18 @@ export function initializeJapaneseArticleTools(
   const verticalPreviewSize = root.querySelector<HTMLSelectElement>(
     "[data-vertical-preview-size]",
   )!;
+  const verticalSourceLabel = root.querySelector<HTMLElement>(
+    "[data-vertical-source-label]",
+  )!;
+  const kobunArticleSections = root.querySelector<HTMLElement>(
+    "[data-kobun-article-sections]",
+  )!;
+  const kanbunArticleSections = root.querySelector<HTMLElement>(
+    "[data-kanbun-article-sections]",
+  )!;
+  const kanjiOrderButtons = [
+    ...root.querySelectorAll<HTMLButtonElement>("[data-move-kanji-entry]"),
+  ];
   const kobunTools = root.querySelector<HTMLElement>("[data-kobun-tools]")!;
   const kanbunTools = root.querySelector<HTMLElement>("[data-kanbun-tools]")!;
   const brailleKanaSource = root.querySelector<HTMLTextAreaElement>(
@@ -149,6 +163,7 @@ export function initializeJapaneseArticleTools(
   let parsedKanjiSections: ReturnType<typeof parseKanjiArticleSections> = [];
   let replacementRange: TextRange | null = null;
   let kanjiFormat: "canonical" | "legacy" = "canonical";
+  let kanjiCategoryStyle: KanjiArticleCategoryStyle = "bracket";
   let kanjiSeparatorAfter = false;
 
   const updateInsertButtonLabel = () => {
@@ -184,12 +199,22 @@ export function initializeJapaneseArticleTools(
         compoundEntries: kanjiCompound.value,
         notes: kanjiNotes.value,
         format: kanjiFormat,
+        categoryStyle: kanjiCategoryStyle,
         separatorAfter: kanjiSeparatorAfter,
       });
     }
     if (activeTab === "vertical") {
       const kind = verticalKind.value === "kanbun" ? "kanbun" : "kobun";
-      return buildVerticalArticleMarkdown(kind, verticalSource.value);
+      const sectionContainer =
+        kind === "kanbun" ? kanbunArticleSections : kobunArticleSections;
+      const sections = Object.fromEntries(
+        [
+          ...sectionContainer.querySelectorAll<HTMLTextAreaElement>(
+            "[data-vertical-section]",
+          ),
+        ].map((field) => [field.dataset.verticalSection ?? "", field.value]),
+      ) as JapaneseVerticalArticleSections;
+      return buildVerticalArticleMarkdown(kind, verticalSource.value, sections);
     }
     const result =
       brailleMode === "kana"
@@ -246,14 +271,67 @@ export function initializeJapaneseArticleTools(
     }
   };
 
+  const selectedKanjiLine = () => {
+    const value = kanjiSingle.value;
+    const start = kanjiSingle.selectionStart;
+    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const lines = value.split("\n");
+    const lineIndex = value.slice(0, start).split("\n").length - 1;
+    return {
+      lines,
+      lineIndex,
+      column: start - lineStart,
+    };
+  };
+
+  const updateKanjiOrderButtons = () => {
+    const { lines, lineIndex } = selectedKanjiLine();
+    for (const button of kanjiOrderButtons) {
+      const targetIndex =
+        lineIndex + (button.dataset.moveKanjiEntry === "up" ? -1 : 1);
+      button.disabled =
+        !lines[lineIndex]?.trim() || !lines[targetIndex]?.trim();
+    }
+  };
+
+  const moveKanjiEntryLine = (direction: -1 | 1) => {
+    const { lines, lineIndex, column } = selectedKanjiLine();
+    const targetIndex = lineIndex + direction;
+    if (!lines[lineIndex]?.trim() || !lines[targetIndex]?.trim()) return;
+    [lines[lineIndex], lines[targetIndex]] = [
+      lines[targetIndex],
+      lines[lineIndex],
+    ];
+    const nextValue = lines.join("\n");
+    const nextLineStart = lines
+      .slice(0, targetIndex)
+      .reduce((length, line) => length + line.length + 1, 0);
+    kanjiSingle.value = nextValue;
+    const nextPosition =
+      nextLineStart + Math.min(column, lines[targetIndex].length);
+    kanjiSingle.setSelectionRange(nextPosition, nextPosition);
+    kanjiSingle.dispatchEvent(new Event("input", { bubbles: true }));
+    kanjiSingle.focus();
+  };
+
   const updateVerticalPreview = () => {
     const source = verticalSource.value.replace(/\r\n?/gu, "\n");
     const isKanbun = verticalKind.value === "kanbun";
     kobunTools.hidden = isKanbun;
     kanbunTools.hidden = !isKanbun;
+    kobunArticleSections.hidden = isKanbun;
+    kanbunArticleSections.hidden = !isKanbun;
+    verticalSourceLabel.textContent = isKanbun ? "原文" : "本文";
+    verticalSource.placeholder = isKanbun
+      ? "漢文の原文を入力します。返り点を付ける語にカーソルを置いてください。"
+      : "古文の本文を入力します。読みは「漢字（かんじ）」の形で添えられます。";
+    verticalPreview.setAttribute(
+      "aria-label",
+      `${isKanbun ? "漢文" : "古文"}の縦書きプレビュー。横にスクロールできます。`,
+    );
     verticalPreview.replaceChildren();
     if (!source.trim()) {
-      verticalPreview.textContent = "本文を入力すると縦書きで表示します。";
+      verticalPreview.textContent = `${isKanbun ? "原文" : "本文"}を入力すると縦書きで表示します。`;
       verticalPreview.classList.add("is-empty");
       verticalWarning.textContent = "";
       return;
@@ -265,7 +343,18 @@ export function initializeJapaneseArticleTools(
       verticalPreview.append(paragraph);
     }
     try {
-      buildVerticalArticleMarkdown(isKanbun ? "kanbun" : "kobun", source);
+      const kind = isKanbun ? "kanbun" : "kobun";
+      const sectionContainer = isKanbun
+        ? kanbunArticleSections
+        : kobunArticleSections;
+      const sections = Object.fromEntries(
+        [
+          ...sectionContainer.querySelectorAll<HTMLTextAreaElement>(
+            "[data-vertical-section]",
+          ),
+        ].map((field) => [field.dataset.verticalSection ?? "", field.value]),
+      ) as JapaneseVerticalArticleSections;
+      buildVerticalArticleMarkdown(kind, source, sections);
       verticalWarning.textContent = "";
     } catch (error) {
       verticalWarning.textContent =
@@ -286,6 +375,7 @@ export function initializeJapaneseArticleTools(
     kanjiCompound.value = section.compoundEntries;
     kanjiNotes.value = section.notes;
     kanjiFormat = section.format;
+    kanjiCategoryStyle = section.categoryStyle ?? "bracket";
     kanjiSeparatorAfter = section.separatorAfter;
     replacementRange = { start: section.start, end: section.end };
     kanjiLoadStatus.textContent = `「${section.heading}」を読み込みました。保存前に生成プレビューを確認してください。`;
@@ -327,6 +417,7 @@ export function initializeJapaneseArticleTools(
     kanjiSingle.value = "";
     kanjiCompound.value = "";
     kanjiNotes.value = "";
+    kanjiCategoryStyle = "bracket";
     kanjiLoadStatus.textContent =
       "新しい見出しを作成します。本文への挿入位置を選択してください。";
     updateAll();
@@ -358,6 +449,7 @@ export function initializeJapaneseArticleTools(
 
   const updateAll = () => {
     updateKanjiPreview();
+    updateKanjiOrderButtons();
     updateVerticalPreview();
     updateBrailleKana();
     updateBrailleDirect();
@@ -432,6 +524,20 @@ export function initializeJapaneseArticleTools(
   ]) {
     field.addEventListener("input", updateAll);
     field.addEventListener("change", updateAll);
+  }
+  for (const field of root.querySelectorAll<HTMLTextAreaElement>(
+    "[data-vertical-section]",
+  )) {
+    field.addEventListener("input", updateAll);
+    field.addEventListener("change", updateAll);
+  }
+  kanjiSingle.addEventListener("click", updateKanjiOrderButtons);
+  kanjiSingle.addEventListener("select", updateKanjiOrderButtons);
+  kanjiSingle.addEventListener("keyup", updateKanjiOrderButtons);
+  for (const button of kanjiOrderButtons) {
+    button.addEventListener("click", () => {
+      moveKanjiEntryLine(button.dataset.moveKanjiEntry === "up" ? -1 : 1);
+    });
   }
   verticalPreviewSize.addEventListener("change", () => {
     verticalPreview.style.setProperty(

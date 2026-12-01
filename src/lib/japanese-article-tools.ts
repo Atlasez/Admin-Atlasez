@@ -10,6 +10,7 @@ export interface KanjiEntryParseResult {
 }
 
 export type KanjiArticleFormat = "canonical" | "legacy";
+export type KanjiArticleCategoryStyle = "bracket" | "ornate";
 
 export interface KanjiArticleMarkdownInput {
   sectionHeading: string;
@@ -17,6 +18,7 @@ export interface KanjiArticleMarkdownInput {
   compoundEntries: string;
   notes?: string;
   format?: KanjiArticleFormat;
+  categoryStyle?: KanjiArticleCategoryStyle;
   separatorAfter?: boolean;
 }
 
@@ -26,6 +28,7 @@ export interface KanjiArticleSection {
   compoundEntries: string;
   notes: string;
   format: KanjiArticleFormat;
+  categoryStyle?: KanjiArticleCategoryStyle;
   separatorAfter: boolean;
   start: number;
   end: number;
@@ -84,14 +87,15 @@ function splitMarkdownTableRow(line: string): string[] | null {
 const categoryHeading = (line: string, level: 3 | 4) => {
   const marker = "#".repeat(level);
   const match = new RegExp(
-    `^${marker}\\s+[【〖](一字|熟語)[】〗]\\s*$`,
+    `^${marker}\\s+([【〖])(一字|熟語)([】〗])\\s*$`,
     "u",
   ).exec(line.trim());
-  return match?.[1] === "一字"
-    ? "single"
-    : match?.[1] === "熟語"
-      ? "compound"
-      : null;
+  if (!match) return null;
+  return {
+    kind: match[2] === "一字" ? "single" : "compound",
+    categoryStyle:
+      match[1] === "〖" && match[3] === "〗" ? "ornate" : "bracket",
+  } as const;
 };
 
 function failedSection(
@@ -126,6 +130,7 @@ function parseKanjiArticleSection(
   const compoundEntries: string[] = [];
   const notes: string[] = [];
   let currentKind: "single" | "compound" | null = null;
+  let categoryStyle: KanjiArticleCategoryStyle = "bracket";
   let separatorAfter = false;
   const subsectionLevel = format === "legacy" ? 4 : 3;
 
@@ -138,7 +143,8 @@ function parseKanjiArticleSection(
 
     const subsection = categoryHeading(line, subsectionLevel);
     if (subsection) {
-      currentKind = subsection;
+      currentKind = subsection.kind;
+      categoryStyle = subsection.categoryStyle;
       continue;
     }
 
@@ -215,6 +221,7 @@ function parseKanjiArticleSection(
     compoundEntries: compounds,
     notes: noteText,
     format,
+    categoryStyle,
     separatorAfter,
     start,
     end,
@@ -347,8 +354,11 @@ export function buildKanjiArticleMarkdown(
   const compounds = input.compoundEntries.replace(/\r\n?/gu, "\n").trim();
   const notes = input.notes?.replace(/\r\n?/gu, "\n").trim() ?? "";
   const format = input.format ?? "canonical";
+  const categoryStyle = input.categoryStyle ?? "bracket";
   const headingLevel = format === "legacy" ? "###" : "##";
   const subsectionLevel = format === "legacy" ? "####" : "###";
+  const categoryHeadingText = (name: "一字" | "熟語") =>
+    `${subsectionLevel} ${categoryStyle === "ornate" ? `〖${name}〗` : `【${name}】`}`;
 
   if (!sectionHeading) throw new Error("項目見出しを入力してください。");
   if (parsedSingles.invalidLines.length) {
@@ -364,14 +374,14 @@ export function buildKanjiArticleMarkdown(
   if (singles.length) {
     lines.push(
       "",
-      `${subsectionLevel} 【一字】`,
+      categoryHeadingText("一字"),
       "",
       ...entryTable(singles, format),
     );
   }
   if (notes) lines.push("", notes);
   if (compounds) {
-    lines.push("", `${subsectionLevel} 【熟語】`, "", compounds);
+    lines.push("", categoryHeadingText("熟語"), "", compounds);
   }
   if (format === "legacy" && input.separatorAfter) lines.push("", "---");
   return lines.join("\n");
@@ -379,12 +389,57 @@ export function buildKanjiArticleMarkdown(
 
 export type JapaneseVerticalKind = "kobun" | "kanbun";
 
+export type JapaneseVerticalArticleSectionKey =
+  | "translation"
+  | "wordBreakdown"
+  | "gloss"
+  | "grammar"
+  | "analysis"
+  | "kundoku";
+
+export type JapaneseVerticalArticleSections = Partial<
+  Record<JapaneseVerticalArticleSectionKey, string>
+>;
+
+const verticalArticleSectionHeadings: Record<
+  JapaneseVerticalKind,
+  [JapaneseVerticalArticleSectionKey, string][]
+> = {
+  kobun: [
+    ["translation", "訳例"],
+    ["wordBreakdown", "品詞分解"],
+    ["gloss", "語釈"],
+    ["grammar", "文法"],
+    ["analysis", "読解"],
+  ],
+  kanbun: [
+    ["kundoku", "書き下し文"],
+    ["translation", "現代語訳"],
+    ["gloss", "語句"],
+    ["grammar", "句法"],
+    ["analysis", "読解"],
+  ],
+};
+
 /** Insert standard Markdown supported by the current learning site's renderer. */
 export function buildVerticalArticleMarkdown(
-  _kind: JapaneseVerticalKind,
+  kind: JapaneseVerticalKind,
   source: string,
+  sections: JapaneseVerticalArticleSections = {},
 ): string {
   const body = source.replace(/\r\n?/gu, "\n").trim();
-  if (!body) throw new Error("本文を入力してください。");
-  return `### 本文\n\n${body}`;
+  if (!body)
+    throw new Error(
+      kind === "kanbun"
+        ? "原文を入力してください。"
+        : "本文を入力してください。",
+    );
+
+  const sourceHeading = kind === "kanbun" ? "原文" : "本文";
+  const blocks = [`### ${sourceHeading}\n\n${body}`];
+  for (const [key, heading] of verticalArticleSectionHeadings[kind]) {
+    const content = sections[key]?.replace(/\r\n?/gu, "\n").trim();
+    if (content) blocks.push(`### ${heading}\n\n${content}`);
+  }
+  return blocks.join("\n\n");
 }
