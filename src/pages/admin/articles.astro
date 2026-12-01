@@ -1303,14 +1303,15 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
         const testBadge = isTestArticleTitle(title) ? '<span class="badge">テスト原稿</span>' : "";
         const canArchiveArticle = article && (article.status === "draft" || article.status === "in-review") && !article.publication_review_stage && !article.published_version_id && !article.published_at && !article.scheduled_publish_at;
         const inTrash = trashView && canArchiveArticle;
-        const restoreAction = inTrash && article.canRestoreArchive !== false && !archiveExpired(article)
+        const expiredArchive = inTrash && archiveExpired(article);
+        const restoreAction = inTrash && article.canRestoreArchive !== false && !expiredArchive
           ? `<button type="button" class="article-action" data-archive-action="unarchive" data-archive-document-id="${esc(article.id)}">復元</button>`
           : "";
         const purgeAction = inTrash && article.canPurgeArchive === true
           ? `<button type="button" class="article-action" data-archive-action="purge-archive" data-archive-document-id="${esc(article.id)}">今すぐ削除</button>`
           : "";
         const expiry = inTrash && article.archive_expires_at
-          ? `<span class="badge archived">復元期限 ${esc(formatSchedule(article.archive_expires_at))}</span>`
+          ? `<span class="badge archived${expiredArchive ? " expired" : ""}">${expiredArchive ? "復元期限切れ" : "復元期限"} ${esc(formatSchedule(article.archive_expires_at))}</span>`
           : "";
         const archiveAction = expiry + restoreAction + purgeAction;
         const editingSummary = activeEditorSummary(article);
