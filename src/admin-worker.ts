@@ -7148,8 +7148,8 @@ async function listEditorialDocuments(
       d.status, d.created_by, d.updated_by, d.created_at, d.updated_at, d.reviewed_at, d.published_at, d.archived_at, d.archived_by, d.archive_expires_at, d.scheduled_publish_at, d.publication_review_stage,
       CASE WHEN d.creator_kind='organization' THEN 'Atlasez運営' ELSE COALESCE(NULLIF(TRIM(cp.display_name), ''), d.created_by) END AS created_by_display_name,
       COALESCE(NULLIF(TRIM(up.display_name), ''), d.updated_by) AS updated_by_display_name,
-      CASE WHEN d.creator_kind='organization' THEN '' ELSE COALESCE(cp.avatar_url, '') END AS created_by_avatar_url,
-      COALESCE(up.avatar_url, '') AS updated_by_avatar_url,
+      CASE WHEN d.creator_kind='organization' THEN '' WHEN substr(cp.avatar_url, 1, 5)='data:' THEN '' ELSE COALESCE(cp.avatar_url, '') END AS created_by_avatar_url,
+      CASE WHEN substr(up.avatar_url, 1, 5)='data:' THEN '' ELSE COALESCE(up.avatar_url, '') END AS updated_by_avatar_url,
       publication_pr_number, publication_pr_url, publication_branch, publication_action, publication_requested_at
      FROM editorial_documents d
       LEFT JOIN editorial_member_profiles cp ON lower(cp.email)=lower(d.created_by)
@@ -7172,6 +7172,9 @@ async function listEditorialDocuments(
   const includePresence = new URL(request.url).searchParams.get("presence") === "1";
   // 査読依頼テーブルは先行環境にも存在するが、古いローカルD1では
   // 未作成の場合があるため、一覧取得自体は依頼情報なしでも継続する。
+  // 通常一覧ではレビュー担当者による優先表示を使わないため、相関副問い合わせを
+  // 省き、レビュー用フィルターを選んだ場合だけ取得する。
+  const includeReviewAssignments = searchParams.get("includeReviewAssignments") === "1";
   const [activeEditorsByDocument, assignmentRows] = await Promise.all([
     includePresence
       ? listEditorialActiveEditors(
@@ -7179,7 +7182,7 @@ async function listEditorialDocuments(
           documentRows.map((document) => document.id),
         )
       : Promise.resolve(new Map<string, EditorialActiveEditor[]>()),
-    documentRows.length
+    includeReviewAssignments && documentRows.length
       ? env.REPORTS.prepare(
           `SELECT d.id AS document_id,
                   COALESCE(
