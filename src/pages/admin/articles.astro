@@ -1435,7 +1435,9 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
             if (trashView) params.set("archivedOnly", "1");
             if (querySubject) params.set("subject", querySubject);
             if (pageCursor) params.set("cursor", pageCursor);
-            params.set("limit", "100");
+            // Keep each D1-backed list request inside the Worker CPU budget.
+            // The API defaults to 20 because each row is enriched with review data.
+            params.set("limit", "20");
             const queryString = params.toString();
             const endpoint = queryString ? `/api/admin/editor/documents?${queryString}` : "/api/admin/editor/documents";
             const response = await fetch(endpoint, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
