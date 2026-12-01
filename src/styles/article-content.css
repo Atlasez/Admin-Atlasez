@@ -16,6 +16,12 @@
   margin: 0 0 0.5rem;
 }
 
+.article-body .article-vertical-title::after {
+  content: "　↔ 横にスクロールできます";
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
 .article-body .article-vertical-body {
   background: var(--background-secondary, var(--surface-alt, #f5f7f8));
   border: 1px solid var(--border-default, var(--border, #d5dde2));
@@ -37,6 +43,11 @@
 
 .article-body .article-vertical-body > :last-child {
   margin-block-end: 0;
+}
+
+.article-body .article-vertical-body:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .article-body .article-vertical-body ruby {

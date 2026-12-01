@@ -2116,11 +2116,61 @@ test("インライン数式・表示数式を本文と別窓へ挿入できる",
   await popup.close();
 });
 
-test("日本語記事ツールは本文の挿入・数式設定から本文へ挿入できる", async ({
+test("漢字記事を見出し単位で編集し、縦書き・点字を自動保存できる", async ({
   page,
 }) => {
-  await mockAdminApi(page);
-  await page.goto("./admin/editor/?new=1");
+  const existingBody = [
+    "## いわ",
+    "",
+    "### 【一字】",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 岩 | いわ |",
+    "| 巌 | いわお |",
+    "",
+    "## いし",
+    "",
+    "### 【一字】",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 石 | いし |",
+    "",
+    "## すな",
+    "",
+    "### 【一字】",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 砂 | すな |",
+  ].join("\n");
+  const kanjiDocument = {
+    ...documentItem,
+    subject: "kanji",
+    category: "nature",
+    slug: "rocks-sand",
+    title: "岩石・砂",
+    summary: "岩石・砂に関する漢字",
+    concept_id: "kanji.nature.rocks-sand",
+    body: existingBody,
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kanji"], isManager: true },
+    kanjiDocument,
+  );
+  const savedBodies: string[] = [];
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    if (typeof payload.body === "string") savedBodies.push(payload.body);
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
   await page.locator("details.writing-tools > summary").click();
 
   const body = page.locator("[data-body]");
@@ -2132,22 +2182,46 @@ test("日本語記事ツールは本文の挿入・数式設定から本文へ�
   const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
   await expect(dialog).toBeVisible();
 
-  await dialog.locator("[data-kanji-section-heading]").fill("いわ");
-  await dialog.locator("[data-kanji-single-entries]").fill("岩 | いわ");
-  await dialog.locator("[data-kanji-compound-entries]").fill("岩石 | がんせき");
+  await dialog.locator("[data-scan-kanji-sections]").click();
+  await dialog.locator("[data-kanji-existing-section]").selectOption({
+    label: "## すな",
+  });
+  await dialog.locator("[data-load-kanji-section]").click();
+  await expect(dialog.locator("[data-kanji-section-heading]")).toHaveValue(
+    "すな",
+  );
+  await dialog
+    .locator("[data-kanji-single-entries]")
+    .fill("砂 | すな\n沙 | すな、いさご\n漠 | すなはら\n砂利 | じゃり");
+  await expect(dialog.locator("[data-insert-japanese-article]")).toHaveText(
+    "選択した見出しを置き換える",
+  );
   await dialog.locator("[data-insert-japanese-article]").click();
   await expect(body).toHaveValue(
-    /## いわ[\s\S]*### 【一字】[\s\S]*### 【熟語】/,
+    /## いわ[\s\S]*## いし[\s\S]*## すな[\s\S]*砂利 \| じゃり/,
   );
   await expect(
     page.locator("[data-japanese-authoring-inline-status]"),
   ).toContainText("本文へ挿入しました");
-  await expect(
-    page.locator("[data-preview] .kanji-character-table"),
-  ).toBeVisible();
+  await expect(page.locator("[data-preview] table").last()).toContainText(
+    "砂利",
+  );
 
   await openButton.click();
   await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  const verticalWorkspace = dialog.locator(".japanese-vertical-workspace");
+  const desktopTracks = await verticalWorkspace.evaluate(
+    (element) =>
+      getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  );
+  expect(desktopTracks).toBe(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileTracks = await verticalWorkspace.evaluate(
+    (element) =>
+      getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  );
+  expect(mobileTracks).toBe(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await dialog.locator("[data-vertical-source]").fill("｜昔《むかし》の話。");
   await expect(dialog.locator("[data-vertical-preview] ruby")).toContainText(
     "昔むかし",
@@ -2166,6 +2240,33 @@ test("日本語記事ツールは本文の挿入・数式設定から本文へ�
   await expect(dialog.locator("[data-braille-kana-preview]")).toHaveText("⠁");
   await dialog.locator("[data-insert-japanese-article]").click();
   await expect(body).toHaveValue(/⠁/);
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="braille"]').click();
+  await dialog.locator('[data-braille-mode="direct"]').click();
+  const dotGrid = dialog.locator(".japanese-dot-buttons");
+  const gridTracks = await dotGrid.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      columns: style.gridTemplateColumns.split(" ").length,
+      rows: style.gridTemplateRows.split(" ").length,
+    };
+  });
+  expect(gridTracks).toEqual({ columns: 2, rows: 3 });
+  const directSource = dialog.locator("[data-braille-direct-source]");
+  await directSource.focus();
+  await page.keyboard.down("f");
+  await page.keyboard.down("d");
+  await page.keyboard.up("f");
+  await page.keyboard.up("d");
+  await expect(directSource).toHaveValue("⠃");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(/⠃/);
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("⠃");
+  expect(savedBodies.at(-1)).toContain("## いわ");
+  expect(savedBodies.at(-1)).toContain("## いし");
+  expect(savedBodies.at(-1)).toContain("砂利 | じゃり");
+  expect(savedBodies.at(-1)).toContain("⠃");
 });
 
 test("LaTeXコマンド補完と入力補助を使える", async ({ page }) => {

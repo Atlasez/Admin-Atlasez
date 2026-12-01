@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildKanjiArticleMarkdown,
   buildVerticalArticleMarkdown,
+  parseKanjiArticleSections,
   parseKanjiEntries,
 } from "../../src/lib/japanese-article-tools";
 
@@ -39,6 +40,52 @@ describe("Japanese article authoring helpers", () => {
     });
 
     expect(markdown).toContain("| 岩\\\\石 | 音 \\| 訓 |");
+  });
+
+  it("loads Atlas Kanji article sections with exact replacement ranges", () => {
+    const source = [
+      "## いわ",
+      "",
+      "### 【一字】",
+      "",
+      "| 漢字 | 読み |",
+      "| --- | --- |",
+      "| 岩 | いわ |",
+      "",
+      "## いし",
+      "",
+      "### 【一字】",
+      "",
+      "| 漢字 | 読み |",
+      "| --- | --- |",
+      "| 石 | いし |",
+      "",
+    ].join("\n");
+    const sections = parseKanjiArticleSections(source);
+
+    expect(sections).toHaveLength(2);
+    expect(sections[0]).toMatchObject({
+      heading: "いわ",
+      singleEntries: "岩 | いわ",
+      compoundEntries: "",
+    });
+    expect(sections[1]).toMatchObject({
+      heading: "いし",
+      singleEntries: "石 | いし",
+      compoundEntries: "",
+    });
+    expect(source.slice(sections[1].start, sections[1].end)).toMatch(
+      /^## いし/u,
+    );
+  });
+
+  it("keeps unsupported article sections out of the structured loader", () => {
+    const sections = parseKanjiArticleSections(
+      "## 概要\n\n:::note\n説明\n:::\n\n## いわ\n\n### 【一字】\n\n| 漢字 | 読み |\n| --- | --- |\n| 岩 | いわ |",
+    );
+
+    expect(sections[0]?.error).toContain("対応していない");
+    expect(sections[1]?.error).toBeUndefined();
   });
 
   it("adds a labeled vertical directive and avoids closing fence collisions", () => {

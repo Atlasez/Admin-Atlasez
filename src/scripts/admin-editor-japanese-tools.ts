@@ -2,6 +2,7 @@ import { kanaToJapaneseBraille } from "../lib/japanese-braille";
 import {
   buildKanjiArticleMarkdown,
   buildVerticalArticleMarkdown,
+  parseKanjiArticleSections,
   parseKanjiEntries,
 } from "../lib/japanese-article-tools";
 
@@ -23,9 +24,18 @@ function appendRubyLine(target: HTMLElement, source: string): void {
   target.append(source.slice(cursor));
 }
 
-function blockInsertion(body: HTMLTextAreaElement, source: string): string {
-  const start = body.selectionStart ?? body.value.length;
-  const end = body.selectionEnd ?? start;
+interface TextRange {
+  start: number;
+  end: number;
+}
+
+function blockInsertion(
+  body: HTMLTextAreaElement,
+  source: string,
+  range?: TextRange | null,
+): string {
+  const start = range?.start ?? body.selectionStart ?? body.value.length;
+  const end = range?.end ?? body.selectionEnd ?? start;
   const before = body.value.slice(0, start);
   const after = body.value.slice(end);
   const prefix =
@@ -101,6 +111,24 @@ export function initializeJapaneseArticleTools(
   const kanjiWarning = root.querySelector<HTMLOutputElement>(
     "[data-kanji-warning]",
   )!;
+  const scanKanjiSectionsButton = root.querySelector<HTMLButtonElement>(
+    "[data-scan-kanji-sections]",
+  )!;
+  const kanjiSectionPicker = root.querySelector<HTMLElement>(
+    "[data-kanji-section-picker]",
+  )!;
+  const existingKanjiSectionSelect = root.querySelector<HTMLSelectElement>(
+    "[data-kanji-existing-section]",
+  )!;
+  const loadKanjiSectionButton = root.querySelector<HTMLButtonElement>(
+    "[data-load-kanji-section]",
+  )!;
+  const newKanjiSectionButton = root.querySelector<HTMLButtonElement>(
+    "[data-new-kanji-section]",
+  )!;
+  const kanjiLoadStatus = root.querySelector<HTMLOutputElement>(
+    "[data-kanji-load-status]",
+  )!;
   const verticalKind = root.querySelector<HTMLSelectElement>(
     "[data-vertical-kind]",
   )!;
@@ -112,6 +140,9 @@ export function initializeJapaneseArticleTools(
   )!;
   const verticalWarning = root.querySelector<HTMLOutputElement>(
     "[data-vertical-warning]",
+  )!;
+  const verticalPreviewSize = root.querySelector<HTMLSelectElement>(
+    "[data-vertical-preview-size]",
   )!;
   const kobunTools = root.querySelector<HTMLElement>("[data-kobun-tools]")!;
   const kanbunTools = root.querySelector<HTMLElement>("[data-kanbun-tools]")!;
@@ -133,6 +164,15 @@ export function initializeJapaneseArticleTools(
   let activeTab = "kanji";
   let brailleMode = "kana";
   const selectedDots = new Set<number>();
+  let parsedKanjiSections: ReturnType<typeof parseKanjiArticleSections> = [];
+  let replacementRange: TextRange | null = null;
+
+  const updateInsertButtonLabel = () => {
+    insertButton.textContent =
+      activeTab === "kanji" && replacementRange
+        ? "選択した見出しを置き換える"
+        : "本文へ挿入";
+  };
 
   const updateAvailability = () => {
     const editable = !body.disabled && !body.readOnly;
@@ -178,6 +218,7 @@ export function initializeJapaneseArticleTools(
 
   function updateInsertButton(): void {
     if (!insertButton) return;
+    updateInsertButtonLabel();
     try {
       currentSource();
       insertButton.disabled = body.disabled || body.readOnly;
@@ -190,9 +231,22 @@ export function initializeJapaneseArticleTools(
     const singles = parseKanjiEntries(kanjiSingle.value);
     const compounds = parseKanjiEntries(kanjiCompound.value);
     const invalid = [...singles.invalidLines, ...compounds.invalidLines];
-    kanjiWarning.textContent = invalid.length
-      ? `読みを区切れていない行があります（${invalid.length}行）。例: 漢字 | よみ`
-      : "";
+    const allEntries = [...singles.entries, ...compounds.entries];
+    const duplicateCount =
+      allEntries.length -
+      new Set(
+        allEntries.map(
+          ({ character, reading }) => `${character}\u0000${reading}`,
+        ),
+      ).size;
+    const warnings: string[] = [];
+    if (invalid.length)
+      warnings.push(
+        `読みを区切れていない行があります（${invalid.length}行）。例: 漢字 | よみ`,
+      );
+    if (duplicateCount)
+      warnings.push(`同じ漢字と読みの行が${duplicateCount}件重複しています。`);
+    kanjiWarning.textContent = warnings.join(" ");
     try {
       kanjiPreview.textContent = buildKanjiArticleMarkdown({
         sectionHeading: kanjiHeading.value,
@@ -234,6 +288,59 @@ export function initializeJapaneseArticleTools(
         error instanceof Error ? error.message : "本文を確認してください。";
     }
   };
+
+  const loadSelectedKanjiSection = () => {
+    const index = Number(existingKanjiSectionSelect.value);
+    const section = parsedKanjiSections[index];
+    if (!section || section.error) {
+      kanjiLoadStatus.textContent =
+        section?.error ?? "編集する見出しを選択してください。";
+      return;
+    }
+    kanjiHeading.value = section.heading;
+    kanjiSingle.value = section.singleEntries;
+    kanjiCompound.value = section.compoundEntries;
+    kanjiNotes.value = section.notes;
+    replacementRange = { start: section.start, end: section.end };
+    kanjiLoadStatus.textContent = `「${section.heading}」を読み込みました。保存前に生成プレビューを確認してください。`;
+    updateAll();
+  };
+
+  scanKanjiSectionsButton.addEventListener("click", () => {
+    parsedKanjiSections = parseKanjiArticleSections(body.value);
+    const available = parsedKanjiSections
+      .map((section, index) => ({ section, index }))
+      .filter(({ section }) => !section.error);
+    existingKanjiSectionSelect.replaceChildren(
+      new Option("見出しを選択", ""),
+      ...available.map(
+        ({ section, index }) =>
+          new Option(`## ${section.heading}`, String(index)),
+      ),
+    );
+    kanjiSectionPicker.hidden = available.length === 0;
+    loadKanjiSectionButton.hidden = available.length === 0;
+    const unsupportedCount = parsedKanjiSections.length - available.length;
+    if (!available.length) {
+      kanjiLoadStatus.textContent = parsedKanjiSections.length
+        ? "編集できる漢字表の見出しがありません。対応外の表は本文で直接編集してください。"
+        : "本文に##見出しがありません。新しい見出しを作成できます。";
+      return;
+    }
+    kanjiLoadStatus.textContent = `${available.length}件の見出しを読み込めます。${unsupportedCount ? ` 対応外の見出し${unsupportedCount}件は本文に残ります。` : ""}`;
+  });
+  loadKanjiSectionButton.addEventListener("click", loadSelectedKanjiSection);
+  newKanjiSectionButton.addEventListener("click", () => {
+    replacementRange = null;
+    existingKanjiSectionSelect.value = "";
+    kanjiHeading.value = "";
+    kanjiSingle.value = "";
+    kanjiCompound.value = "";
+    kanjiNotes.value = "";
+    kanjiLoadStatus.textContent =
+      "新しい見出しを作成します。本文への挿入位置を選択してください。";
+    updateAll();
+  });
 
   const updateBrailleKana = () => {
     const result = kanaToJapaneseBraille(brailleKanaSource.value);
@@ -336,6 +443,12 @@ export function initializeJapaneseArticleTools(
     field.addEventListener("input", updateAll);
     field.addEventListener("change", updateAll);
   }
+  verticalPreviewSize.addEventListener("change", () => {
+    verticalPreview.style.setProperty(
+      "--japanese-vertical-font-size",
+      verticalPreviewSize.value,
+    );
+  });
   for (const button of root.querySelectorAll<HTMLButtonElement>(
     "[data-vertical-mark]",
   )) {
@@ -439,11 +552,20 @@ export function initializeJapaneseArticleTools(
   insertButton.addEventListener("click", () => {
     try {
       const source = currentSource();
-      const insertion = blockInsertion(body, source);
+      const targetRange = activeTab === "kanji" ? replacementRange : null;
+      const insertion = blockInsertion(body, source, targetRange);
+      if (targetRange)
+        body.setSelectionRange(targetRange.start, targetRange.end);
       dialog.close();
       insertAtCursor(insertion);
+      if (targetRange) {
+        replacementRange = null;
+        kanjiLoadStatus.textContent =
+          "読み込んだ見出しを本文で置き換えました。";
+      }
       inlineStatus.textContent =
         "本文へ挿入しました。プレビューで確認できます。";
+      updateInsertButtonLabel();
     } catch (error) {
       status.textContent =
         error instanceof Error ? error.message : "本文へ挿入できませんでした。";
