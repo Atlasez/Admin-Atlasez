@@ -211,6 +211,45 @@ test("記事の詳細設定は必要なときだけポップアップで表示�
   await expect(page.locator("[data-metadata-dialog]")).toBeHidden();
 });
 
+test("記事タイトルを強調し、詳細設定の長い値を折り返す", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAdminApi(page);
+  await page.goto("./admin/editor/?new=1");
+  await openMetadataDialog(page);
+
+  const titleStyle = await page
+    .locator(".metadata-title input")
+    .evaluate((input) => {
+      const style = getComputedStyle(input);
+      const field = input.closest(".metadata-title");
+      return {
+        fontSize: Number.parseFloat(style.fontSize),
+        fontWeight: Number(style.fontWeight),
+        gridColumn: field ? getComputedStyle(field).gridColumn : "",
+      };
+    });
+  expect(titleStyle.fontSize).toBeGreaterThan(14);
+  expect(titleStyle.fontWeight).toBeGreaterThanOrEqual(600);
+  expect(titleStyle.gridColumn).toBe("1 / -1");
+
+  await page.locator(".concept-id-advanced summary").click();
+  await page
+    .locator('[name="conceptId"]')
+    .fill(`kanji.nature.${"x".repeat(150)}`);
+  const previewLayout = await page
+    .locator(".concept-id-preview")
+    .evaluate((preview) => ({
+      overflowWrap: getComputedStyle(preview).overflowWrap,
+      clientWidth: preview.clientWidth,
+      scrollWidth: preview.scrollWidth,
+    }));
+  expect(previewLayout.overflowWrap).toBe("anywhere");
+  expect(previewLayout.clientWidth).toBeGreaterThan(0);
+  expect(previewLayout.scrollWidth).toBeLessThanOrEqual(
+    previewLayout.clientWidth + 1,
+  );
+});
+
 test("削除は記事編集画面から申請し、申請中は公開・審査操作を止める", async ({
   page,
 }) => {

@@ -914,31 +914,39 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
   .metadata .field-heading, .metadata > .metadata-grid > label { color: var(--text); font-size: .69rem; }
   .metadata input, .metadata select { font-size: .76rem; min-height: 2rem; padding: .25rem .42rem; }
   .metadata label small { font-size: .63rem; line-height: 1.32; margin: 0; }
-  .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 2; }
+  .metadata .metadata-grid > label.metadata-title { background: color-mix(in srgb, var(--accent-subtle), var(--surface) 55%); border-color: color-mix(in srgb, var(--accent), var(--border) 45%); grid-column: 1 / -1; padding: .46rem .55rem; }
+  .metadata .metadata-title .field-heading { color: var(--accent); font-size: .78rem; font-weight: 800; }
+  .metadata .metadata-title input { font-size: 1rem; font-weight: 650; min-height: 2.45rem; }
+  .metadata .metadata-abstract { grid-column: span 2; }
+  .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 1; }
   .metadata-more-button { background: transparent; border: 1px solid var(--border); border-radius: .4rem; color: var(--accent); cursor: pointer; font: inherit; font-size: .72rem; font-weight: 750; margin: 0 .5rem .5rem; min-height: 2rem; padding: .32rem .6rem; }
   .metadata-more-button:hover { background: var(--accent-subtle); }
   .metadata-dialog { background: var(--surface); border: 1px solid var(--border); border-radius: .7rem; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / .3); color: var(--text); max-height: min(86vh, 46rem); max-width: none; padding: 0; width: min(92vw, 48rem); }
   .metadata-dialog::backdrop { background: rgb(5 12 18 / .62); }
-  .metadata-dialog-inner { max-height: min(86vh, 46rem); overflow: auto; padding: .9rem 1rem 1rem; }
-  .metadata-dialog-header { align-items: start; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; justify-content: space-between; margin-bottom: .65rem; padding-bottom: .65rem; }
+  .metadata-dialog-inner { max-height: min(86vh, 46rem); min-width: 0; overflow: auto; padding: .9rem 1rem 1rem; }
+  .metadata-dialog-header { align-items: start; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; justify-content: space-between; margin-bottom: .65rem; min-width: 0; padding-bottom: .65rem; }
+  .metadata-dialog-header > div { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .metadata-dialog-header h2 { font-size: 1rem; margin: .1rem 0 .2rem; }
-  .metadata-dialog-header p { color: var(--muted); font-size: .7rem; margin: 0; }
-  .metadata-secondary-grid { display: grid; gap: .4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metadata-dialog-header p { color: var(--muted); font-size: .7rem; margin: 0; overflow-wrap: anywhere; white-space: normal; }
+  .metadata-secondary-grid { display: grid; gap: .4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
+  .metadata-secondary-grid > *, .metadata-dialog .metadata-field, .metadata-dialog label, .metadata .concept-id-advanced, .metadata .concept-registration-fields { min-width: 0; }
   .metadata .metadata-slug, .metadata .metadata-concept, .metadata .metadata-status, .metadata .metadata-latex, .metadata .metadata-locale, .metadata .concept-id-advanced { grid-column: span 1; }
   .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: 1 / -1; }
   .metadata .concept-id-advanced { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: .45rem; padding: .3rem .42rem .38rem; }
-  .metadata .concept-id-advanced summary { font-size: .67rem; min-height: 1.45rem; }
+  .metadata .concept-id-advanced summary { font-size: .67rem; min-height: 1.45rem; overflow-wrap: anywhere; white-space: normal; }
   .metadata .concept-id-advanced label { margin-top: .35rem; }
-  .metadata .concept-id-preview { font-size: .62rem; }
+  .metadata .concept-id-preview { box-sizing: border-box; display: block; font-size: .62rem; line-height: 1.4; max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .metadata .metadata-concept select, .metadata .concept-id-advanced input, .metadata .concept-registration-fields input, .metadata .metadata-slug input { box-sizing: border-box; max-width: 100%; min-width: 0; width: 100%; }
+  .metadata .concept-registration-fields small { overflow-wrap: anywhere; white-space: normal; }
   @media (max-width: 1080px) {
     .document-toolbar { grid-template-columns: 1fr; }
     .metadata-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 1; }
+    .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category { grid-column: span 1; }
   }
   @media (max-width: 700px) {
     .metadata-grid { grid-template-columns: 1fr; }
     .metadata-secondary-grid { grid-template-columns: 1fr; }
-    .metadata .metadata-title, .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category, .metadata .metadata-slug, .metadata .metadata-status, .metadata .metadata-locale, .metadata .metadata-latex, .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: auto; }
+    .metadata .metadata-abstract, .metadata .metadata-subject, .metadata .metadata-category, .metadata .metadata-slug, .metadata .metadata-status, .metadata .metadata-locale, .metadata .metadata-latex, .metadata .metadata-concept, .metadata .concept-id-advanced { grid-column: auto; }
     .metadata-summary-value { display: none; }
   }
 </style>
