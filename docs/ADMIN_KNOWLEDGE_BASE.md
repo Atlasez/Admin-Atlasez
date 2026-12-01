@@ -129,6 +129,7 @@ curl -fsS https://atlasez.org/sitemap-0.xml
 - 枠の移動・別窓化では、元の段の空き枠を詰め、段の分割状態を自動的に再計算する
 - 戻る操作の遷移先は学習サイトトップではなく編集・フィードバック一覧
 - 保存前の非表示フォーム項目をブラウザの必須入力検証対象にしない
+- 漢字・古文／漢文・点字の執筆支援は編集画面の本文欄「挿入・数式設定」内に置く。運営メニューには追加しない。詳細は[ADMIN_JAPANESE_ARTICLE_TOOLS.md](ADMIN_JAPANESE_ARTICLE_TOOLS.md)を参照
 
 ### Markdown・数式・マクロ
 

@@ -1,0 +1,685 @@
+<div class="japanese-authoring-tools">
+  <button
+    type="button"
+    class="quiet-action"
+    data-open-japanese-authoring
+    aria-haspopup="dialog"
+  >
+    漢字・古文／漢文・点字
+  </button>
+  <output class="japanese-authoring-inline-status" data-japanese-authoring-inline-status aria-live="polite"></output>
+
+  <dialog
+    class="japanese-authoring-dialog"
+    data-japanese-authoring-dialog
+    aria-labelledby="japanese-authoring-title"
+  >
+    <div class="japanese-authoring-inner">
+      <header class="japanese-authoring-header">
+        <div>
+          <h2 id="japanese-authoring-title">日本語記事の作成・編集</h2>
+          <p>
+            本文の選択範囲があれば置き換え、未選択ならカーソル位置へ挿入します。挿入後は記事本文でそのまま編集できます。
+          </p>
+        </div>
+        <button
+          type="button"
+          class="help-close"
+          data-close-japanese-authoring
+          aria-label="日本語記事ツールを閉じる">×</button
+        >
+      </header>
+
+      <nav
+        class="japanese-authoring-tabs"
+        aria-label="日本語記事ツール"
+        role="tablist"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="japanese-tool-kanji"
+          data-japanese-tool-tab="kanji">漢字の記事</button
+        >
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="japanese-tool-vertical"
+          data-japanese-tool-tab="vertical">古文・漢文</button
+        >
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="japanese-tool-braille"
+          data-japanese-tool-tab="braille">点字</button
+        >
+      </nav>
+
+      <section
+        class="japanese-tool-panel"
+        id="japanese-tool-kanji"
+        role="tabpanel"
+        data-japanese-tool-panel="kanji"
+        aria-label="漢字記事の項目を作成"
+      >
+        <div class="japanese-kanji-existing-tools">
+          <button type="button" class="quiet-action" data-scan-kanji-sections>
+            本文の見出しを読み込む
+          </button>
+          <label data-kanji-section-picker hidden>
+            編集する見出し
+            <select data-kanji-existing-section>
+              <option value="">見出しを選択</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            class="quiet-action"
+            data-load-kanji-section
+            hidden
+          >
+            選択した見出しを編集
+          </button>
+          <button
+            type="button"
+            class="quiet-action"
+            data-new-kanji-section
+          >
+            新しい見出しを作る
+          </button>
+          <output data-kanji-load-status aria-live="polite"></output>
+        </div>
+        <div class="japanese-tool-form">
+          <label>
+            項目見出し
+            <input
+              type="text"
+              data-kanji-section-heading
+              maxlength="100"
+              placeholder="例：いわ"
+            />
+          </label>
+          <label>
+            一字の漢字・読み
+            <textarea
+              data-kanji-single-entries
+              rows="4"
+              placeholder="1行に1件。漢字 | 読み\n岩 | いわ\n石 | いし"
+            ></textarea>
+          </label>
+          <label>
+            熟語・語句
+            <textarea
+              data-kanji-compound-entries
+              rows="4"
+              placeholder="岩石・砂岩\n岩石：火成岩、堆積岩など"
+            ></textarea>
+          </label>
+          <label>
+            説明・補足 <small>任意</small>
+            <textarea
+              data-kanji-notes
+              rows="3"
+              placeholder="項目の説明や用例を入力"
+            ></textarea>
+          </label>
+        </div>
+        <p class="japanese-tool-note">
+          本文の既存形式に合わせて作成します。漢字は1行1件で「漢字 | 読み」または漢字だけ、熟語・語句は記事に表示したい形で入力します。見出しを読み込むと、選んだ項目だけを同じ形式で置き換えます。
+        </p>
+        <pre class="japanese-tool-source-preview" data-kanji-source-preview aria-label="生成するMarkdown"></pre>
+        <output class="japanese-tool-warning" data-kanji-warning aria-live="polite"></output>
+      </section>
+
+      <section
+        class="japanese-tool-panel"
+        id="japanese-tool-vertical"
+        role="tabpanel"
+        data-japanese-tool-panel="vertical"
+        aria-label="古文・漢文を縦書きで作成"
+        hidden
+      >
+        <div class="japanese-vertical-workspace">
+          <div class="japanese-vertical-source-pane">
+            <div class="japanese-tool-form japanese-tool-form-vertical">
+              <label>
+                文章の種類
+                <select data-vertical-kind>
+                  <option value="kobun">古文</option>
+                  <option value="kanbun">漢文</option>
+                </select>
+              </label>
+              <label>
+                本文
+                <textarea
+                  data-vertical-source
+                  rows="10"
+                  placeholder="本文を入力します。読みは「漢字（かんじ）」の形で添えられます。"
+                ></textarea>
+              </label>
+            </div>
+            <div class="japanese-annotation-tools">
+              <div data-kobun-tools>
+                <button type="button" class="quiet-action" data-insert-vertical-ruby>
+                  選択した語に読みを添える
+                </button>
+                <small>記事本文にそのまま表示できる括弧書きを挿入します。</small>
+              </div>
+              <div data-kanbun-tools hidden>
+                <span>返り点をカーソル位置に挿入</span>
+                <div class="japanese-mark-buttons">
+                  <button type="button" data-vertical-mark="レ">レ</button>
+                  <button type="button" data-vertical-mark="一">一</button>
+                  <button type="button" data-vertical-mark="二">二</button>
+                  <button type="button" data-vertical-mark="上">上</button>
+                  <button type="button" data-vertical-mark="下">下</button>
+                  <button type="button" data-vertical-mark="甲">甲</button>
+                  <button type="button" data-vertical-mark="乙">乙</button>
+                </div>
+                <small>返り点と送り仮名の配置・読み順を確認してから挿入してください。</small>
+              </div>
+            </div>
+            <output class="japanese-tool-warning" data-vertical-warning aria-live="polite"></output>
+            <p class="japanese-tool-note">
+              右の縦書き表示は執筆中の確認用です。本文へは標準Markdownと通常の文字を挿入するため、学習サイト本体の表示は現在のままです。
+            </p>
+          </div>
+          <div class="japanese-vertical-preview-pane">
+            <label class="japanese-vertical-size-control">
+              プレビュー文字サイズ
+              <select data-vertical-preview-size>
+                <option value="1rem">標準</option>
+                <option value="1.2rem">大きめ</option>
+                <option value="1.4rem">大きい</option>
+              </select>
+            </label>
+            <div
+              class="japanese-vertical-preview"
+              data-vertical-preview
+              aria-label="縦書きプレビュー。横にスクロールできます。"
+              aria-live="polite"
+              tabindex="0"
+            ></div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="japanese-tool-panel"
+        id="japanese-tool-braille"
+        role="tabpanel"
+        data-japanese-tool-panel="braille"
+        aria-label="点字を入力"
+        hidden
+      >
+        <div class="japanese-braille-mode-tabs" aria-label="点字の入力方法">
+          <button
+            type="button"
+            data-braille-mode="kana"
+            aria-pressed="true">かなから作る</button
+          >
+          <button
+            type="button"
+            data-braille-mode="direct"
+            aria-pressed="false">点字を直接入力</button
+          >
+        </div>
+        <div data-braille-panel="kana">
+          <div class="japanese-tool-form">
+            <label>
+              ひらがな・カタカナ
+              <textarea
+                data-braille-kana-source
+                rows="4"
+                placeholder="例：てんじをまなぶ"
+              ></textarea>
+            </label>
+          </div>
+          <p class="japanese-tool-note">
+            かなの基本的な6点表記を表示します。漢字の読み、分かち書き、文脈による表記は変換しません。
+          </p>
+          <pre class="japanese-braille-preview" data-braille-kana-preview aria-label="点字の変換結果"></pre>
+          <output class="japanese-tool-warning" data-braille-kana-warning aria-live="polite"></output>
+        </div>
+        <div data-braille-panel="direct" hidden>
+          <div class="japanese-tool-form">
+            <label>
+              点字マス
+              <textarea
+                data-braille-direct-source
+                rows="5"
+                placeholder="点字セルを入力します。Windowsの点字編集ソフトとは異なる簡易入力です。"
+              ></textarea>
+            </label>
+          </div>
+          <div class="japanese-dot-editor">
+            <span>点字の1マス（左列1・2・3、右列4・5・6）</span>
+            <div class="japanese-dot-buttons" role="group" aria-label="点字の点を選択">
+              {Array.from({ length: 6 }, (_, index) => {
+                const dot = index + 1;
+                return (
+                  <button
+                    type="button"
+                    data-braille-dot={dot}
+                    aria-pressed="false"
+                    aria-label={`${dot}の点`}
+                  >
+                    <span class="japanese-braille-dot" aria-hidden="true"></span>
+                    <span class="japanese-braille-dot-number">{dot}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" class="quiet-action" data-append-braille-cell>
+              選択した点を追加
+            </button>
+            <button type="button" class="quiet-action" data-append-braille-blank>
+              空マスを追加
+            </button>
+          </div>
+          <p class="japanese-tool-note">
+            点を選んで追加するか、F・D・S と J・K・L の同時押しで入力できます。入力された点字は本文のプレビューで確認してください。専用編集・校正・印刷機能はありません。
+          </p>
+          <output class="japanese-tool-warning" data-braille-direct-warning aria-live="polite"></output>
+        </div>
+      </section>
+
+      <footer class="japanese-authoring-actions">
+        <output data-japanese-authoring-status aria-live="polite"></output>
+        <button type="button" class="primary-action" data-insert-japanese-article>
+          本文へ挿入
+        </button>
+      </footer>
+    </div>
+  </dialog>
+</div>
+
+<style>
+  .japanese-authoring-dialog {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    box-shadow: 0 1.5rem 5rem rgb(24 32 39 / 28%);
+    color: var(--text);
+    max-height: min(90vh, 54rem);
+    max-width: min(58rem, calc(100vw - 2rem));
+    overflow: hidden;
+    padding: 0;
+    width: min(58rem, calc(100vw - 2rem));
+  }
+
+  .japanese-authoring-inline-status {
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+
+  .japanese-authoring-dialog::backdrop {
+    background: rgb(12 24 34 / 48%);
+    backdrop-filter: blur(2px);
+  }
+
+  .japanese-authoring-inner {
+    max-height: min(90vh, 54rem);
+    overflow: auto;
+    padding: 1rem 1.15rem;
+  }
+
+  .japanese-authoring-header,
+  .japanese-authoring-actions {
+    align-items: start;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+  }
+
+  .japanese-authoring-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.8rem;
+  }
+
+  .japanese-authoring-header h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.3rem;
+  }
+
+  .japanese-authoring-header p,
+  .japanese-tool-note,
+  .japanese-authoring-actions output,
+  .japanese-tool-warning,
+  .japanese-annotation-tools small {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.55;
+  }
+
+  .japanese-authoring-header p {
+    margin: 0;
+  }
+
+  .japanese-authoring-tabs,
+  .japanese-braille-mode-tabs {
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0.75rem 0;
+  }
+
+  .japanese-authoring-tabs button,
+  .japanese-braille-mode-tabs button {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.5rem 0.65rem;
+  }
+
+  .japanese-authoring-tabs button[aria-selected="true"],
+  .japanese-braille-mode-tabs button[aria-pressed="true"] {
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .japanese-tool-form {
+    display: grid;
+    gap: 0.7rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .japanese-tool-form label {
+    color: var(--text);
+    display: grid;
+    font-size: 0.76rem;
+    font-weight: 700;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .japanese-tool-form label small {
+    color: var(--muted);
+    display: inline;
+    font-size: 0.68rem;
+    font-weight: 400;
+  }
+
+  .japanese-tool-form textarea,
+  .japanese-tool-form input,
+  .japanese-tool-form select {
+    background: var(--surface-alt, var(--surface));
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    box-sizing: border-box;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    min-height: 2.2rem;
+    padding: 0.45rem 0.55rem;
+    width: 100%;
+  }
+
+  .japanese-tool-form textarea {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+
+  .japanese-tool-form label:first-child,
+  .japanese-tool-form label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .japanese-tool-form-vertical label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .japanese-tool-note {
+    margin: 0.6rem 0;
+  }
+
+  .japanese-kanji-existing-tools {
+    align-items: end;
+    background: var(--surface-alt, var(--surface));
+    border: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.65rem;
+  }
+
+  .japanese-kanji-existing-tools label {
+    color: var(--text);
+    display: grid;
+    flex: 1 1 14rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    gap: 0.25rem;
+  }
+
+  .japanese-kanji-existing-tools select,
+  .japanese-vertical-size-control select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    color: var(--text);
+    font: inherit;
+    min-height: 2.2rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .japanese-kanji-existing-tools output {
+    color: var(--muted);
+    flex-basis: 100%;
+    font-size: 0.73rem;
+  }
+
+  .japanese-tool-source-preview,
+  .japanese-braille-preview {
+    background: var(--surface-alt, var(--surface));
+    border: 1px solid var(--border);
+    color: var(--text);
+    font: 0.76rem/1.6 var(--font-mono, monospace);
+    max-height: 15rem;
+    overflow: auto;
+    padding: 0.65rem;
+    white-space: pre-wrap;
+  }
+
+  .japanese-tool-warning {
+    display: block;
+    margin: 0.45rem 0;
+  }
+
+  .japanese-annotation-tools {
+    align-items: center;
+    background: var(--surface-alt, var(--surface));
+    border: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin: 0.55rem 0;
+    padding: 0.55rem;
+  }
+
+  .japanese-annotation-tools > div {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .japanese-annotation-tools small {
+    flex-basis: 100%;
+  }
+
+  .japanese-mark-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .japanese-dot-buttons {
+    display: grid;
+    gap: 0.3rem;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(2.6rem, auto));
+    grid-template-rows: repeat(3, minmax(2.4rem, auto));
+  }
+
+  .japanese-mark-buttons button,
+  .japanese-dot-buttons button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+    min-height: 2rem;
+    min-width: 2rem;
+  }
+
+  .japanese-dot-buttons button {
+    align-items: center;
+    display: grid;
+    gap: 0.2rem;
+    grid-template-columns: 1fr auto;
+    justify-items: center;
+    padding: 0.25rem 0.4rem;
+  }
+
+  .japanese-braille-dot {
+    background: var(--border);
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+    height: 0.85rem;
+    width: 0.85rem;
+  }
+
+  .japanese-dot-buttons button[aria-pressed="true"] .japanese-braille-dot {
+    background: white;
+    border-color: white;
+  }
+
+  .japanese-braille-dot-number {
+    color: currentColor;
+    font-size: 0.68rem;
+  }
+
+  .japanese-dot-buttons button[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .japanese-dot-editor {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0.55rem 0;
+  }
+
+  .japanese-dot-editor > span {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .japanese-vertical-preview {
+    background: var(--surface-alt, var(--surface));
+    border: 1px solid var(--border);
+    box-sizing: border-box;
+    font-size: var(--japanese-vertical-font-size, 1rem);
+    height: min(22rem, 55vh);
+    margin: 0.6rem 0;
+    min-height: 15rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    padding: 0.75rem;
+    text-orientation: mixed;
+    writing-mode: vertical-rl;
+  }
+
+  .japanese-vertical-workspace {
+    display: grid;
+    gap: 0.8rem;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.8fr);
+  }
+
+  .japanese-vertical-source-pane,
+  .japanese-vertical-preview-pane {
+    min-width: 0;
+  }
+
+  .japanese-vertical-size-control {
+    align-items: center;
+    color: var(--muted);
+    display: flex;
+    font-size: 0.72rem;
+    gap: 0.4rem;
+    justify-content: space-between;
+  }
+
+  .japanese-vertical-size-control select {
+    font-size: 0.75rem;
+  }
+
+  .japanese-vertical-preview p {
+    margin: 0 0 1rem;
+    white-space: pre-wrap;
+  }
+
+  .japanese-vertical-preview ruby rt {
+    color: var(--muted);
+    font-size: 0.6em;
+  }
+
+  .japanese-authoring-actions {
+    align-items: center;
+    border-top: 1px solid var(--border);
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+  }
+
+  .japanese-authoring-actions output {
+    flex: 1 1 auto;
+  }
+
+  .japanese-authoring-dialog [hidden] {
+    display: none !important;
+  }
+
+  @media (max-width: 700px) {
+    .japanese-authoring-inner {
+      padding: 0.8rem;
+    }
+
+    .japanese-tool-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .japanese-tool-form label,
+    .japanese-tool-form label:first-child,
+    .japanese-tool-form label:last-child {
+      grid-column: 1;
+    }
+
+    .japanese-vertical-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .japanese-vertical-preview {
+      height: min(18rem, 42vh);
+      min-height: 12rem;
+    }
+  }
+</style>
