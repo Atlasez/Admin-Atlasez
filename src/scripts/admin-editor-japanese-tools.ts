@@ -6,24 +6,6 @@ import {
   parseKanjiEntries,
 } from "../lib/japanese-article-tools";
 
-const rubyPattern = /｜([^｜《\n]+)《([^《》\n]+)》/gu;
-
-function appendRubyLine(target: HTMLElement, source: string): void {
-  let cursor = 0;
-  for (const match of source.matchAll(rubyPattern)) {
-    const start = match.index ?? 0;
-    if (start > cursor) target.append(source.slice(cursor, start));
-    const ruby = target.ownerDocument.createElement("ruby");
-    ruby.append(target.ownerDocument.createTextNode(match[1]));
-    const reading = target.ownerDocument.createElement("rt");
-    reading.textContent = match[2];
-    ruby.append(reading);
-    target.append(ruby);
-    cursor = start + match[0].length;
-  }
-  target.append(source.slice(cursor));
-}
-
 interface TextRange {
   start: number;
   end: number;
@@ -166,6 +148,8 @@ export function initializeJapaneseArticleTools(
   const selectedDots = new Set<number>();
   let parsedKanjiSections: ReturnType<typeof parseKanjiArticleSections> = [];
   let replacementRange: TextRange | null = null;
+  let kanjiFormat: "canonical" | "legacy" = "canonical";
+  let kanjiSeparatorAfter = false;
 
   const updateInsertButtonLabel = () => {
     insertButton.textContent =
@@ -189,18 +173,18 @@ export function initializeJapaneseArticleTools(
   const currentSource = (): string => {
     if (activeTab === "kanji") {
       const parsedSingle = parseKanjiEntries(kanjiSingle.value);
-      const parsedCompound = parseKanjiEntries(kanjiCompound.value);
-      if (
-        parsedSingle.invalidLines.length ||
-        parsedCompound.invalidLines.length
-      ) {
-        throw new Error("漢字と読みを「漢字 | 読み」の形で入力してください。");
+      if (parsedSingle.invalidLines.length) {
+        throw new Error(
+          "漢字は「漢字 | 読み」または「漢字」の形で入力してください。",
+        );
       }
       return buildKanjiArticleMarkdown({
         sectionHeading: kanjiHeading.value,
         singleEntries: kanjiSingle.value,
         compoundEntries: kanjiCompound.value,
         notes: kanjiNotes.value,
+        format: kanjiFormat,
+        separatorAfter: kanjiSeparatorAfter,
       });
     }
     if (activeTab === "vertical") {
@@ -229,20 +213,18 @@ export function initializeJapaneseArticleTools(
 
   const updateKanjiPreview = () => {
     const singles = parseKanjiEntries(kanjiSingle.value);
-    const compounds = parseKanjiEntries(kanjiCompound.value);
-    const invalid = [...singles.invalidLines, ...compounds.invalidLines];
-    const allEntries = [...singles.entries, ...compounds.entries];
+    const invalid = singles.invalidLines;
     const duplicateCount =
-      allEntries.length -
+      singles.entries.length -
       new Set(
-        allEntries.map(
+        singles.entries.map(
           ({ character, reading }) => `${character}\u0000${reading}`,
         ),
       ).size;
     const warnings: string[] = [];
     if (invalid.length)
       warnings.push(
-        `読みを区切れていない行があります（${invalid.length}行）。例: 漢字 | よみ`,
+        `漢字を確認できない行があります（${invalid.length}行）。例: 漢字 | よみ`,
       );
     if (duplicateCount)
       warnings.push(`同じ漢字と読みの行が${duplicateCount}件重複しています。`);
@@ -253,6 +235,8 @@ export function initializeJapaneseArticleTools(
         singleEntries: kanjiSingle.value,
         compoundEntries: kanjiCompound.value,
         notes: kanjiNotes.value,
+        format: kanjiFormat,
+        separatorAfter: kanjiSeparatorAfter,
       });
     } catch (error) {
       kanjiPreview.textContent = "";
@@ -277,7 +261,7 @@ export function initializeJapaneseArticleTools(
     verticalPreview.classList.remove("is-empty");
     for (const line of source.split("\n")) {
       const paragraph = root.ownerDocument.createElement("p");
-      appendRubyLine(paragraph, line);
+      paragraph.textContent = line;
       verticalPreview.append(paragraph);
     }
     try {
@@ -301,6 +285,8 @@ export function initializeJapaneseArticleTools(
     kanjiSingle.value = section.singleEntries;
     kanjiCompound.value = section.compoundEntries;
     kanjiNotes.value = section.notes;
+    kanjiFormat = section.format;
+    kanjiSeparatorAfter = section.separatorAfter;
     replacementRange = { start: section.start, end: section.end };
     kanjiLoadStatus.textContent = `「${section.heading}」を読み込みました。保存前に生成プレビューを確認してください。`;
     updateAll();
@@ -315,7 +301,10 @@ export function initializeJapaneseArticleTools(
       new Option("見出しを選択", ""),
       ...available.map(
         ({ section, index }) =>
-          new Option(`## ${section.heading}`, String(index)),
+          new Option(
+            `${section.format === "legacy" ? "###" : "##"} ${section.heading}`,
+            String(index),
+          ),
       ),
     );
     kanjiSectionPicker.hidden = available.length === 0;
@@ -332,6 +321,7 @@ export function initializeJapaneseArticleTools(
   loadKanjiSectionButton.addEventListener("click", loadSelectedKanjiSection);
   newKanjiSectionButton.addEventListener("click", () => {
     replacementRange = null;
+    kanjiSeparatorAfter = false;
     existingKanjiSectionSelect.value = "";
     kanjiHeading.value = "";
     kanjiSingle.value = "";
@@ -468,9 +458,9 @@ export function initializeJapaneseArticleTools(
       const start = verticalSource.selectionStart;
       const end = verticalSource.selectionEnd;
       const selected = verticalSource.value.slice(start, end) || "語句";
-      const insertion = `｜${selected}《よみ》`;
+      const insertion = `${selected}（よみ）`;
       verticalSource.setRangeText(insertion, start, end, "end");
-      const readingStart = start + selected.length + 2;
+      const readingStart = start + selected.length + 1;
       verticalSource.setSelectionRange(readingStart, readingStart + 2);
       verticalSource.dispatchEvent(new Event("input", { bubbles: true }));
       verticalSource.focus();

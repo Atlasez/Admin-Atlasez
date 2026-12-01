@@ -2120,30 +2120,52 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
   page,
 }) => {
   const existingBody = [
-    "## いわ",
+    "## 岩石・砂",
     "",
-    "### 【一字】",
+    "### いわ",
     "",
-    "| 漢字 | 読み |",
-    "| --- | --- |",
-    "| 岩 | いわ |",
+    "#### 【一字】",
+    "",
+    "| 岩 | いわ |  |",
+    "| --- | --- | --- |",
     "| 巌 | いわお |",
+    "| 嵒 |",
     "",
-    "## いし",
+    "#### 【熟語】",
     "",
-    "### 【一字】",
+    "岩石・砂岩",
     "",
-    "| 漢字 | 読み |",
-    "| --- | --- |",
+    "---",
+    "",
+    "### いし",
+    "",
+    "#### 【一字】",
+    "",
     "| 石 | いし |",
-    "",
-    "## すな",
-    "",
-    "### 【一字】",
-    "",
-    "| 漢字 | 読み |",
     "| --- | --- |",
+    "| 礫 | こいし | つぶて |",
+    "",
+    "#### 【熟語】",
+    "",
+    "石英・岩石",
+    "",
+    "---",
+    "",
+    "### すな",
+    "",
+    "#### 【一字】",
+    "",
     "| 砂 | すな |",
+    "| --- | --- |",
+    "| 沙 | いさご |",
+    "",
+    "#### 【熟語】",
+    "",
+    "砂利・砂岩",
+    "",
+    "---",
+    "",
+    "©2024 Atlasez",
   ].join("\n");
   const kanjiDocument = {
     ...documentItem,
@@ -2184,7 +2206,7 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
 
   await dialog.locator("[data-scan-kanji-sections]").click();
   await dialog.locator("[data-kanji-existing-section]").selectOption({
-    label: "## すな",
+    label: "### すな",
   });
   await dialog.locator("[data-load-kanji-section]").click();
   await expect(dialog.locator("[data-kanji-section-heading]")).toHaveValue(
@@ -2192,20 +2214,19 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
   );
   await dialog
     .locator("[data-kanji-single-entries]")
-    .fill("砂 | すな\n沙 | すな、いさご\n漠 | すなはら\n砂利 | じゃり");
+    .fill("砂 | すな\n沙 | いさご\n漠 | すなはら");
+  await dialog.locator("[data-kanji-compound-entries]").fill("砂利・砂岩");
   await expect(dialog.locator("[data-insert-japanese-article]")).toHaveText(
     "選択した見出しを置き換える",
   );
   await dialog.locator("[data-insert-japanese-article]").click();
   await expect(body).toHaveValue(
-    /## いわ[\s\S]*## いし[\s\S]*## すな[\s\S]*砂利 \| じゃり/,
+    /## 岩石・砂[\s\S]*### いわ[\s\S]*### いし[\s\S]*### すな[\s\S]*#### 【熟語】[\s\S]*砂利・砂岩[\s\S]*©2024 Atlasez/,
   );
   await expect(
     page.locator("[data-japanese-authoring-inline-status]"),
   ).toContainText("本文へ挿入しました");
-  await expect(page.locator("[data-preview] table").last()).toContainText(
-    "砂利",
-  );
+  await expect(page.locator("[data-preview]")).toContainText("砂利・砂岩");
 
   await openButton.click();
   await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
@@ -2222,17 +2243,21 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
   );
   expect(mobileTracks).toBe(1);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await dialog.locator("[data-vertical-source]").fill("｜昔《むかし》の話。");
-  await expect(dialog.locator("[data-vertical-preview] ruby")).toContainText(
-    "昔むかし",
+  await dialog
+    .locator("[data-vertical-source]")
+    .fill("昔（むかし）の話。竹取の翁ありけり。");
+  await expect(dialog.locator("[data-vertical-preview]")).toContainText(
+    "昔（むかし）の話。",
   );
   await dialog.locator("[data-insert-japanese-article]").click();
   await expect(body).toHaveValue(
-    /:::vertical\[古文\][\s\S]*｜昔《むかし》の話。[\s\S]*:::/,
+    /### 本文\n\n昔（むかし）の話。竹取の翁ありけり。/,
   );
-  await expect(
-    page.locator("[data-preview] .article-vertical-kobun ruby"),
-  ).toContainText("昔むかし");
+  await expect(body).not.toHaveValue(/:::vertical|｜昔《むかし》/);
+  await expect(page.locator("[data-preview]")).toContainText(
+    "昔（むかし）の話。",
+  );
+  await expect(page.locator("[data-preview] ruby")).toHaveCount(0);
 
   await openButton.click();
   await dialog.locator('[data-japanese-tool-tab="braille"]').click();
@@ -2263,9 +2288,9 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
   await dialog.locator("[data-insert-japanese-article]").click();
   await expect(body).toHaveValue(/⠃/);
   await expect.poll(() => savedBodies.at(-1) ?? "").toContain("⠃");
-  expect(savedBodies.at(-1)).toContain("## いわ");
-  expect(savedBodies.at(-1)).toContain("## いし");
-  expect(savedBodies.at(-1)).toContain("砂利 | じゃり");
+  expect(savedBodies.at(-1)).toContain("## 岩石・砂");
+  expect(savedBodies.at(-1)).toContain("### いし");
+  expect(savedBodies.at(-1)).toContain("砂利・砂岩");
   expect(savedBodies.at(-1)).toContain("⠃");
 });
 

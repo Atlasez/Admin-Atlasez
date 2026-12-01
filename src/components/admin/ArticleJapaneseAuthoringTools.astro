@@ -111,11 +111,11 @@
             ></textarea>
           </label>
           <label>
-            熟語・読み
+            熟語・語句
             <textarea
               data-kanji-compound-entries
               rows="4"
-              placeholder="岩石 | がんせき\n砂岩 | さがん"
+              placeholder="岩石・砂岩\n岩石：火成岩、堆積岩など"
             ></textarea>
           </label>
           <label>
@@ -128,7 +128,7 @@
           </label>
         </div>
         <p class="japanese-tool-note">
-          「【一字】」「【熟語】」の見出しと読みの表を作ります。本文の「岩石・砂」などと同じ Markdown 形式です。漢字と読みは1行1件で入力し、タブ区切りの表も貼り付けられます。
+          本文の既存形式に合わせて作成します。漢字は1行1件で「漢字 | 読み」または漢字だけ、熟語・語句は記事に表示したい形で入力します。見出しを読み込むと、選んだ項目だけを同じ形式で置き換えます。
         </p>
         <pre class="japanese-tool-source-preview" data-kanji-source-preview aria-label="生成するMarkdown"></pre>
         <output class="japanese-tool-warning" data-kanji-warning aria-live="polite"></output>
@@ -157,16 +157,16 @@
                 <textarea
                   data-vertical-source
                   rows="10"
-                  placeholder="本文を入力します。選択した語にルビを付けられます。"
+                  placeholder="本文を入力します。読みは「漢字（かんじ）」の形で添えられます。"
                 ></textarea>
               </label>
             </div>
             <div class="japanese-annotation-tools">
               <div data-kobun-tools>
                 <button type="button" class="quiet-action" data-insert-vertical-ruby>
-                  選択した語にルビ
+                  選択した語に読みを添える
                 </button>
-                <small>「｜漢字《かんじ》」の記法を挿入します。</small>
+                <small>記事本文にそのまま表示できる括弧書きを挿入します。</small>
               </div>
               <div data-kanbun-tools hidden>
                 <span>返り点をカーソル位置に挿入</span>
@@ -183,6 +183,9 @@
               </div>
             </div>
             <output class="japanese-tool-warning" data-vertical-warning aria-live="polite"></output>
+            <p class="japanese-tool-note">
+              右の縦書き表示は執筆中の確認用です。本文へは標準Markdownと通常の文字を挿入するため、学習サイト本体の表示は現在のままです。
+            </p>
           </div>
           <div class="japanese-vertical-preview-pane">
             <label class="japanese-vertical-size-control">

@@ -1,5 +1,6 @@
 export interface KanjiEntry {
   character: string;
+  /** Readings are separated by ` | ` when an article has multiple reading columns. */
   reading: string;
 }
 
@@ -8,11 +9,15 @@ export interface KanjiEntryParseResult {
   invalidLines: string[];
 }
 
+export type KanjiArticleFormat = "canonical" | "legacy";
+
 export interface KanjiArticleMarkdownInput {
   sectionHeading: string;
   singleEntries: string;
   compoundEntries: string;
   notes?: string;
+  format?: KanjiArticleFormat;
+  separatorAfter?: boolean;
 }
 
 export interface KanjiArticleSection {
@@ -20,6 +25,8 @@ export interface KanjiArticleSection {
   singleEntries: string;
   compoundEntries: string;
   notes: string;
+  format: KanjiArticleFormat;
+  separatorAfter: boolean;
   start: number;
   end: number;
   error?: string;
@@ -39,7 +46,7 @@ export function parseKanjiEntries(source: string): KanjiEntryParseResult {
     const trimmed = line.trim();
     if (!trimmed) continue;
     const parts = trimmed.split(/\s*\|\s*|\t/u).map((part) => part.trim());
-    if (parts.length < 2 || !parts[0] || !parts[1]) {
+    if (!parts[0]) {
       invalidLines.push(trimmed);
       continue;
     }
@@ -74,144 +81,255 @@ function splitMarkdownTableRow(line: string): string[] | null {
   return cells.map((value) => value.replace(/\\([\\|])/gu, "$1"));
 }
 
+const categoryHeading = (line: string, level: 3 | 4) => {
+  const marker = "#".repeat(level);
+  const match = new RegExp(
+    `^${marker}\\s+[【〖](一字|熟語)[】〗]\\s*$`,
+    "u",
+  ).exec(line.trim());
+  return match?.[1] === "一字"
+    ? "single"
+    : match?.[1] === "熟語"
+      ? "compound"
+      : null;
+};
+
+function failedSection(
+  heading: string,
+  format: KanjiArticleFormat,
+  separatorAfter: boolean,
+  start: number,
+  end: number,
+  error: string,
+): KanjiArticleSection {
+  return {
+    heading,
+    singleEntries: "",
+    compoundEntries: "",
+    notes: "",
+    format,
+    separatorAfter,
+    start,
+    end,
+    error,
+  };
+}
+
 function parseKanjiArticleSection(
   heading: string,
+  format: KanjiArticleFormat,
   start: number,
   end: number,
   content: string,
 ): KanjiArticleSection {
-  const singles: string[] = [];
-  const compounds: string[] = [];
+  const singleEntries: string[] = [];
+  const compoundEntries: string[] = [];
   const notes: string[] = [];
   let currentKind: "single" | "compound" | null = null;
-  let tableHeaderSeen = false;
-  let noteStarted = false;
+  let separatorAfter = false;
+  const subsectionLevel = format === "legacy" ? 4 : 3;
 
-  for (const line of content.split("\n")) {
+  for (const line of content.replace(/\r\n?/gu, "\n").split("\n")) {
     const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    const subsection = /^###\s+【(一字|熟語)】\s*$/u.exec(trimmed);
-    if (subsection) {
-      if (noteStarted) {
-        return {
-          heading,
-          singleEntries: "",
-          compoundEntries: "",
-          notes: "",
-          start,
-          end,
-          error: "表の間に説明があるため、この形式では安全に再編集できません。",
-        };
-      }
-      currentKind = subsection[1] === "一字" ? "single" : "compound";
-      tableHeaderSeen = false;
+    if (/^---+$/u.test(trimmed)) {
+      separatorAfter = true;
       continue;
     }
 
-    if (trimmed.startsWith("|")) {
-      const cells = splitMarkdownTableRow(trimmed);
-      if (!cells || cells.length !== 2) {
-        return {
-          heading,
-          singleEntries: "",
-          compoundEntries: "",
-          notes: "",
-          start,
-          end,
-          error: "2列の「漢字｜読み」表以外が含まれています。",
-        };
-      }
-      if (cells[0] === "漢字" && cells[1] === "読み") {
-        tableHeaderSeen = true;
-        continue;
-      }
-      if (cells.every((cell) => /^:?-{3,}:?$/u.test(cell))) continue;
-      if (!currentKind || !tableHeaderSeen) {
-        return {
-          heading,
-          singleEntries: "",
-          compoundEntries: "",
-          notes: "",
-          start,
-          end,
-          error: "表の見出しを確認できません。",
-        };
-      }
-      const entry = `${cells[0]} | ${cells[1]}`;
-      (currentKind === "single" ? singles : compounds).push(entry);
+    const subsection = categoryHeading(line, subsectionLevel);
+    if (subsection) {
+      currentKind = subsection;
       continue;
     }
 
     if (/^#{1,6}\s/u.test(trimmed) || /^:{3,}/u.test(trimmed)) {
-      return {
+      return failedSection(
         heading,
-        singleEntries: "",
-        compoundEntries: "",
-        notes: "",
+        format,
+        separatorAfter,
         start,
         end,
-        error: "対応していない見出しまたはブロック記法が含まれています。",
-      };
+        "対応していない見出しまたはブロック記法が含まれています。",
+      );
     }
-    noteStarted = true;
-    notes.push(line);
+    if (!trimmed) {
+      if (currentKind === "compound") compoundEntries.push("");
+      continue;
+    }
+
+    const cells = splitMarkdownTableRow(line);
+    if (cells) {
+      if (
+        cells.length >= 2 &&
+        cells[0] === "漢字" &&
+        (cells[1] === "読み" || cells[1] === "音読み")
+      ) {
+        continue;
+      }
+      if (cells.every((cell) => /^:?-{3,}:?$/u.test(cell))) continue;
+      if (currentKind === "single") {
+        if ((format !== "legacy" && cells.length < 2) || !cells[0]) {
+          return failedSection(
+            heading,
+            format,
+            separatorAfter,
+            start,
+            end,
+            "漢字表の行を読み取れません。本文で確認してください。",
+          );
+        }
+        singleEntries.push(
+          cells.length > 1
+            ? `${cells[0]} | ${cells.slice(1).join(" | ")}`
+            : cells[0],
+        );
+      } else if (currentKind === "compound") {
+        compoundEntries.push(line);
+      } else {
+        notes.push(line);
+      }
+      continue;
+    }
+
+    if (currentKind === "compound") compoundEntries.push(line);
+    else notes.push(line);
   }
 
-  if (!singles.length && !compounds.length && !notes.join("\n").trim()) {
-    return {
+  const singles = singleEntries.join("\n").trim();
+  const compounds = compoundEntries.join("\n").trim();
+  const noteText = notes.join("\n").trim();
+  if (!singles && !compounds && !noteText) {
+    return failedSection(
       heading,
-      singleEntries: "",
-      compoundEntries: "",
-      notes: "",
+      format,
+      separatorAfter,
       start,
       end,
-      error: "編集できる一字・熟語の表や説明がありません。",
-    };
+      "編集できる一字・熟語の表や説明がありません。",
+    );
   }
 
   return {
     heading,
-    singleEntries: singles.join("\n"),
-    compoundEntries: compounds.join("\n"),
-    notes: notes.join("\n").trim(),
+    singleEntries: singles,
+    compoundEntries: compounds,
+    notes: noteText,
+    format,
+    separatorAfter,
     start,
     end,
   };
 }
 
-/** Parse Atlas-style `##` sections so one existing Kanji block can be replaced safely. */
+/** Read both current `## item` sections and the public site's legacy `### item` blocks. */
 export function parseKanjiArticleSections(
   source: string,
 ): KanjiArticleSection[] {
   const normalized = source.replace(/\r\n?/gu, "\n");
-  const headings = [...normalized.matchAll(/^##[ \t]+(?!#)(.+?)[ \t]*$/gmu)];
+  const roots = [...normalized.matchAll(/^##[ \t]+(?!#)(.+?)[ \t]*$/gmu)];
+  const result: KanjiArticleSection[] = [];
 
-  return headings.map((match, index) => {
-    const start = match.index ?? 0;
-    const end = headings[index + 1]?.index ?? normalized.length;
-    const contentStart = start + match[0].length;
-    const heading = match[1].trim();
-    return parseKanjiArticleSection(
-      heading,
-      start,
-      end,
-      normalized.slice(contentStart, end),
+  roots.forEach((root, rootIndex) => {
+    const rootStart = root.index ?? 0;
+    const rootEnd = roots[rootIndex + 1]?.index ?? normalized.length;
+    const rootContentStart = rootStart + root[0].length;
+    const rootContent = normalized.slice(rootContentStart, rootEnd);
+    const childHeadings = [
+      ...rootContent.matchAll(/^###[ \t]+(.+?)[ \t]*$/gmu),
+    ];
+    const legacyItems = childHeadings.filter((child, childIndex) => {
+      const childContentStart =
+        rootContentStart + (child.index ?? 0) + child[0].length;
+      const childEnd =
+        rootContentStart +
+        (childHeadings[childIndex + 1]?.index ?? rootContent.length);
+      return /^####[ \t]+[【〖](?:一字|熟語)[】〗]/mu.test(
+        normalized.slice(childContentStart, childEnd),
+      );
+    });
+
+    if (legacyItems.length) {
+      legacyItems.forEach((child, index) => {
+        const relativeStart = child.index ?? 0;
+        const start = rootContentStart + relativeStart;
+        const relativeEnd =
+          childHeadings[childHeadings.indexOf(child) + 1]?.index ??
+          rootContent.length;
+        const candidateEnd = rootContentStart + relativeEnd;
+        const heading = child[1].trim();
+        const headingEnd = start + child[0].length;
+        const nextLegacyStart = legacyItems[index + 1]
+          ? rootContentStart + (legacyItems[index + 1].index ?? 0)
+          : rootEnd;
+        const blockEnd = Math.min(candidateEnd, nextLegacyStart);
+        let end = blockEnd;
+        let contentEnd = blockEnd;
+        if (index === legacyItems.length - 1) {
+          const tail = normalized.slice(headingEnd, blockEnd);
+          const footerSeparator = /^---+[ \t]*$/mu.exec(tail);
+          if (footerSeparator?.index !== undefined) {
+            contentEnd = headingEnd + footerSeparator.index;
+            end = contentEnd;
+          }
+        }
+        result.push(
+          parseKanjiArticleSection(
+            heading,
+            "legacy",
+            start,
+            end,
+            normalized.slice(headingEnd, contentEnd),
+          ),
+        );
+      });
+      return;
+    }
+
+    const heading = root[1].trim();
+    result.push(
+      parseKanjiArticleSection(
+        heading,
+        "canonical",
+        rootStart,
+        rootEnd,
+        rootContent,
+      ),
     );
   });
+
+  return result;
 }
 
 function tableCell(value: string): string {
   return normalizeLine(value).replace(/\\/gu, "\\\\").replace(/\|/gu, "\\|");
 }
 
-function entryTable(entries: KanjiEntry[]): string[] {
+function entryTable(
+  entries: KanjiEntry[],
+  format: KanjiArticleFormat,
+): string[] {
+  if (format === "legacy") {
+    const readingColumns = Math.max(
+      2,
+      ...entries.map(({ reading }) => reading.split(" | ").length),
+    );
+    const separator = Array.from({ length: readingColumns + 1 }, () => "---");
+    return [
+      `| ${separator.join(" | ")} |`,
+      ...entries.map(({ character, reading }) => {
+        const readings = reading.split(" | ");
+        while (readings.length < readingColumns) readings.push("");
+        return `| ${[character, ...readings].map(tableCell).join(" | ")} |`;
+      }),
+    ];
+  }
+
   return [
     "| 漢字 | 読み |",
     "| --- | --- |",
     ...entries.map(
       ({ character, reading }) =>
-        `| ${tableCell(character)} | ${tableCell(reading)} |`,
+        `| ${tableCell(character)} | ${tableCell(reading.split(" | ").filter(Boolean).join("、"))} |`,
     ),
   ];
 }
@@ -224,44 +342,49 @@ export function buildKanjiArticleMarkdown(
   input: KanjiArticleMarkdownInput,
 ): string {
   const sectionHeading = headingText(input.sectionHeading);
-  const singles = parseKanjiEntries(input.singleEntries).entries;
-  const compounds = parseKanjiEntries(input.compoundEntries).entries;
+  const parsedSingles = parseKanjiEntries(input.singleEntries);
+  const singles = parsedSingles.entries;
+  const compounds = input.compoundEntries.replace(/\r\n?/gu, "\n").trim();
   const notes = input.notes?.replace(/\r\n?/gu, "\n").trim() ?? "";
+  const format = input.format ?? "canonical";
+  const headingLevel = format === "legacy" ? "###" : "##";
+  const subsectionLevel = format === "legacy" ? "####" : "###";
 
   if (!sectionHeading) throw new Error("項目見出しを入力してください。");
-  if (!singles.length && !compounds.length && !notes) {
+  if (parsedSingles.invalidLines.length) {
+    throw new Error(
+      "漢字は「漢字 | 読み」または「漢字」の形で入力してください。",
+    );
+  }
+  if (!singles.length && !compounds && !notes) {
     throw new Error("一字・熟語・説明のいずれかを入力してください。");
   }
 
-  const lines = [`## ${sectionHeading}`];
+  const lines = [`${headingLevel} ${sectionHeading}`];
   if (singles.length) {
-    lines.push("", "### 【一字】", "", ...entryTable(singles));
-  }
-  if (compounds.length) {
-    lines.push("", "### 【熟語】", "", ...entryTable(compounds));
+    lines.push(
+      "",
+      `${subsectionLevel} 【一字】`,
+      "",
+      ...entryTable(singles, format),
+    );
   }
   if (notes) lines.push("", notes);
+  if (compounds) {
+    lines.push("", `${subsectionLevel} 【熟語】`, "", compounds);
+  }
+  if (format === "legacy" && input.separatorAfter) lines.push("", "---");
   return lines.join("\n");
 }
 
 export type JapaneseVerticalKind = "kobun" | "kanbun";
 
+/** Insert standard Markdown supported by the current learning site's renderer. */
 export function buildVerticalArticleMarkdown(
-  kind: JapaneseVerticalKind,
+  _kind: JapaneseVerticalKind,
   source: string,
 ): string {
   const body = source.replace(/\r\n?/gu, "\n").trim();
-  if (!body) throw new Error("縦書きにする本文を入力してください。");
-
-  const fence = [":::" as const, "::::" as const].find(
-    (candidate) => !body.split("\n").some((line) => line.trim() === candidate),
-  );
-  if (!fence) {
-    throw new Error(
-      "本文に ::: と :::: だけの行があります。本文を編集してから挿入してください。",
-    );
-  }
-
-  const title = kind === "kanbun" ? "漢文" : "古文";
-  return `${fence}vertical[${title}]\n\n${body}\n\n${fence}`;
+  if (!body) throw new Error("本文を入力してください。");
+  return `### 本文\n\n${body}`;
 }
