@@ -107,9 +107,15 @@
             <textarea
               data-kanji-single-entries
               rows="4"
-              placeholder="1行に1件。漢字 | 読み\n岩 | いわ\n石 | いし"
+              placeholder="1行に1件。漢字 | 読み1 | 読み2\n岩 | いわ\n礫 | こいし | つぶて"
             ></textarea>
+            <small>読みは入力順のまま出力します。カーソル行を上下して並べ替えられます。</small>
           </label>
+          <div class="japanese-kanji-order-actions" aria-label="漢字表の並び順">
+            <span>カーソル行の順序</span>
+            <button type="button" class="quiet-action" data-move-kanji-entry="up">↑ 上へ</button>
+            <button type="button" class="quiet-action" data-move-kanji-entry="down">↓ 下へ</button>
+          </div>
           <label>
             熟語・語句
             <textarea
@@ -128,7 +134,7 @@
           </label>
         </div>
         <p class="japanese-tool-note">
-          本文の既存形式に合わせて作成します。漢字は1行1件で「漢字 | 読み」または漢字だけ、熟語・語句は記事に表示したい形で入力します。見出しを読み込むと、選んだ項目だけを同じ形式で置き換えます。
+          本文の既存形式に合わせて作成します。漢字は1行1件で「漢字 | 訓読み | 音読み」のように複数の読みを入力できます。現在の記事の表に合わせ、読みの種類名は付けず、入力順を保って表示します。見出しを読み込むと、選んだ項目だけを同じ形式で置き換えます。
         </p>
         <pre class="japanese-tool-source-preview" data-kanji-source-preview aria-label="生成するMarkdown"></pre>
         <output class="japanese-tool-warning" data-kanji-warning aria-live="polite"></output>
@@ -153,14 +159,34 @@
                 </select>
               </label>
               <label>
-                本文
+                <span data-vertical-source-label>本文</span>
                 <textarea
                   data-vertical-source
                   rows="10"
-                  placeholder="本文を入力します。読みは「漢字（かんじ）」の形で添えられます。"
+                  placeholder="古文の本文を入力します。読みは「漢字（かんじ）」の形で添えられます。"
                 ></textarea>
               </label>
             </div>
+            <details class="japanese-article-sections" data-kobun-article-sections>
+              <summary>訳例・語釈などを追加（任意）</summary>
+              <div class="japanese-tool-form">
+                <label>訳例<textarea rows="3" data-vertical-section="translation"></textarea></label>
+                <label>品詞分解<textarea rows="3" data-vertical-section="wordBreakdown"></textarea></label>
+                <label>語釈<textarea rows="3" data-vertical-section="gloss"></textarea></label>
+                <label>文法<textarea rows="3" data-vertical-section="grammar"></textarea></label>
+                <label>読解<textarea rows="3" data-vertical-section="analysis"></textarea></label>
+              </div>
+            </details>
+            <details class="japanese-article-sections" data-kanbun-article-sections hidden>
+              <summary>書き下し文・語句などを追加（任意）</summary>
+              <div class="japanese-tool-form">
+                <label>書き下し文<textarea rows="3" data-vertical-section="kundoku"></textarea></label>
+                <label>現代語訳<textarea rows="3" data-vertical-section="translation"></textarea></label>
+                <label>語句<textarea rows="3" data-vertical-section="gloss"></textarea></label>
+                <label>句法<textarea rows="3" data-vertical-section="grammar"></textarea></label>
+                <label>読解<textarea rows="3" data-vertical-section="analysis"></textarea></label>
+              </div>
+            </details>
             <div class="japanese-annotation-tools">
               <div data-kobun-tools>
                 <button type="button" class="quiet-action" data-insert-vertical-ruby>
@@ -428,6 +454,47 @@
   .japanese-tool-form textarea {
     min-height: 5.5rem;
     resize: vertical;
+  }
+
+  .japanese-kanji-order-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.45rem;
+  }
+
+  .japanese-kanji-order-actions span {
+    color: var(--muted);
+    flex: 1 1 auto;
+    font-size: 0.72rem;
+  }
+
+  .japanese-kanji-order-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .japanese-article-sections {
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    margin: 0.75rem 0;
+  }
+
+  .japanese-article-sections summary {
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.65rem;
+  }
+
+  .japanese-article-sections[open] summary {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .japanese-article-sections .japanese-tool-form {
+    padding: 0.65rem;
   }
 
   .japanese-tool-form label:first-child,

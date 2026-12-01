@@ -2294,6 +2294,214 @@ test("漢字記事を見出し単位で編集し、縦書き・点字を自動�
   expect(savedBodies.at(-1)).toContain("⠃");
 });
 
+test("現在公開中の漢字記事形式を原稿上で部分編集し、複数読みの順序を保存できる", async ({
+  page,
+}) => {
+  const existingBody = [
+    "## いわ",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 岩 | いわ |",
+    "| 巌 | いわお |",
+    "",
+    "## いし",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 石 | いし |",
+    "| 礫 | こいし、つぶて |",
+    "",
+    "## すな",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 砂 | すな、いさご |",
+    "",
+    "## 参考文献",
+    "",
+    "記事末尾を保持する。",
+  ].join("\n");
+  const kanjiDocument = {
+    ...documentItem,
+    subject: "kanji",
+    category: "nature",
+    slug: "rocks-sand",
+    title: "岩石・砂",
+    summary: "岩石・砂に関する漢字",
+    concept_id: "kanji.nature.rocks-sand",
+    body: existingBody,
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kanji"], isManager: true },
+    kanjiDocument,
+  );
+  let savedBody = "";
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    savedBody = payload.body ?? "";
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
+  await page.locator("details.writing-tools > summary").click();
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await dialog.locator("[data-scan-kanji-sections]").click();
+  await dialog.locator("[data-kanji-existing-section]").selectOption({
+    label: "## いし",
+  });
+  await dialog.locator("[data-load-kanji-section]").click();
+
+  const entries = dialog.locator("[data-kanji-single-entries]");
+  await entries.fill("石 | いし\n礫 | こいし | つぶて\n磊 | ライ");
+  await entries.evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement;
+    const position = textarea.value.indexOf("磊");
+    textarea.setSelectionRange(position, position);
+    textarea.dispatchEvent(new Event("select", { bubbles: true }));
+  });
+  await dialog.locator('[data-move-kanji-entry="up"]').click();
+  await expect(entries).toHaveValue(
+    "石 | いし\n磊 | ライ\n礫 | こいし | つぶて",
+  );
+  await expect(dialog.locator("[data-kanji-source-preview]")).toContainText(
+    "| 礫 | こいし、つぶて |",
+  );
+
+  await dialog.locator("[data-insert-japanese-article]").click();
+  const body = page.locator("[data-body]");
+  await expect(body).toHaveValue(
+    /## いわ[\s\S]*## いし[\s\S]*## すな[\s\S]*記事末尾を保持する。/,
+  );
+  await expect.poll(() => savedBody).toContain("## いわ");
+  expect(savedBody).toContain("## すな");
+  expect(savedBody).toContain("### 〖一字〗");
+  expect(savedBody).toContain("記事末尾を保持する。");
+  expect(savedBody.indexOf("磊")).toBeLessThan(savedBody.indexOf("礫"));
+});
+
+test("古文・漢文の標準構成を縦書きで確認し、通常Markdownとして保存できる", async ({
+  page,
+}) => {
+  const kobunDocument = {
+    ...documentItem,
+    subject: "kobun",
+    category: "classical-literature",
+    slug: "kaguyahime-childhood",
+    title: "かぐや姫の生い立ち",
+    summary: "古文本文と解説",
+    concept_id: "kobun.classical-literature.kaguyahime-childhood",
+    body: "## 2.1.1 かぐや姫の生い立ち#1\n\n### 本文\n\n今は昔。",
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kobun"], isManager: true },
+    kobunDocument,
+  );
+  const savedBodies: string[] = [];
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    if (typeof payload.body === "string") savedBodies.push(payload.body);
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
+  await page.locator("details.writing-tools > summary").click();
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  await dialog
+    .locator("[data-vertical-source]")
+    .fill("今は昔。竹取の翁ありけり。");
+  await dialog.locator("[data-kobun-article-sections] summary").click();
+  await dialog
+    .locator(
+      '[data-kobun-article-sections] [data-vertical-section="translation"]',
+    )
+    .fill("昔のことだが、竹取の翁がいた。");
+  await dialog
+    .locator(
+      '[data-kobun-article-sections] [data-vertical-section="wordBreakdown"]',
+    )
+    .fill("翁：名詞。あり：ラ変動詞。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="gloss"]')
+    .fill("翁：竹取を生業とする人。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="grammar"]')
+    .fill("けり：過去の助動詞。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="analysis"]')
+    .fill("竹取物語の冒頭である。");
+  await expect(dialog.locator("[data-vertical-preview]")).toContainText(
+    "今は昔。竹取の翁ありけり。",
+  );
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(page.locator("[data-preview]")).toContainText("訳例");
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("### 読解");
+  expect(savedBodies.at(-1)).toContain("### 品詞分解");
+  expect(savedBodies.at(-1)).toContain("### 文法");
+  expect(savedBodies.at(-1)).not.toContain(":::vertical");
+  expect(savedBodies.at(-1)).not.toContain("｜今は昔《");
+
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  await dialog.locator("[data-vertical-kind]").selectOption("kanbun");
+  await expect(dialog.locator("[data-vertical-source-label]")).toHaveText(
+    "原文",
+  );
+  await dialog.locator("[data-vertical-source]").fill("子曰。不亦説乎。");
+  await dialog.locator("[data-vertical-source]").evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement;
+    const position = textarea.value.indexOf("説");
+    textarea.setSelectionRange(position, position);
+  });
+  await dialog.locator('[data-vertical-mark="レ"]').click();
+  await dialog.locator("[data-kanbun-article-sections] summary").click();
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="kundoku"]')
+    .fill("子曰く、亦た説ばしからずや。");
+  await dialog
+    .locator(
+      '[data-kanbun-article-sections] [data-vertical-section="translation"]',
+    )
+    .fill("先生はおっしゃった。なんと楽しいことではないか。");
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="gloss"]')
+    .fill("説：よろこぶ。亦：なんと。");
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="grammar"]')
+    .fill("不亦……乎：詠嘆を表す。");
+  await dialog
+    .locator(
+      '[data-kanbun-article-sections] [data-vertical-section="analysis"]',
+    )
+    .fill("学びの喜びを述べている。");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("### 原文");
+  expect(savedBodies.at(-1)).toContain("### 書き下し文");
+  expect(savedBodies.at(-1)).toContain("### 現代語訳");
+  expect(savedBodies.at(-1)).toContain("### 語句");
+  expect(savedBodies.at(-1)).toContain("### 句法");
+  expect(savedBodies.at(-1)).toContain("### 読解");
+  expect(savedBodies.at(-1)).not.toContain(":::vertical");
+  expect(savedBodies.at(-1)).not.toContain("<ruby>");
+});
+
 test("LaTeXコマンド補完と入力補助を使える", async ({ page }) => {
   await mockAdminApi(page);
   await page.goto("./admin/editor/?new=1");
