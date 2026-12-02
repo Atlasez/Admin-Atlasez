@@ -33,7 +33,11 @@ describe("repository security automation", () => {
     expect(
       workflow.jobs.analyze.steps
         .filter(({ uses }) => uses?.includes("codeql-action/"))
-        .every(({ uses }) => uses?.endsWith("@v4")),
+        .every(({ uses }) =>
+          /^github\/codeql-action\/(init|autobuild|analyze)@[0-9a-f]{40}$/i.test(
+            uses ?? "",
+          ),
+        ),
     ).toBe(true);
   });
 

@@ -13,6 +13,12 @@ const collaboration = {
   class_name: "EditorialCollaborationRoom",
   script_name: "atlasez-editorial-collaboration",
 };
+const collaborationExport = {
+  EditorialCollaborationRoom: {
+    type: "durable-object",
+    storage: "sqlite",
+  },
+};
 const targets = [
   {
     file: "wrangler.jsonc",
@@ -30,6 +36,10 @@ const targets = [
     routes: [
       { pattern: "admin." + domain, zone_name: domain, custom_domain: true },
     ],
+    workers_dev: false,
+    preview_urls: false,
+    assets: true,
+    durableObjectBinding: collaboration,
     vars: {
       ADMIN_AUTH_MODE: "google-oauth",
       ADMIN_APPLICATION_INTAKE_MODE: "paused",
@@ -38,6 +48,15 @@ const targets = [
       PUBLIC_ANALYTICS_ORIGIN: "https://" + domain,
       PUBLIC_SITE_ORIGIN: "https://" + domain,
     },
+  },
+  {
+    file: "wrangler.editorial-collaboration.jsonc",
+    name: collaboration.script_name,
+    main: "src/editorial-collaboration-worker.ts",
+    routes: [],
+    workers_dev: false,
+    preview_urls: false,
+    exports: collaborationExport,
   },
 ];
 
@@ -94,25 +113,28 @@ function checkTarget(config, target) {
     config.env === undefined,
     "env（本番の設定はトップレベルに固定）",
   );
-  requireValue(
-    config.route === undefined &&
-      matchesList(
-        config.routes,
-        target.routes,
-        (route, expected) =>
-          matches(route, expected) &&
-          route.zone_id === undefined &&
-          route.custom_domain === expected.custom_domain,
-      ),
-    "routes",
-  );
+  const routesMatch =
+    target.routes.length === 0
+      ? config.route === undefined && config.routes === undefined
+      : config.route === undefined &&
+        matchesList(
+          config.routes,
+          target.routes,
+          (route, expected) =>
+            matches(route, expected) &&
+            route.zone_id === undefined &&
+            route.custom_domain === expected.custom_domain,
+        );
+  requireValue(routesMatch, "routes");
   requireValue(
     matchesList(config.d1_databases, [database]),
     "d1_databases.REPORTS",
   );
-  if (target.vars) {
+  if (target.workers_dev === false)
     requireValue(config.workers_dev === false, "workers_dev");
+  if (target.preview_urls === false)
     requireValue(config.preview_urls === false, "preview_urls");
+  if (target.assets) {
     requireValue(
       matches(config.assets, { directory: "./dist", binding: "ASSETS" }) &&
         Array.isArray(config.assets.run_worker_first) &&
@@ -120,12 +142,23 @@ function checkTarget(config, target) {
         config.assets.run_worker_first[0] === "/*",
       "assets（ADMINの全経路をWorkerで処理）",
     );
-    for (const [key, value] of Object.entries(target.vars)) {
+  }
+  if (target.vars)
+    for (const [key, value] of Object.entries(target.vars))
       requireValue(config.vars?.[key] === value, "vars." + key);
-    }
+  if (target.durableObjectBinding)
     requireValue(
-      matchesList(config.durable_objects?.bindings, [collaboration]),
+      matchesList(config.durable_objects?.bindings, [
+        target.durableObjectBinding,
+      ]),
       "durable_objects.bindings.EDITORIAL_COLLABORATION",
+    );
+  if (target.exports) {
+    const exportName = Object.keys(target.exports)[0];
+    requireValue(
+      Object.keys(config.exports ?? {}).length === 1 &&
+        matches(config.exports?.[exportName], target.exports[exportName]),
+      "exports",
     );
   }
   return failures;
@@ -148,6 +181,6 @@ if (failures.length) {
   process.exitCode = 1;
 } else {
   console.log(
-    "Cloudflare本番ターゲットを検証しました: atlasez01 / atlasez-admin",
+    "Cloudflare本番ターゲットを検証しました: atlasez01 / atlasez-admin / atlasez-editorial-collaboration",
   );
 }

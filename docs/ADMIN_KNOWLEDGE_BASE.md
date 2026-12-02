@@ -54,7 +54,7 @@ npm test
 
 ADMIN本番の通常経路は、GitHub `Atlasez/Admin-Atlasez`のProduction branchを`main`に固定したCloudflare Workers Buildsだけです。PRのCI成功後、通常の変更手順に沿ってレビュー完了を確認し、Build側でも検証を実行します。GitHub branch protectionのrequired approving reviewsは0を維持し、レビュー承認を必須化しません。`.github/workflows/deploy-admin-from-github.yml`は検証専用で、ADMIN成果物とdry-runを確認するだけです。Cloudflareへの書き込みは行いません。D1 migrationは自動適用せず、新Workerに必要なmigrationのバックアップ・レビュー・適用記録を先に完了します。`npm run deploy:admin`はWorkers Buildsが使えない緊急時に限り、cleanな`main` checkout、正本remote main由来、レビュー済みSHAの明示指定、別途の実行承認が必要です。固定Worker・Build/Deploy command・切替手順は[`ADMIN_DEPLOYMENT_POLICY.md`](ADMIN_DEPLOYMENT_POLICY.md)と[`ADMIN_WORKERS_BUILDS_RECONCILIATION.md`](ADMIN_WORKERS_BUILDS_RECONCILIATION.md)を参照してください。
 
-ADMIN本番のWorkers Builds watch pathsとしてIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`を使います。Dashboardの値を確認するまでは反映済みと扱いません。監査同期PRがBuildを再起動して記録を古くする循環を避けるため、同期branchはmainから作る1 commitに限定します。適用手順と復旧条件は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)を参照してください。
+ADMIN本番のWorkers Builds watch pathsとしてIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`を使います。Dashboardの値を確認するまでは反映済みと扱いません。同期Workflowは開いた同期PRが1件ならbranchを最新mainへ追従し、監査JSONだけを更新します。複数PRや監査JSON以外の差分・競合では停止し、自動Mergeはしません。設定手順と復旧条件は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)、共同編集Worker専用Buildの設定案は[`ADMIN_COLLABORATION_WORKER_BUILDS.md`](ADMIN_COLLABORATION_WORKER_BUILDS.md)を参照してください。
 
 デプロイ前のターゲット検証では、Wrangler設定を解析してWorker名・Cloudflareアカウント・ドメインルート・D1などの値を確認します。直近の配信照合は[デプロイ手順](DEPLOYMENT.md#2026-11-30の本番照合記録)を参照してください。
 検査に失敗した場合は、設定を手で書き換えて続行せず、正しい設定ファイルを確認してください。

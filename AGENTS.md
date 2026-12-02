@@ -43,7 +43,7 @@
 
 ## Cloudflare展開監査
 
-- `.github/workflows/cloudflare-deployment-sync.yml`が15分ごとにCloudflareのDeployment/Versionと公開`build-info.json`を読み取り、差分がある場合だけGitHubへ同期PRを作る。
+- `.github/workflows/cloudflare-deployment-sync.yml`が15分ごとにCloudflareのDeployment/Versionと公開`build-info.json`を読み取り、差分がある場合だけGitHubへ同期PRを作る。開いた同期PRが1件なら最新mainへ安全に追従して記録を更新し、複数PRや監査JSON以外の差分・競合では停止する。
 - 同期PRは本番コードの正本ではなく監査証跡である。`Source: Unknown`、SHA不一致、`build-info.json`欠落は自動Mergeせず、インシデントとして調査する。
 - 監査JSONだけのmain advanceを許容する場合も、直前のbuild-info SHAからmainまでの祖先関係とファイル差分を検証する。対象SHAを推測で成功扱いしない。
 - 同期WorkflowはCloudflareへ書き込まない。Cloudflare API TokenはWorkers Scripts Readだけを持つ読み取り専用Tokenにする。
