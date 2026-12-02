@@ -167,6 +167,60 @@ const loggedInRequest = (pathname: string) =>
     },
   });
 
+describe("public Google login recovery page", () => {
+  it.each(["/admin/login-error", "/admin/login-error/"])(
+    "serves the recovery page without an admin session at %s",
+    async (pathname) => {
+      let assetRequest: Request | undefined;
+      const assets = {
+        fetch: vi.fn(async (request: Request) => {
+          assetRequest = request;
+          return new Response("Google login recovery page", { status: 200 });
+        }),
+      };
+      const config = { ...env("google-oauth"), ASSETS: assets };
+
+      const response = await worker.fetch(
+        new Request(`https://admin.example${pathname}`),
+        config as never,
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("Google login recovery page");
+      expect(assets.fetch).toHaveBeenCalledTimes(1);
+      expect(assetRequest?.url).toBe(`https://admin.example${pathname}`);
+    },
+  );
+
+  it("does not expose nested unknown paths as public assets", async () => {
+    const assets = { fetch: vi.fn(async () => new Response("asset")) };
+    const config = { ...env("google-oauth"), ASSETS: assets };
+
+    const response = await worker.fetch(
+      new Request("https://admin.example/admin/login-error/extra"),
+      config as never,
+    );
+
+    expect(response.status).toBe(404);
+    expect(assets.fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects mutations to the public recovery page", async () => {
+    const assets = { fetch: vi.fn(async () => new Response("asset")) };
+    const config = { ...env("google-oauth"), ASSETS: assets };
+
+    const response = await worker.fetch(
+      new Request("https://admin.example/admin/login-error/", {
+        method: "POST",
+      }),
+      config as never,
+    );
+
+    expect(response.status).toBe(405);
+    expect(assets.fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("same-origin mutation checks", () => {
   it("rejects missing or invalid origin metadata and accepts same-origin referer fallback", async () => {
     const requestFor = (headers: HeadersInit = {}) =>

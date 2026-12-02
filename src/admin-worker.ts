@@ -28454,6 +28454,16 @@ async function handleAdminRequest(
     }
     return fetchAdminAsset(request, env);
   }
+  // Google OAuth failures happen before an admin session exists, so this
+  // static recovery page must be public and reachable from the callback.
+  if (
+    url.pathname === "/admin/login-error" ||
+    url.pathname === "/admin/login-error/"
+  ) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return json({ error: "GET、HEADのみ利用できます。" }, 405);
+    return fetchAdminAsset(request, env);
+  }
   // Permit only the static support files used by the admin UI.  All learning
   // site pages remain unreachable from this Worker.
   if (
