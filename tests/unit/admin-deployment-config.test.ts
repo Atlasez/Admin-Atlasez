@@ -7,12 +7,24 @@ import { describe, expect, it } from "vitest";
 const verifier = resolve("scripts/verify-deployment-config.mjs");
 const publicConfig = readFileSync("wrangler.jsonc", "utf8");
 const adminConfig = readFileSync("wrangler.admin.jsonc", "utf8");
+const collaborationConfig = readFileSync(
+  "wrangler.editorial-collaboration.jsonc",
+  "utf8",
+);
 
-function verify(admin: string, publicSite = publicConfig) {
+function verify(
+  admin: string,
+  publicSite = publicConfig,
+  collaborationWorker = collaborationConfig,
+) {
   const directory = mkdtempSync(join(tmpdir(), "atlasez-deploy-config-"));
   try {
     writeFileSync(join(directory, "wrangler.admin.jsonc"), admin);
     writeFileSync(join(directory, "wrangler.jsonc"), publicSite);
+    writeFileSync(
+      join(directory, "wrangler.editorial-collaboration.jsonc"),
+      collaborationWorker,
+    );
     return spawnSync(process.execPath, [verifier], {
       cwd: directory,
       encoding: "utf8",
@@ -136,5 +148,56 @@ describe("production Wrangler configurations", () => {
     );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("wrangler.jsonc: routes");
+  });
+
+  it("rejects a changed collaboration Worker target or export", () => {
+    const wrongWorker = verify(
+      adminConfig,
+      publicConfig,
+      collaborationConfig.replace(
+        '"name": "atlasez-editorial-collaboration"',
+        '"name": "different-worker"',
+      ),
+    );
+    expect(wrongWorker.status).toBe(1);
+    expect(wrongWorker.stderr).toContain(
+      "wrangler.editorial-collaboration.jsonc: name",
+    );
+
+    const wrongExport = verify(
+      adminConfig,
+      publicConfig,
+      collaborationConfig.replace('"storage": "sqlite"', '"storage": "kv"'),
+    );
+    expect(wrongExport.status).toBe(1);
+    expect(wrongExport.stderr).toContain(
+      "wrangler.editorial-collaboration.jsonc: exports",
+    );
+
+    const wrongDatabase = verify(
+      adminConfig,
+      publicConfig,
+      collaborationConfig.replace(
+        '"database_id": "d5112a62-7ed6-49c8-b6a2-18ee2dbab678"',
+        '"database_id": "00000000-0000-0000-0000-000000000000"',
+      ),
+    );
+    expect(wrongDatabase.status).toBe(1);
+    expect(wrongDatabase.stderr).toContain(
+      "wrangler.editorial-collaboration.jsonc: d1_databases.REPORTS",
+    );
+
+    const unsafePreview = verify(
+      adminConfig,
+      publicConfig,
+      collaborationConfig.replace(
+        '"preview_urls": false',
+        '"preview_urls": true',
+      ),
+    );
+    expect(unsafePreview.status).toBe(1);
+    expect(unsafePreview.stderr).toContain(
+      "wrangler.editorial-collaboration.jsonc: preview_urls",
+    );
   });
 });

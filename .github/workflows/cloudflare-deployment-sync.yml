@@ -18,18 +18,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout main
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           ref: main
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Verify sync token and avoid duplicate audit PRs
+      - name: Find the single open audit synchronization PR
         id: sync
         env:
           GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
@@ -41,21 +41,26 @@ jobs:
             exit 1
           fi
           open_sync_prs="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base main --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("ops/cloudflare-deployment-sync-"))] | length')"
-          if [[ "$open_sync_prs" != "0" ]]; then
-            echo "has_open_sync_pr=true" >> "$GITHUB_OUTPUT"
-            echo "An audit synchronization PR is already open; skipping this scheduled snapshot."
+          if [[ "$open_sync_prs" == "0" ]]; then
+            branch="ops/cloudflare-deployment-sync-${GITHUB_RUN_ID}"
+            echo "existing_pr=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$open_sync_prs" == "1" ]]; then
+            branch="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base main --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("ops/cloudflare-deployment-sync-"))][0].headRefName')"
+            echo "existing_pr=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_open_sync_pr=false" >> "$GITHUB_OUTPUT"
+            echo "More than one Cloudflare audit synchronization PR is open; refusing to choose a branch." >&2
+            exit 1
           fi
+          echo "branch=${branch}" >> "$GITHUB_OUTPUT"
 
-      - name: Create fresh one-commit sync branch from main
-        if: steps.sync.outputs.has_open_sync_pr != 'true'
+      - name: Prepare fresh or existing audit branch from current main
+        id: prepare
         env:
+          SYNC_BRANCH: ${{ steps.sync.outputs.branch }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: bash scripts/cloudflare-deployment-sync-branch.sh prepare
 
       - name: Record Cloudflare production status (read-only)
-        if: steps.sync.outputs.has_open_sync_pr != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npm run audit:cloudflare-deployments
@@ -63,23 +68,34 @@ jobs:
       - name: Commit and push changed record
         id: update
         shell: bash
-        if: steps.sync.outputs.has_open_sync_pr != 'true'
         env:
+          SYNC_BRANCH: ${{ steps.sync.outputs.branch }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: bash scripts/cloudflare-deployment-sync-branch.sh persist
 
+      - name: Close synchronization PR when its snapshot matches main
+        if: steps.sync.outputs.existing_pr == 'true' && steps.update.outputs.matches_main == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          SYNC_BRANCH: ${{ steps.sync.outputs.branch }}
+        run: |
+          set -euo pipefail
+          gh pr close "${SYNC_BRANCH}" --repo "${GITHUB_REPOSITORY}" \
+            --comment "Cloudflare監査スナップショットがmainと一致したため、この同期PRを閉じました。Cloudflareへの書き込みや自動Mergeは行っていません。"
+
       - name: Create synchronization PR
-        if: steps.update.outputs.updated == 'true'
+        if: steps.update.outputs.updated == 'true' && steps.sync.outputs.existing_pr != 'true'
         env:
           # The organization policy blocks GITHUB_TOKEN from creating PRs.
           # GH_SYNC_TOKEN is fine-grained and scoped only to Admin-Atlasez.
           GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          SYNC_BRANCH: ${{ steps.sync.outputs.branch }}
         run: |
           set -euo pipefail
-          branch="ops/cloudflare-deployment-sync-${GITHUB_RUN_ID}"
+          branch="${SYNC_BRANCH}"
           gh pr create \
             --repo "${GITHUB_REPOSITORY}" \
             --base main \
             --head "${branch}" \
             --title "ops: sync Cloudflare deployment status" \
-            --body "このPRはCloudflare本番のDeployment/Versionと公開build-info.jsonの監査記録を定期同期します。コードの正本はGitHub mainです。同期ブランチはmainから毎回作る1 commitの専用branchです。Worker配信に関係しない監査JSONのみの更新ではBuildを起動しないよう、Cloudflare Workers Buildsのwatch pathを設定します。SHA不一致、Source不明、build-info欠落、100%配信先不一致がある場合は自動Mergeせず、手動確認してください。Cloudflareへの書き込みは行いません。"
+            --body "このPRはCloudflare本番のDeployment/Versionと公開build-info.jsonの監査記録を定期同期します。コードの正本はGitHub mainです。開いている同期PRが1件なら、そのブランチを最新mainへ安全に更新してスナップショットを再確認します。PR差分は監査JSONだけに制限し、複数PRや監査JSON以外の競合・差分では停止します。Worker配信に関係しない監査JSONのみの更新ではBuildを起動しないよう、Cloudflare Workers Buildsのwatch pathを設定します。SHA不一致、Source不明、build-info欠落、100%配信先不一致がある場合は自動Mergeせず、手動確認してください。Cloudflareへの書き込みは行いません。"

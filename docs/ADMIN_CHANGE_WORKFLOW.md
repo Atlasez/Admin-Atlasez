@@ -67,7 +67,7 @@ npm ci && npm ci --prefix prototypes/xai && npm run verify:deploy-config && npm 
 npx wrangler deploy --config wrangler.admin.jsonc --keep-vars
 ```
 
-Workers BuildsのProduction watch pathsはIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`に固定する。監査JSONだけのPRで本番Buildを再起動しないよう、同期Workflowはmainから毎回1 commitのbranchを作成し、開いた同期PRがある間は重複PR作成を止める。Cloudflare設定の反映後確認と復旧方法は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)を参照する。
+Workers BuildsのProduction watch pathsはIncludes `*`、Excludes `docs/deployments/cloudflare-latest.json`に固定する。監査JSONだけのPRで本番Buildを再起動しないよう、同期Workflowは開いたPRが1件なら最新mainへ追従して監査JSONだけを更新する。複数の同期PR、監査JSON以外の差分、監査JSON以外のmerge conflictでは停止し、自動Mergeしない。Cloudflare設定の反映後確認と復旧方法は[`ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md`](ADMIN_CLOUDFLARE_BUILD_WATCH_PATHS.md)を参照する。
 
 Build checkoutのHEAD、接続Production branch、build-infoのcommit/ref/targetを照合する。任意SHAを固定してmetadataを上書きしない。既存bindings・varsを維持し、Account・Worker・repository・branch・コマンド・影響・復旧方法を接続前にレビューする。
 

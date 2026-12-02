@@ -28543,14 +28543,50 @@ export async function runPersonalDataRetention(
   }
 }
 
+function withAdminSecurityHeaders(response: Response): Response {
+  // Preserve Cloudflare's WebSocket upgrade response; rebuilding status 101
+  // would drop the attached socket and make collaborative editing fail.
+  if (response.status === 0 || response.status === 101) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // SAMEORIGIN allows the editor's same-origin preview frames.
+  headers.set("X-Frame-Options", "SAMEORIGIN");
+  headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(
     request: Request,
     env: Env,
     ctx?: WorkerExecutionContext,
   ): Promise<Response> {
+    const requestUrl = new URL(request.url);
+    let configuredAdminHost = "admin.atlasez.org";
     try {
-      return await handleAdminRequest(request, env, ctx);
+      configuredAdminHost = new URL(
+        env.ADMIN_PUBLIC_ORIGIN || "https://admin.atlasez.org",
+      ).host;
+    } catch {
+      // A malformed optional staging origin must not disable production hardening.
+    }
+    const isConfiguredAdminOrigin = requestUrl.host === configuredAdminHost;
+    if (isConfiguredAdminOrigin && requestUrl.protocol === "http:") {
+      requestUrl.protocol = "https:";
+      return Response.redirect(requestUrl.href, 308);
+    }
+    const secureResponse = (response: Response) =>
+      isConfiguredAdminOrigin && requestUrl.protocol === "https:"
+        ? withAdminSecurityHeaders(response)
+        : response;
+    try {
+      return secureResponse(await handleAdminRequest(request, env, ctx));
     } catch (error) {
       const requestId = crypto.randomUUID();
       const pathname = new URL(request.url).pathname;
@@ -28590,15 +28626,19 @@ export default {
         errorClass,
       });
       if (pathname.startsWith("/api/"))
-        return json(
-          {
-            error:
-              "データを読み込めませんでした。時間をおいて再読み込みしてください。改善しない場合は運営管理者へ連絡してください。",
-            requestId,
-          },
-          500,
+        return secureResponse(
+          json(
+            {
+              error:
+                "データを読み込めませんでした。時間をおいて再読み込みしてください。改善しない場合は運営管理者へ連絡してください。",
+              requestId,
+            },
+            500,
+          ),
         );
-      return new Response("Internal Server Error", { status: 500 });
+      return secureResponse(
+        new Response("Internal Server Error", { status: 500 }),
+      );
     }
   },
   async scheduled(
