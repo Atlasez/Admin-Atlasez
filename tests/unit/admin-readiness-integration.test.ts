@@ -3343,6 +3343,26 @@ it("仮応募者の応募から審査受入・初回オンボーディング・�
     db
       .prepare("SELECT status FROM editorial_tasks WHERE id=?")
       .get(firstTask.id),
+  ).toEqual({ status: "doing" });
+  const requesterConfirmation = await request(
+    `/api/admin/operations/tasks/${firstTask.id}`,
+    "global@atlasez.test",
+    {
+      status: "done",
+      expectedUpdatedAt: taskUpdatedAt,
+      idempotencyKey: "onboarded-first-task-requester-confirmation",
+    },
+    "https://admin.atlasez.test",
+    "PATCH",
+  );
+  expect(
+    requesterConfirmation.status,
+    await requesterConfirmation.clone().text(),
+  ).toBe(200);
+  expect(
+    db
+      .prepare("SELECT status FROM editorial_tasks WHERE id=?")
+      .get(firstTask.id),
   ).toEqual({ status: "done" });
   expect(
     db

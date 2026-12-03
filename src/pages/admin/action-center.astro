@@ -90,7 +90,7 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
     const statusTone = (status: string) => status === "done" || status === "approved" || status === "published" || status === "accepted" ? "success" : status === "rejected" ? "danger" : status === "open" || status === "pending" ? "attention" : "neutral";
     let payload: Payload = {};
     const selected = new Map<string, Item>();
-    type UndoEntry = { action: Action; expectedUpdatedAt?: string };
+    type UndoEntry = { action: Action; expectedUpdatedAt?: string; previousPersonalStatus?: string; resultingGlobalStatus?: string; complete?: boolean; confirmedCount?: number; requiredCount?: number };
     let undoEntries: UndoEntry[] = [];
     // アクションセンターは、日常の作業に直結する未対応項目を初期表示する。
     // 完了済みを確認する場合は「完了・履歴」を明示的に選択する。
@@ -257,19 +257,27 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
     };
     const postTransition = async (action: Action) => {
       const response = await fetch("/api/admin/workflow/transition", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...action, idempotencyKey: crypto.randomUUID() }) });
-      const result = await response.json().catch(() => ({})) as { error?: string; transition?: { updatedAt?: string } };
+      const result = await response.json().catch(() => ({})) as { error?: string; transition?: { updatedAt?: string; toState?: string }; taskProgress?: { previousStatus?: string; complete?: boolean; confirmedCount?: number; requiredCount?: number } };
       if (!response.ok) throw new Error(result.error || "状態を変更できませんでした。");
       return result;
     };
     const offerUndo = (entries: UndoEntry[]) => {
       undoEntries = entries
-        .filter((entry) => entry.action.entityType === "task" && entry.action.toState === "done")
+        .filter((entry) => entry.action.entityType === "task" && entry.action.toState === "done" && entry.previousPersonalStatus !== "done")
         .map((entry) => ({
           expectedUpdatedAt: entry.expectedUpdatedAt,
-          action: { ...entry.action, fromState: "done", toState: "open", label: "再開" },
+          previousPersonalStatus: entry.previousPersonalStatus,
+          resultingGlobalStatus: entry.resultingGlobalStatus,
+          complete: entry.complete,
+          confirmedCount: entry.confirmedCount,
+          requiredCount: entry.requiredCount,
+          action: { ...entry.action, fromState: entry.resultingGlobalStatus ?? "done", toState: entry.previousPersonalStatus ?? "open", label: "元に戻す" },
         }));
       if (!undoEntries.length) { undoBar.hidden = true; return; }
-      undoMessage.textContent = `${undoEntries.length}件を完了にしました。`;
+      const pending = undoEntries.filter((entry) => entry.complete === false).length;
+      undoMessage.textContent = pending
+        ? `${undoEntries.length}件の完了確認を記録しました。${pending}件は他のメンバーの確認待ちです。`
+        : `${undoEntries.length}件を完了にしました。`;
       undoBar.hidden = false;
     };
     const performTransition = async (action: Action, button: HTMLButtonElement) => {
@@ -277,7 +285,7 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
       button.disabled = true;
       try {
         const result = await postTransition(action);
-        offerUndo([{ action, expectedUpdatedAt: result.transition?.updatedAt }]);
+        offerUndo([{ action, expectedUpdatedAt: result.transition?.updatedAt, previousPersonalStatus: result.taskProgress?.previousStatus, resultingGlobalStatus: result.transition?.toState, complete: result.taskProgress?.complete, confirmedCount: result.taskProgress?.confirmedCount, requiredCount: result.taskProgress?.requiredCount }]);
         await load();
       } catch (transitionError) { button.disabled = false; button.textContent = transitionError instanceof Error ? transitionError.message : "変更失敗"; }
     };
@@ -301,7 +309,7 @@ import AdminRetryNotice from "../../components/admin/AdminRetryNotice.astro";
       for (const action of actions) {
         try {
           const result = await postTransition(action);
-          undo.push({ action, expectedUpdatedAt: result.transition?.updatedAt });
+          undo.push({ action, expectedUpdatedAt: result.transition?.updatedAt, previousPersonalStatus: result.taskProgress?.previousStatus, resultingGlobalStatus: result.transition?.toState, complete: result.taskProgress?.complete, confirmedCount: result.taskProgress?.confirmedCount, requiredCount: result.taskProgress?.requiredCount });
         } catch { failed += 1; }
       }
       selected.clear();

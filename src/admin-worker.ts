@@ -29,6 +29,13 @@ import {
 
 import { memberTaskFilters } from "./lib/member-task-filters";
 import {
+  summarizeTaskProgress,
+  type TaskProgressAction,
+  type TaskProgressSnapshot,
+  type TaskProgressStatus,
+  type TaskProgressTask,
+} from "./lib/admin-task-progress";
+import {
   globalAdminPrototypePaths,
   isAdminPagePath,
   isSeminarReviewPath,
@@ -2537,6 +2544,7 @@ type AdminAuditAction =
   | "outline_updated"
   | "outline_archived"
   | "outline_restored"
+  | "task_member_progress_updated"
   | "workflow_transition";
 
 type AdminAuditTarget =
@@ -2842,6 +2850,38 @@ async function repairWorkflowIssue(request: Request, env: Env): Promise<Response
   return response;
 }
 
+type StoredTaskProgressAction = TaskProgressAction & { task_id: string; idempotency_key: string; previous_status: TaskProgressStatus };
+async function loadTaskProgressSnapshots(db: D1Database, tasks: Array<Record<string, unknown>>, viewerEmail: string): Promise<Map<string, TaskProgressSnapshot>> {
+  const snapshots = new Map<string, TaskProgressSnapshot>();
+  if (!tasks.length) return snapshots;
+  const taskIds = tasks.map((task) => String(task.id ?? "")).filter(Boolean);
+  if (!taskIds.length) return snapshots;
+  const actionsByTask = new Map<string, TaskProgressAction[]>();
+  for (let offset = 0; offset < taskIds.length; offset += 50) {
+    const batchIds = taskIds.slice(offset, offset + 50);
+    const rows = await db.prepare(
+      `SELECT id,task_id,actor_email,personal_status,created_at
+       FROM editorial_task_member_progress_actions WHERE task_id IN (${batchIds.map(() => "?").join(",")})
+       ORDER BY created_at ASC,id ASC`,
+    ).bind(...batchIds).all<StoredTaskProgressAction>();
+    for (const row of rows.results ?? []) {
+      const taskId = String(row.task_id ?? "");
+      actionsByTask.set(taskId, [...(actionsByTask.get(taskId) ?? []), row]);
+    }
+  }
+  for (const task of tasks) {
+    const taskId = String(task.id ?? "");
+    if (taskId) snapshots.set(taskId, summarizeTaskProgress(task as unknown as TaskProgressTask, actionsByTask.get(taskId) ?? [], viewerEmail));
+  }
+  return snapshots;
+}
+const taskProgressFields = (snapshot: TaskProgressSnapshot) => ({
+  my_task_status: snapshot.myStatus,
+  completion_confirmed_count: snapshot.confirmedCount,
+  completion_required_count: snapshot.requiredCount,
+  completion_complete: snapshot.complete,
+});
+
 type WorkflowTransitionPayload = {
   entityType?: unknown;
   entityId?: unknown;
@@ -2854,28 +2894,27 @@ type WorkflowTransitionPayload = {
 
 /** タスク状態変更の共通実装。既存PATCHからも呼び出し、二重送信と古い更新を防ぐ。 */
 async function transitionTaskState(
-  _request: Request,
-  env: Env,
-  taskId: string,
-  scope: AdminScope,
-  payload: WorkflowTransitionPayload,
-  canManageProject = false,
+  _request: Request, env: Env, taskId: string, scope: AdminScope,
+  payload: WorkflowTransitionPayload, canManageProject = false,
 ): Promise<Response> {
   const fromState = text(payload.fromState, 20);
   const toState = text(payload.toState, 20);
   const expectedUpdatedAt = text(payload.expectedUpdatedAt, 80) || null;
   const idempotencyKey = text(payload.idempotencyKey, 120) || crypto.randomUUID();
   if (!fromState || !toState) return json({ error: "変更前後の状態を指定してください。" }, 400);
-  if (fromState !== toState && !workflowTransitionsFor("task", fromState).some((item) => item.to === toState))
-    return json({ error: "許可されていない状態遷移です。", code: "INVALID_TRANSITION" }, 400);
+  if (!taskStatus.has(toState)) return json({ error: "タスクの状態を確認してください。", code: "INVALID_TRANSITION" }, 400);
   const replay = await env.REPORTS.prepare(
     "SELECT entity_type,entity_id,from_state,to_state,created_at FROM workflow_transition_events WHERE actor_email=? AND idempotency_key=?",
   ).bind(scope.email, idempotencyKey).first<{ entity_type: string; entity_id: string; from_state: string; to_state: string; created_at: string }>().catch(() => null);
   if (replay && (replay.entity_type !== "task" || replay.entity_id !== taskId || replay.from_state !== fromState || replay.to_state !== toState))
     return json({ error: "この操作キーは別の状態変更に使われています。", code: "IDEMPOTENCY_KEY_REUSED" }, 409);
   const task = await env.REPORTS.prepare(
-    "SELECT project_id,subject,assignee_email,task_kind,title,created_by,status,updated_at,archived_at,cancelled_at FROM editorial_tasks WHERE id=?",
-  ).bind(taskId).first<{ project_id: string; subject: string | null; assignee_email: string | null; task_kind: string; title: string; created_by: string; status: string; updated_at: string; archived_at: string | null; cancelled_at: string | null }>();
+    "SELECT project_id,subject,assignee_email,task_kind,title,created_by,status,completion_policy,member_progress_reset_at,updated_at,archived_at,cancelled_at FROM editorial_tasks WHERE id=?",
+  ).bind(taskId).first<{
+    project_id: string; subject: string | null; assignee_email: string | null; task_kind: string;
+    title: string; created_by: string; status: string; completion_policy: string; member_progress_reset_at: string | null; updated_at: string;
+    archived_at: string | null; cancelled_at: string | null;
+  }>();
   if (!task) return json({ error: "タスクが見つかりません。" }, 404);
   if (task.cancelled_at) return json({ error: "取消済みのタスクは変更できません。", code: "TASK_CANCELLED" }, 409);
   const project = await resolveOperationProject(env, scope, task.project_id);
@@ -2884,41 +2923,59 @@ async function transitionTaskState(
     return json({ error: workflowTransitionPolicyError("assignee"), code: "FORBIDDEN_TRANSITION" }, 403);
   if (task.task_kind === "feedback" && await isFeedbackRequestWithdrawn(env, taskId))
     return json({ error: "取り下げ済みのフィードバック依頼は再開できません。", code: "FEEDBACK_REQUEST_WITHDRAWN" }, 409);
-  if (replay)
-    return json({ ok: true, replayed: true, transition: { entityType: "task", entityId: replay.entity_id, fromState: replay.from_state, toState: replay.to_state, createdAt: replay.created_at } });
+  if (replay) return json({ ok: true, replayed: true, transition: { entityType: "task", entityId: replay.entity_id, fromState: replay.from_state, toState: replay.to_state, createdAt: replay.created_at } });
+
+  const actionRows = await env.REPORTS.prepare(
+    "SELECT id,actor_email,personal_status,previous_status,idempotency_key,created_at FROM editorial_task_member_progress_actions WHERE task_id=? ORDER BY created_at ASC,id ASC",
+  ).bind(taskId).all<StoredTaskProgressAction>();
+  const actions = actionRows.results ?? [];
+  const existingAction = actions.find((row) => row.actor_email.toLowerCase() === scope.email.toLowerCase() && row.idempotency_key === idempotencyKey);
+  if (existingAction) {
+    if (existingAction.personal_status !== toState)
+      return json({ error: "この操作キーは別の状態変更に使われています。", code: "IDEMPOTENCY_KEY_REUSED" }, 409);
+    const snapshot = summarizeTaskProgress(task, actions, scope.email);
+    return json({
+      ok: true, replayed: true,
+      transition: { entityType: "task", entityId: taskId, fromState: task.status, toState: snapshot.globalStatus, updatedAt: task.updated_at, idempotencyKey },
+      taskProgress: { ...snapshot, previousStatus: existingAction.previous_status },
+    });
+  }
   if (task.status !== fromState)
     return json({ error: "他の更新が先に反映されています。再読み込みしてから再試行してください。", code: "STALE_STATE", currentState: task.status, updatedAt: task.updated_at }, 409);
   if (expectedUpdatedAt && task.updated_at !== expectedUpdatedAt)
     return json({ error: "古い編集内容です。再読み込みしてから再試行してください。", code: "STALE_STATE", currentState: task.status, updatedAt: task.updated_at }, 409);
-  if (fromState === toState)
-    return json({
-      ok: true,
-      unchanged: true,
-      transition: {
-        entityType: "task",
-        entityId: taskId,
-        fromState,
-        toState,
-        updatedAt: task.updated_at,
-      },
-    });
-  const now = new Date().toISOString();
-  // D1 batch is transactional; changes() ties the event/idempotency row to the CAS update.
-  const [update, event] = await env.REPORTS.batch([
-    env.REPORTS.prepare(
-      "UPDATE editorial_tasks SET status=?,updated_at=? WHERE id=? AND status=? AND updated_at=? AND cancelled_at IS NULL",
-    ).bind(toState, now, taskId, fromState, task.updated_at),
-    workflowEventStatement(
-      env,
-      { entityType: "task", entityId: taskId, fromState, toState, actorEmail: scope.email, idempotencyKey, expectedUpdatedAt, metadata: { projectId: task.project_id }, createdAt: now },
-      true,
-    ),
+  const before = summarizeTaskProgress(task, actions, scope.email);
+  if (before.myStatus === toState)
+    return json({ ok: true, unchanged: true, transition: { entityType: "task", entityId: taskId, fromState: task.status, toState: task.status, updatedAt: task.updated_at }, taskProgress: { ...before, previousStatus: before.myStatus } });
+
+  const previousUpdatedAt = Date.parse(task.updated_at);
+  const now = new Date(Math.max(Date.now(), Number.isFinite(previousUpdatedAt) ? previousUpdatedAt + 1 : Date.now())).toISOString();
+  const nextAction: TaskProgressAction = { id: crypto.randomUUID(), actor_email: scope.email.toLowerCase(), personal_status: toState as TaskProgressStatus, created_at: now };
+  const nextActions: TaskProgressAction[] = [...actions, nextAction];
+  const next = summarizeTaskProgress(task, nextActions, scope.email);
+  const [update, action] = await env.REPORTS.batch([
+    env.REPORTS.prepare("UPDATE editorial_tasks SET status=?,updated_at=? WHERE id=? AND status=? AND updated_at=? AND cancelled_at IS NULL")
+      .bind(next.globalStatus, now, taskId, task.status, task.updated_at),
+    env.REPORTS.prepare("INSERT INTO editorial_task_member_progress_actions (id,task_id,actor_email,personal_status,previous_status,idempotency_key,created_at) SELECT ?,?,?,?,?,?,? WHERE changes()=1")
+      .bind(nextAction.id, taskId, nextAction.actor_email, nextAction.personal_status, before.myStatus, idempotencyKey, now),
+    workflowEventStatement(env, {
+      entityType: "task", entityId: taskId, fromState: task.status, toState: next.globalStatus,
+      actorEmail: scope.email, idempotencyKey, expectedUpdatedAt,
+      metadata: { projectId: task.project_id, personalStatus: nextAction.personal_status, completionConfirmedCount: next.confirmedCount, completionRequiredCount: next.requiredCount, completionComplete: next.complete },
+      createdAt: now,
+    }, true),
   ]);
-  if (!Number(update?.meta?.changes ?? 0)) return json({ error: "同時更新を検知しました。最新状態を読み込んでください。", code: "STALE_STATE" }, 409);
-  if (Number(event?.meta?.changes ?? 0) !== 1)
-    throw new Error("Task transition event was not recorded with its state update.");
-  await recordAdminAudit(env, scope.email, "workflow_transition", "workflow", taskId, task.title, `タスクの状態を変更：${task.title}`, { entityType: "task", fromState, toState, projectId: task.project_id, idempotencyKey });
-  return json({ ok: true, replayed: false, transition: { entityType: "task", entityId: taskId, fromState, toState, updatedAt: now, idempotencyKey } });
+  if (!Number(update?.meta?.changes ?? 0) || !Number(action?.meta?.changes ?? 0))
+    return json({ error: "同時更新を検知しました。最新状態を読み込んでください。", code: "STALE_STATE" }, 409);
+  await recordAdminAudit(env, scope.email, "task_member_progress_updated", "task", taskId, task.title, `タスクの個人進捗を更新：${task.title}`, {
+    projectId: task.project_id, personalStatus: nextAction.personal_status, globalStatus: next.globalStatus,
+    completionConfirmedCount: next.confirmedCount, completionRequiredCount: next.requiredCount, idempotencyKey,
+  });
+  return json({
+    ok: true, replayed: false,
+    transition: { entityType: "task", entityId: taskId, fromState: task.status, toState: next.globalStatus, updatedAt: now, idempotencyKey },
+    taskProgress: { ...next, previousStatus: before.myStatus },
+  });
 }
 
 async function transitionWorkflow(request: Request, env: Env): Promise<Response> {
@@ -9589,8 +9646,8 @@ function applicationResponseTaskStatement(
   ].join("\n");
   return env.REPORTS.prepare(
     `INSERT INTO editorial_tasks
-     (id,project_id,subject,assignee_email,title,details,status,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at)
-     SELECT ?, 'secretariat', NULL, NULL, ?, ?, 'open', NULL, 'Asia/Tokyo', NULL, 'none', NULL, ?, ?, ?
+     (id,project_id,subject,assignee_email,title,details,status,completion_policy,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at)
+     SELECT ?, 'secretariat', NULL, NULL, ?, ?, 'open', 'single', NULL, 'Asia/Tokyo', NULL, 'none', NULL, ?, ?, ?
      WHERE EXISTS (SELECT 1 FROM atlasez_member_applications WHERE id=?)
        AND NOT EXISTS (
          SELECT 1 FROM editorial_tasks
@@ -9634,12 +9691,13 @@ function applicationIntakeRecoveryTaskStatement(
   ].join("\n");
   return env.REPORTS.prepare(
     `INSERT INTO editorial_tasks
-     (id,project_id,subject,assignee_email,title,details,status,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at)
-     SELECT ?, 'secretariat', NULL, NULL, '応募処理の整合性を確認する', ?, 'open', NULL, 'Asia/Tokyo', NULL, 'none', NULL, '応募処理監視', ?, ?
+     (id,project_id,subject,assignee_email,title,details,status,completion_policy,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at)
+     SELECT ?, 'secretariat', NULL, NULL, '応募処理の整合性を確認する', ?, 'open', 'single', NULL, 'Asia/Tokyo', NULL, 'none', NULL, '応募処理監視', ?, ?
      WHERE EXISTS (SELECT 1 FROM atlasez_member_applications WHERE id=?)
      ON CONFLICT(id) DO UPDATE SET
        details=excluded.details,
        status=CASE WHEN editorial_tasks.status='done' THEN 'open' ELSE editorial_tasks.status END,
+       member_progress_reset_at=CASE WHEN editorial_tasks.status='done' THEN excluded.updated_at ELSE editorial_tasks.member_progress_reset_at END,
        updated_at=excluded.updated_at`,
   ).bind(
     taskId,
@@ -12372,7 +12430,7 @@ async function memberTasksOverview(
   const [tasks, members, counts] = await Promise.all([
     env.REPORTS.prepare(
       `SELECT id,project_id,subject,assignee_email,task_kind,title,details,status,due_at,due_timezone,is_test_data,
-        created_by,created_at,updated_at,archived_at,archived_by,archive_expires_at,cancelled_at,cancelled_by,cancellation_reason FROM editorial_tasks
+        created_by,created_at,updated_at,archived_at,archived_by,archive_expires_at,cancelled_at,cancelled_by,cancellation_reason,completion_policy,member_progress_reset_at FROM editorial_tasks
        WHERE ${filteredWhere}${taskCursorCondition ? ` AND ${taskCursorCondition}` : ""}
        ORDER BY ${statusRank},${archivedRank},${dueRank},COALESCE(due_at, '') ASC,updated_at DESC,id DESC LIMIT ?`,
     )
@@ -12395,6 +12453,7 @@ async function memberTasksOverview(
   const fetchedTasks = tasks.results ?? [];
   const hasMoreTasks = fetchedTasks.length > pageLimit;
   const pageTasks = fetchedTasks.slice(0, pageLimit);
+  const taskProgressSnapshots = await loadTaskProgressSnapshots(env.REPORTS, pageTasks, scope.email);
   // 可視範囲はSQLで適用済み。ここでは型の揺れと、非管理メンバー向けの
   // 個人情報を含まない表示用フィールドだけを調整する。
   const memberNames = new Map(
@@ -12412,9 +12471,11 @@ async function memberTasksOverview(
       task.task_kind,
     );
     const isCreatedByMe = createdBy === scope.email.trim().toLowerCase();
+    const progressFields = taskProgressFields(taskProgressSnapshots.get(String(task.id))!);
     if (scope.isManager || managerProjectIdSet.has(projectId))
       return {
         ...task,
+        ...progressFields,
         assigned_to_me: isAssignedToMe,
         created_by_me: isCreatedByMe,
         can_update: true,
@@ -12439,6 +12500,7 @@ async function memberTasksOverview(
     delete safeTask.archived_by;
     return {
       ...safeTask,
+      ...progressFields,
       assigned_to_me: isAssignedToMe,
       created_by_me: isCreatedByMe,
       can_update: isAssignedToMe || isCreatedByMe,
@@ -13973,8 +14035,8 @@ async function memberIntakeTracking(
   const taskStatements: D1PreparedStatement[] = [
     env.REPORTS.prepare(
       `INSERT INTO editorial_tasks
-        (id,project_id,subject,assignee_email,title,details,status,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at,is_test_data)
-       SELECT ?,?,?,?, ?,?,'open',NULL,'Asia/Tokyo',NULL,'none',NULL,?,?,?,0
+        (id,project_id,subject,assignee_email,title,details,status,completion_policy,due_at,due_timezone,reminder_at,reminder_repeat,reminder_email,created_by,created_at,updated_at,is_test_data)
+       SELECT ?,?,?,?, ?,?,'open','single',NULL,'Asia/Tokyo',NULL,'none',NULL,?,?,?,0
        WHERE ?<>'' AND (
          (?=0 AND NOT EXISTS (SELECT 1 FROM editorial_member_intake_tracking WHERE project_id=? AND email=?))
          OR (? > 0 AND EXISTS (SELECT 1 FROM editorial_member_intake_tracking WHERE project_id=? AND email=? AND revision=? AND first_task_id IS NULL))
@@ -15439,7 +15501,7 @@ async function operationsOverview(
   const [tasks, events, progress, members, availability, availabilityBlocks, availabilityRules] =
     await Promise.all([
       env.REPORTS.prepare(
-        `SELECT id, project_id, subject, assignee_email, task_kind, title, details, status, due_at, due_timezone, reminder_at, reminder_repeat, reminder_email, is_test_data, created_by, created_at, updated_at, archived_at, archived_by, archive_expires_at, cancelled_at, cancelled_by, cancellation_reason FROM editorial_tasks${where} ORDER BY ${statusRank}, ${archivedRank}, ${dueRank}, COALESCE(due_at, '') ASC, updated_at DESC, id DESC LIMIT ?`,
+        `SELECT id, project_id, subject, assignee_email, task_kind, title, details, status, completion_policy, member_progress_reset_at, due_at, due_timezone, reminder_at, reminder_repeat, reminder_email, is_test_data, created_by, created_at, updated_at, archived_at, archived_by, archive_expires_at, cancelled_at, cancelled_by, cancellation_reason FROM editorial_tasks${where} ORDER BY ${statusRank}, ${archivedRank}, ${dueRank}, COALESCE(due_at, '') ASC, updated_at DESC, id DESC LIMIT ?`,
       )
         .bind(...values, pageLimit + 1)
         .all(),
@@ -15525,6 +15587,7 @@ async function operationsOverview(
   const fetchedTaskRows = (tasks.results ?? []) as Array<Record<string, unknown>>;
   const hasMoreTasks = fetchedTaskRows.length > pageLimit;
   const taskRows = fetchedTaskRows.slice(0, pageLimit);
+  const taskProgressSnapshots = await loadTaskProgressSnapshots(env.REPORTS, taskRows, scope.email);
   const lastTask = taskRows.at(-1);
   const nextTaskCursor = hasMoreTasks && lastTask
     ? encodeURIComponent(JSON.stringify({
@@ -15617,6 +15680,7 @@ async function operationsOverview(
       reminderEmail.toLowerCase() !== scope.email.trim().toLowerCase();
     const visibleTask: Record<string, unknown> = {
       ...task,
+      ...taskProgressFields(taskProgressSnapshots.get(String(task.id))!),
       reminder_email:
         scope.isManager || createdByMe || assignedToMe
           ? reminderEmailHidden
@@ -16246,6 +16310,8 @@ async function updateTask(
     return json({ error: "このタスクを更新する権限がありません。" }, 403);
   if (task.task_kind === "feedback" && await isFeedbackRequestWithdrawn(env, taskId))
     return json({ error: "取り下げ済みのフィードバック依頼は変更できません。", code: "FEEDBACK_REQUEST_WITHDRAWN" }, 409);
+  if (requestedStatus !== null && (requestedArchived !== null || reminderAction || requestedTestData !== null))
+    return json({ error: "タスクの状態は他の更新と分けて変更してください。" }, 400);
   // 状態変更だけは共通Workflow APIへ委譲する。既存のリマインダー・
   // アーカイブ更新は下の互換処理を維持し、段階的に移行できるようにする。
   if (requestedStatus !== null && requestedArchived === null && !reminderAction && requestedTestData === null)
