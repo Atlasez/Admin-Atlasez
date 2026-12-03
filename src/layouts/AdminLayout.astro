@@ -9,8 +9,14 @@ interface Props {
   title: string;
   description: string;
   darkReaderLock?: boolean;
+  showNavigation?: boolean;
 }
-const { title, description, darkReaderLock = false } = Astro.props;
+const {
+  title,
+  description,
+  darkReaderLock = false,
+  showNavigation = true,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -32,7 +38,7 @@ const { title, description, darkReaderLock = false } = Astro.props;
     </head>
   <body data-admin-shell>
     <ClientRouter />
-    <AdminNav />
+    {showNavigation && <AdminNav />}
     <div class="admin-layout-main"><slot /></div>
     <script>
       // 仮のPWA版。オフラインキャッシュはまだ行わず、常に本番APIの

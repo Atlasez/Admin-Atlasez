@@ -366,6 +366,17 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   page,
 }) => {
   await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: false,
+        canAccessAdmin: true,
+      }),
+    });
+  });
   await page.goto("admin/developer/?mode=developer");
   await expect(page.locator('a[href="/admin/home-prototype/"]')).toHaveCount(0);
   await page.goto("admin/home-prototype/");
@@ -373,16 +384,39 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   const prototype = page.locator("[data-admin-home-prototype]");
   await expect(prototype).toBeVisible();
   await expect(
-    prototype.getByRole("heading", { name: "アトラス学習サイト運営" }),
+    prototype.getByRole("heading", { name: "運営ホーム" }),
   ).toBeVisible();
+  const verticalNavigation = prototype.getByRole("navigation", {
+    name: "ページ",
+  });
   await expect(
-    prototype.getByRole("link", { name: /原稿とコメントの一覧/ }),
+    verticalNavigation.getByRole("link", { name: "ホーム" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
   ).toHaveAttribute("href", "/admin/articles/");
+  await page.keyboard.press("Control+k");
+  const navigationSearch = prototype.getByRole("searchbox", {
+    name: "ナビゲーションを検索",
+  });
+  await expect(navigationSearch).toBeFocused();
+  await navigationSearch.fill("同時作業会");
+  await expect(
+    verticalNavigation.getByRole("link", { name: "同時作業会" }),
+  ).toHaveCount(1);
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await navigationSearch.fill("");
   await expect(
     page.locator('[data-admin-nav] a[href="/admin/home-prototype/"]'),
   ).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await prototype.getByRole("button", { name: "ナビゲーションを開く" }).click();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => ({
@@ -391,6 +425,41 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
       })),
     )
     .toEqual({ scrollWidth: 390, viewportWidth: 390 });
+});
+
+test("運営Homeは管理権限のないメンバーにも開き、運営専用リンクを表示しない", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "member@example.com",
+        isManager: false,
+        canAccessAdmin: false,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+
+  const prototype = page.locator("[data-admin-home-prototype]");
+  const verticalNavigation = prototype.getByRole("navigation", {
+    name: "ページ",
+  });
+  await expect(
+    prototype.getByRole("heading", { name: "運営ホーム" }),
+  ).toBeVisible();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "自分の担当タスク" }),
+  ).toBeVisible();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await expect(prototype.locator("[data-admin-content]")).toHaveCount(4);
+  await expect(prototype.locator("[data-admin-content]").first()).toBeHidden();
 });
 
 test("通知panelをtoggle・外側・Escape・閉じるボタンで操作できる", async ({
