@@ -1,5 +1,6 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
+import AdminNav from "../../components/AdminNav.astro";
 
 const navigationGroups = [
   { label: "", items: [
@@ -95,22 +96,19 @@ const recentActivity = [
   showNavigation={false}
 >
   <div class="home-prototype-app" data-home-prototype data-admin-home-prototype>
+    <AdminNav workspaceHome site="atlas" current="home-prototype" />
     <div class="home-mobile-scrim" data-home-scrim></div>
 
     <aside class="home-sidebar" data-home-sidebar aria-label="運営サイトのナビゲーション">
-      <div class="home-sidebar-brand">
-        <a href="/admin/portal/" class="home-brand" aria-label="Atlasezメンバー用サイトへ">
-          <span class="home-brand-mark"><img src="/images/atlasez-logo.png" alt="" width="32" height="32" /></span>
-          <span class="home-brand-copy"><strong>Atlasez</strong><small>運営ワークスペース</small></span>
-        </a>
+      <div class="home-sidebar-heading">
+        <strong>ページ一覧</strong>
         <button type="button" class="home-mobile-close" data-home-close aria-label="ナビゲーションを閉じる">×</button>
       </div>
 
       <label class="home-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
-        <span class="sr-only">ナビゲーションを検索</span>
-        <input type="search" placeholder="ページを検索" autocomplete="off" data-home-search />
-        <kbd>⌘ K</kbd>
+        <span class="sr-only">ページ一覧を絞り込む</span>
+        <input type="search" placeholder="ページ一覧を絞り込む" autocomplete="off" data-home-search />
       </label>
 
       <nav class="home-sidebar-nav" aria-label="ページ">
@@ -141,56 +139,23 @@ const recentActivity = [
         <p class="home-search-empty" data-home-search-empty hidden>該当するページはありません。</p>
       </nav>
 
-      <div class="home-sidebar-footer">
-        <a href="/admin/portal/" class="home-footer-link">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.portal} />
-          <span>メンバー用サイトへ</span><span aria-hidden="true">↗</span>
-        </a>
-        <a href="/admin/member-profile/" class="home-footer-link">
-          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.profile} />
-          <span>マイページ</span>
-        </a>
-        <form method="post" action="/auth/logout">
-          <button class="home-footer-link" type="submit">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
-            <span>ログアウト</span>
-          </button>
-        </form>
-      </div>
     </aside>
 
     <div class="home-app-frame">
-      <header class="home-topbar">
-        <div class="home-topbar-context">
-          <button type="button" class="home-mobile-menu" data-home-open aria-label="ナビゲーションを開く" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
-          <span>アトラス</span><span class="home-topbar-separator" aria-hidden="true">/</span><strong>ホーム</strong>
-        </div>
-        <a href="/admin/portal/" class="home-topbar-link">メンバー用サイト <span aria-hidden="true">↗</span></a>
-      </header>
-
       <main class="home-main">
         <aside class="home-prototype-note" role="note">
           <strong>プロトタイプ</strong>
-          <span>表示内容はすべてサンプルです。フィルターは画面内の表示だけを切り替え、実データの取得・保存・更新は行いません。</span>
+          <span>件数・対応項目・予定はサンプルです。フィルターは表示だけを切り替えます。共通ヘッダーとリンク先は既存の運営機能です。</span>
         </aside>
 
         <header class="home-page-heading">
-          <div><h1>運営ホーム</h1><p>今日の対応と、よく使う運営機能をまとめています。</p></div>
-          <a href="/admin/member-profile/" class="home-profile-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.profile} /><span>マイページ</span>
-          </a>
-        </header>
-
-        <section class="home-quick-section home-personal-section" aria-labelledby="home-personal-heading">
-          <header class="home-section-heading"><div><h2 id="home-personal-heading">メンバー向けページ</h2><p>自分の担当や予定を確認できます。</p></div></header>
-          <div class="home-quick-grid">
-            <a class="home-quick-card" href="/admin/member-tasks/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.check} /></span><span class="home-quick-copy"><strong>自分の担当タスク</strong><small>担当内容と期限</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
-            <a class="home-quick-card" href="/admin/member-calendar/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.calendar} /></span><span class="home-quick-copy"><strong>自分の予定</strong><small>個人予定と運営予定</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
-            <a class="home-quick-card" href="/admin/portal/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.portal} /></span><span class="home-quick-copy"><strong>メンバー用サイト</strong><small>運営情報とお知らせ</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
+          <div class="home-heading-main">
+            <button type="button" class="home-mobile-menu" data-home-open aria-label="ナビゲーションを開く" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+            <div><h1>運営ホーム</h1><p>今日の対応と、よく使う運営機能をまとめています。</p></div>
           </div>
-        </section>
+        </header>
 
         <section class="home-member-dashboard" aria-labelledby="home-member-dashboard-heading" data-home-member-dashboard hidden>
           <header class="home-section-heading"><div><h2 id="home-member-dashboard-heading">今日の予定とタスク</h2><p>自分に関係する項目の表示例です。</p></div><span class="home-sample-label">サンプル</span></header>
@@ -329,21 +294,30 @@ const recentActivity = [
       const responseEmpty = root.querySelector<HTMLElement>("[data-home-response-empty]");
       let activeResponseFilter = "all";
 
+      const syncSidebarAvailability = () => {
+        if (!sidebar) return;
+        const isMobile = window.matchMedia("(max-width: 760px)").matches;
+        const isOpen = root.classList.contains("is-nav-open");
+        if (isMobile && !isOpen) {
+          sidebar.setAttribute("aria-hidden", "true");
+          sidebar.inert = true;
+        } else {
+          sidebar.removeAttribute("aria-hidden");
+          sidebar.inert = false;
+        }
+      };
+
       const closeMobileNavigation = () => {
         root.classList.remove("is-nav-open");
         document.body.classList.remove("home-nav-lock");
         openButton?.setAttribute("aria-expanded", "false");
-        if (window.matchMedia("(max-width: 760px)").matches && sidebar) {
-          sidebar.setAttribute("aria-hidden", "true");
-          sidebar.inert = true;
-        }
+        syncSidebarAvailability();
       };
       const openMobileNavigation = () => {
         root.classList.add("is-nav-open");
         document.body.classList.add("home-nav-lock");
         openButton?.setAttribute("aria-expanded", "true");
-        sidebar?.removeAttribute("aria-hidden");
-        if (sidebar) sidebar.inert = false;
+        syncSidebarAvailability();
         closeButton?.focus();
       };
 
@@ -428,34 +402,36 @@ const recentActivity = [
         applySearchFilter();
       });
 
-      if (window.matchMedia("(max-width: 760px)").matches && sidebar) {
-        sidebar.setAttribute("aria-hidden", "true");
-        sidebar.inert = true;
-      }
+      syncSidebarAvailability();
     };
 
     if (document.documentElement.dataset.homePrototypeKeysBound !== "true") {
       document.documentElement.dataset.homePrototypeKeysBound = "true";
-      document.addEventListener("keydown", (event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-          const input = document.querySelector<HTMLInputElement>("[data-home-search]");
-          if (input) {
-            event.preventDefault();
-            input.focus();
-            input.select();
-          }
+      document.documentElement.dataset.homePrototypeResizeBound = "true";
+      window.addEventListener("resize", () => {
+        const root = document.querySelector<HTMLElement>("[data-home-prototype]");
+        const sidebar = root?.querySelector<HTMLElement>("[data-home-sidebar]");
+        if (!root || !sidebar) return;
+        const isMobile = window.matchMedia("(max-width: 760px)").matches;
+        if (isMobile) {
+          const isOpen = root.classList.contains("is-nav-open");
+          sidebar.toggleAttribute("aria-hidden", !isOpen);
+          sidebar.inert = !isOpen;
+        } else {
+          root.classList.remove("is-nav-open");
+          document.body.classList.remove("home-nav-lock");
+          root.querySelector<HTMLButtonElement>("[data-home-open]")?.setAttribute("aria-expanded", "false");
+          sidebar.removeAttribute("aria-hidden");
+          sidebar.inert = false;
         }
+      });
+      document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
           const root = document.querySelector<HTMLElement>("[data-home-prototype].is-nav-open");
           if (root) {
             const button = root.querySelector<HTMLButtonElement>("[data-home-open]");
+            root.querySelector<HTMLButtonElement>("[data-home-close]")?.click();
             button?.focus();
-            root.classList.remove("is-nav-open");
-            document.body.classList.remove("home-nav-lock");
-            button?.setAttribute("aria-expanded", "false");
-            const sidebar = root.querySelector<HTMLElement>("[data-home-sidebar]");
-            sidebar?.setAttribute("aria-hidden", "true");
-            if (sidebar) sidebar.inert = true;
           }
         }
       });
@@ -473,7 +449,22 @@ const recentActivity = [
     color: var(--text-primary);
     display: grid;
     grid-template-columns: var(--home-nav-width) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     min-height: 100vh;
+  }
+
+  :global(.home-prototype-app > .admin-nav[data-admin-nav]) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  :global(.home-prototype-app > .admin-nav[data-admin-nav] nav),
+  :global(.home-prototype-app > .admin-nav[data-admin-nav] .admin-menu-toggle) {
+    display: none !important;
+  }
+
+  :global(.home-prototype-app > .admin-breadcrumbs[data-admin-breadcrumbs]) {
+    display: none !important;
   }
 
   .home-prototype-app [hidden] { display: none !important; }
@@ -483,6 +474,8 @@ const recentActivity = [
     border-right: 1px solid var(--border-default);
     display: flex;
     flex-direction: column;
+    grid-column: 1;
+    grid-row: 2;
     height: 100vh;
     min-height: 480px;
     position: sticky;
@@ -490,41 +483,16 @@ const recentActivity = [
     z-index: 20;
   }
 
-  .home-sidebar-brand {
+  .home-sidebar-heading {
     align-items: center;
     border-bottom: 1px solid var(--border-default);
     display: flex;
     justify-content: space-between;
-    min-height: 66px;
-    padding: 0.8rem 0.85rem;
+    min-height: 46px;
+    padding: 0.45rem 0.85rem;
   }
 
-  .home-brand {
-    align-items: center;
-    color: var(--text-primary);
-    display: flex;
-    gap: 0.65rem;
-    min-width: 0;
-    text-decoration: none;
-  }
-
-  .home-brand-mark {
-    align-items: center;
-    background: #fff;
-    border: 1px solid var(--border-default);
-    border-radius: 7px;
-    display: inline-flex;
-    flex: 0 0 auto;
-    height: 34px;
-    justify-content: center;
-    overflow: hidden;
-    width: 34px;
-  }
-
-  .home-brand-mark img { display: block; height: 100%; object-fit: contain; width: 100%; }
-  .home-brand-copy { display: grid; line-height: 1.25; }
-  .home-brand-copy strong { font-size: 0.84rem; font-weight: 700; }
-  .home-brand-copy small { color: var(--text-secondary); font-size: 0.66rem; margin-top: 0.15rem; }
+  .home-sidebar-heading strong { color: var(--text-secondary); font-size: 0.7rem; font-weight: 700; }
 
   .home-search {
     align-items: center;
@@ -551,8 +519,6 @@ const recentActivity = [
 
   .home-search input { background: transparent; border: 0; color: var(--text-primary); font: inherit; font-size: 0.72rem; min-width: 0; outline: 0; padding: 0; width: 100%; }
   .home-search input::placeholder { color: var(--text-muted); }
-  .home-search kbd { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 3px; color: var(--text-muted); flex: 0 0 auto; font-family: inherit; font-size: 0.59rem; padding: 0.08rem 0.25rem; }
-
   .home-sidebar-nav {
     flex: 1;
     min-height: 0;
@@ -565,8 +531,7 @@ const recentActivity = [
   .home-nav-group h2 { color: var(--text-muted); font-size: 0.63rem; font-weight: 700; letter-spacing: 0.035em; margin: 0 0.55rem 0.3rem; }
   .home-nav-items { display: grid; gap: 2px; }
 
-  .home-nav-item,
-  .home-footer-link {
+  .home-nav-item {
     align-items: center;
     background: transparent;
     border: 0;
@@ -584,13 +549,11 @@ const recentActivity = [
     width: 100%;
   }
 
-  .home-nav-item:hover,
-  .home-footer-link:hover { background: var(--background-inset); color: var(--text-primary); }
+  .home-nav-item:hover { background: var(--background-inset); color: var(--text-primary); }
   .home-nav-item.is-active { background: var(--background-inset); color: var(--text-primary); font-weight: 700; }
   .home-nav-item.is-active::before { background: var(--accent-primary); border-radius: 0 3px 3px 0; content: ""; height: 19px; left: 0; position: absolute; width: 3px; }
   .home-nav-item { position: relative; }
-  .home-nav-item svg,
-  .home-footer-link svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
+  .home-nav-item svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
   .home-nav-item small { color: var(--text-muted); font-size: 0.65rem; font-variant-numeric: tabular-nums; }
   .home-nav-item.is-active small { color: var(--accent-primary); }
   .home-nav-item[data-search-hidden] { display: none; }
@@ -598,17 +561,9 @@ const recentActivity = [
   .home-search-empty[hidden] { display: none; }
   .home-search-empty { color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; }
 
-  .home-sidebar-footer { border-top: 1px solid var(--border-default); display: grid; gap: 2px; padding: 0.55rem; }
-  .home-sidebar-footer form { margin: 0; }
   .home-mobile-close { align-items: center; background: transparent; border: 0; border-radius: 5px; color: var(--text-secondary); display: none; font-size: 1.35rem; height: 34px; justify-content: center; width: 34px; }
 
-  .home-app-frame { min-width: 0; }
-  .home-topbar { align-items: center; background: var(--background-primary); border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; min-height: 52px; padding: 0.6rem clamp(1rem, 3vw, 2.5rem); }
-  .home-topbar-context { align-items: center; color: var(--text-secondary); display: flex; font-size: 0.72rem; gap: 0.5rem; }
-  .home-topbar-context strong { color: var(--text-primary); font-weight: 700; }
-  .home-topbar-separator { color: var(--text-muted); }
-  .home-topbar-link { color: var(--text-secondary); font-size: 0.68rem; text-decoration: none; }
-  .home-topbar-link:hover { color: var(--accent-primary); text-decoration: underline; }
+  .home-app-frame { grid-column: 2; grid-row: 2; min-width: 0; }
 
   .home-mobile-menu { align-items: center; background: transparent; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); display: none; height: 34px; justify-content: center; margin-right: 0.2rem; width: 34px; }
   .home-mobile-menu svg { height: 17px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; width: 17px; }
@@ -617,13 +572,10 @@ const recentActivity = [
   .home-prototype-note { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: 0.66rem; gap: 0.2rem 0.55rem; line-height: 1.5; padding: 0.48rem 0.65rem; }
   .home-prototype-note strong { color: var(--accent-primary); font-weight: 750; }
 
-  .home-page-heading { align-items: end; display: flex; gap: 1rem; justify-content: space-between; margin: 1.4rem 0 1rem; }
+  .home-page-heading { align-items: center; display: flex; gap: 1rem; margin: 1.4rem 0 1rem; }
+  .home-heading-main { align-items: center; display: flex; gap: 0.8rem; min-width: 0; }
   .home-page-heading h1 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.3; margin: 0; }
   .home-page-heading p { color: var(--text-secondary); font-size: 0.75rem; margin: 0.28rem 0 0; }
-  .home-profile-link { align-items: center; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); display: inline-flex; flex: 0 0 auto; font-size: 0.69rem; gap: 0.38rem; padding: 0.45rem 0.65rem; text-decoration: none; }
-  .home-profile-link:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
-  .home-profile-link svg { height: 15px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; width: 15px; }
-
   .home-summary { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 7px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; }
   .home-summary a { display: grid; gap: 0.12rem; min-width: 0; padding: 0.65rem 0.9rem; text-decoration: none; }
   .home-summary a + a { border-left: 1px solid var(--border-default); }
@@ -632,7 +584,6 @@ const recentActivity = [
   .home-summary strong { color: var(--accent-primary); font-size: 1.1rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
   .home-summary small { color: var(--text-muted); font-size: 0.62rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .home-personal-section { margin-bottom: 1rem; }
   .home-member-dashboard { margin-top: 1.35rem; }
   .home-member-dashboard .home-section-heading { align-items: center; }
   .home-sample-label { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 99px; color: var(--text-muted); font-size: 0.58rem; padding: 0.18rem 0.48rem; }
@@ -741,14 +692,11 @@ const recentActivity = [
 
   @media (max-width: 760px) {
     .home-prototype-app { display: block; }
-    .home-sidebar { box-shadow: 10px 0 30px rgb(0 0 0 / 0.16); height: 100dvh; min-height: 0; position: fixed; left: 0; transform: translateX(-102%); transition: transform 160ms ease; width: min(86vw, 292px); z-index: 30; }
+    .home-sidebar { box-shadow: 10px 0 30px rgb(0 0 0 / 0.16); height: 100dvh; min-height: 0; position: fixed; left: 0; transform: translateX(-102%); transition: transform 160ms ease; width: min(86vw, 292px); z-index: 270; }
     .home-prototype-app.is-nav-open .home-sidebar { transform: translateX(0); }
-    .home-prototype-app.is-nav-open .home-mobile-scrim { display: block; }
+    .home-prototype-app.is-nav-open .home-mobile-scrim { display: block; z-index: 260; }
     .home-mobile-close,
     .home-mobile-menu { display: inline-flex; }
-    .home-topbar { min-height: 48px; padding: 0.4rem 0.7rem; }
-    .home-topbar-context { gap: 0.35rem; }
-    .home-topbar-link { font-size: 0.62rem; }
     .home-main { padding: 0.8rem 0.75rem 2rem; }
     .home-main-grid,
     .home-bottom-grid { grid-template-columns: minmax(0, 1fr); }
@@ -758,9 +706,8 @@ const recentActivity = [
   }
 
   @media (max-width: 480px) {
-    .home-topbar-link { display: none; }
     .home-page-heading { display: grid; gap: 0.65rem; }
-    .home-profile-link { justify-self: start; }
+    .home-heading-main { align-items: start; }
     .home-summary { grid-template-columns: minmax(0, 1fr); }
     .home-summary a + a { border-left: 0; border-top: 1px solid var(--border-default); }
     .home-summary a { align-items: center; column-gap: 0.6rem; grid-template-columns: minmax(0, 1fr) auto; padding: 0.55rem 0.7rem; }
