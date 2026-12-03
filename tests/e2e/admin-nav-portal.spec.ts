@@ -398,6 +398,28 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(
     sharedNavigation.locator("[data-admin-account-profile]"),
   ).toHaveAttribute("href", "/admin/member-profile/");
+
+  const sidebarToggle = prototype.locator("[data-home-sidebar-toggle]");
+  await expect(sidebarToggle).toHaveAttribute("aria-expanded", "true");
+  await sidebarToggle.click();
+  await expect(prototype).toHaveClass(/is-sidebar-collapsed/);
+  await expect(sidebarToggle).toHaveAttribute(
+    "aria-label",
+    "ナビゲーションを展開する",
+  );
+  await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(() =>
+      prototype.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--home-nav-width").trim(),
+      ),
+    )
+    .toBe("68px");
+  await page.reload();
+  await expect(prototype).toHaveClass(/is-sidebar-collapsed/);
+  await sidebarToggle.click();
+  await expect(prototype).not.toHaveClass(/is-sidebar-collapsed/);
+
   await page.keyboard.press("Control+k");
   await expect(page.locator("#admin-command-dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -444,7 +466,53 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   );
   await prototype.getByRole("button", { name: "すべて" }).click();
 
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const customizer = page.getByRole("dialog", {
+    name: "ホームをカスタマイズ",
+  });
+  await expect(customizer).toBeVisible();
+  const activityToggle = customizer.getByRole("checkbox", {
+    name: "最近の動き",
+  });
+  await activityToggle.uncheck();
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).toHaveAttribute("data-home-custom-hidden", "");
+  await customizer.getByRole("button", { name: "次の予定を上へ" }).click();
+  await expect
+    .poll(() =>
+      prototype
+        .locator('[data-home-widget="calendar"]')
+        .evaluate((element) => getComputedStyle(element).order),
+    )
+    .toBe("0");
+  await customizer.getByRole("button", { name: "閉じる", exact: true }).click();
+  await page.reload();
+  await expect(prototype.locator('[data-home-widget="calendar"]')).toHaveCSS(
+    "order",
+    "0",
+  );
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).toHaveAttribute("data-home-custom-hidden", "");
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const resetDialog = page.getByRole("dialog", {
+    name: "ホームをカスタマイズ",
+  });
+  await resetDialog.getByRole("button", { name: "初期状態に戻す" }).click();
+  await expect(prototype.locator('[data-home-widget="calendar"]')).toHaveCSS(
+    "order",
+    "1",
+  );
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).not.toHaveAttribute("data-home-custom-hidden", "");
+  await resetDialog
+    .getByRole("button", { name: "閉じる", exact: true })
+    .click();
+
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(sidebarToggle).toBeHidden();
   await prototype.getByRole("button", { name: "ナビゲーションを開く" }).click();
   await expect(
     verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
@@ -509,6 +577,26 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
     memberDashboard.getByText("メンバーページの紹介文を確認"),
   ).toBeVisible();
   await expect(memberDashboard.getByText("記事レビュー会")).toBeVisible();
+
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const customizer = page.getByRole("dialog", {
+    name: "ホームをカスタマイズ",
+  });
+  await customizer
+    .getByRole("checkbox", { name: "今日の予定とタスク" })
+    .uncheck();
+  await expect(memberDashboard).toBeHidden();
+  await customizer
+    .getByRole("checkbox", { name: "今日の予定とタスク" })
+    .check();
+  await expect(memberDashboard).toBeVisible();
+  await customizer.getByRole("checkbox", { name: "運営状況" }).check();
+  await expect(prototype.locator(".home-summary")).toBeHidden();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await customizer.getByRole("button", { name: "閉じる", exact: true }).click();
+
   await expect(
     verticalNavigation.getByRole("link", { name: "プロフィール承認" }),
   ).toHaveCount(0);

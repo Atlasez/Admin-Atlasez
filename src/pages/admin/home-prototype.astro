@@ -102,6 +102,17 @@ const recentActivity = [
     <aside class="home-sidebar" data-home-sidebar aria-label="運営サイトのナビゲーション">
       <div class="home-sidebar-heading">
         <strong>ページ一覧</strong>
+        <button
+          type="button"
+          class="home-sidebar-toggle"
+          data-home-sidebar-toggle
+          aria-label="ナビゲーションを折りたたむ"
+          aria-expanded="true"
+          aria-controls="home-sidebar-navigation"
+          title="ナビゲーションを折りたたむ"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
         <button type="button" class="home-mobile-close" data-home-close aria-label="ナビゲーションを閉じる">×</button>
       </div>
 
@@ -111,7 +122,7 @@ const recentActivity = [
         <input type="search" placeholder="ページ一覧を絞り込む" autocomplete="off" data-home-search />
       </label>
 
-      <nav class="home-sidebar-nav" aria-label="ページ">
+      <nav id="home-sidebar-navigation" class="home-sidebar-nav" aria-label="ページ">
         {
           navigationGroups.map((group) => (
             <section class="home-nav-group" data-home-nav-group aria-label={group.label || "メイン"}>
@@ -123,6 +134,8 @@ const recentActivity = [
                     href={item.href}
                     hidden={"permission" in item ? true : undefined}
                     aria-current={"active" in item && item.active ? "page" : undefined}
+                    aria-label={"count" in item ? `${item.label} ${item.count}` : item.label}
+                    title={"count" in item ? `${item.label} ${item.count}` : item.label}
                     data-home-nav-item
                     data-permission={"permission" in item ? item.permission : undefined}
                     data-project={"project" in item ? item.project : undefined}
@@ -145,7 +158,7 @@ const recentActivity = [
       <main class="home-main">
         <aside class="home-prototype-note" role="note">
           <strong>プロトタイプ</strong>
-          <span>件数・対応項目・予定はサンプルです。フィルターは表示だけを切り替えます。共通ヘッダーとリンク先は既存の運営機能です。</span>
+          <span>件数・対応項目・予定はサンプルです。共通ヘッダーとリンク先は既存の運営機能を使います。カード表示と並び順はこのタブ内で試せて、設定はサーバーへ送信されません。</span>
         </aside>
 
         <header class="home-page-heading">
@@ -155,9 +168,13 @@ const recentActivity = [
             </button>
             <div><h1>運営ホーム</h1><p>今日の対応と、よく使う運営機能をまとめています。</p></div>
           </div>
+          <button type="button" class="home-customize-button" data-home-customize-open aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            <span>カスタマイズ</span>
+          </button>
         </header>
 
-        <section class="home-member-dashboard" aria-labelledby="home-member-dashboard-heading" data-home-member-dashboard hidden>
+        <section class="home-member-dashboard" aria-labelledby="home-member-dashboard-heading" data-home-member-dashboard data-home-widget="member-dashboard" hidden>
           <header class="home-section-heading"><div><h2 id="home-member-dashboard-heading">今日の予定とタスク</h2><p>自分に関係する項目の表示例です。</p></div><span class="home-sample-label">サンプル</span></header>
           <div class="home-member-grid">
             <section class="home-panel" aria-labelledby="home-member-tasks-heading">
@@ -177,14 +194,14 @@ const recentActivity = [
           </div>
         </section>
 
-        <section class="home-summary" aria-label="運営状況の表示例" data-admin-content hidden>
+        <section class="home-summary" aria-label="運営状況の表示例" data-admin-content data-home-widget="summary" hidden>
           <a href="/admin/action-center/" data-permission="admin" hidden><span>要対応</span><strong>8</strong><small>記事レビュー・応募・申請</small></a>
           <a href="/admin/operations/?project=atlas" data-permission="admin" hidden><span>今日が期限</span><strong>3</strong><small>自分の担当 2件</small></a>
           <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden><span>今週の予定</span><strong>4</strong><small>次の予定 15:00</small></a>
         </section>
 
-        <div class="home-main-grid" data-admin-content hidden>
-          <section class="home-panel home-response-panel" aria-labelledby="home-response-heading">
+        <div class="home-main-grid" data-admin-content data-home-order-group="today" hidden>
+          <section class="home-panel home-response-panel" aria-labelledby="home-response-heading" data-home-widget="responses">
             <header class="home-panel-heading">
               <div><h2 id="home-response-heading">今日の対応</h2><p>優先して確認したい項目 <span>· 表示例</span></p></div>
               <a href="/admin/action-center/" data-permission="admin" hidden>すべて見る <span aria-hidden="true">→</span></a>
@@ -208,7 +225,7 @@ const recentActivity = [
             </div>
           </section>
 
-          <section class="home-panel home-calendar-panel" aria-labelledby="home-calendar-heading">
+          <section class="home-panel home-calendar-panel" aria-labelledby="home-calendar-heading" data-home-widget="calendar">
             <header class="home-panel-heading">
               <div><h2 id="home-calendar-heading">次の予定</h2><p>アトラス運営カレンダー <span>· 表示例</span></p></div>
               <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden>カレンダー <span aria-hidden="true">→</span></a>
@@ -226,7 +243,7 @@ const recentActivity = [
           </section>
         </div>
 
-        <section class="home-quick-section" aria-labelledby="home-quick-heading" data-admin-content hidden>
+        <section class="home-quick-section" aria-labelledby="home-quick-heading" data-admin-content data-home-widget="quick-links" hidden>
           <header class="home-section-heading"><div><h2 id="home-quick-heading">すぐ開く</h2><p>よく使うページへ移動できます。</p></div></header>
           <div class="home-quick-grid">
             {quickLinks.map((item) => (
@@ -239,8 +256,8 @@ const recentActivity = [
           </div>
         </section>
 
-        <div class="home-bottom-grid" data-admin-content hidden>
-          <section class="home-panel" aria-labelledby="home-activity-heading">
+        <div class="home-bottom-grid" data-admin-content data-home-order-group="bottom" hidden>
+          <section class="home-panel" aria-labelledby="home-activity-heading" data-home-widget="activity">
             <header class="home-panel-heading">
               <div><h2 id="home-activity-heading">最近の動き</h2><p>運営内の活動履歴 <span>· 表示例</span></p></div>
               <a href="/admin/audit-log/" data-permission="manager" hidden>操作履歴 <span aria-hidden="true">→</span></a>
@@ -252,7 +269,7 @@ const recentActivity = [
             </ol>
           </section>
 
-          <section class="home-panel home-project-panel" aria-labelledby="home-project-heading">
+          <section class="home-panel home-project-panel" aria-labelledby="home-project-heading" data-home-widget="projects">
             <header class="home-panel-heading">
               <div><h2 id="home-project-heading">プロジェクト</h2><p>担当する運営サイト</p></div>
               <a href="/admin/manage/?project=atlas" data-permission="manager">管理 <span aria-hidden="true">→</span></a>
@@ -268,6 +285,57 @@ const recentActivity = [
         </div>
       </main>
     </div>
+
+    <dialog class="home-customizer" data-home-customizer aria-labelledby="home-customizer-heading">
+      <div class="home-customizer-content">
+        <header class="home-customizer-heading">
+          <div>
+            <h2 id="home-customizer-heading">ホームをカスタマイズ</h2>
+            <p>表示するカードと、同じ段の並び順を変更できます。</p>
+          </div>
+          <button type="button" class="home-customizer-close" data-home-customize-close aria-label="カスタマイズを閉じる">×</button>
+        </header>
+
+        <section class="home-customizer-section" aria-labelledby="home-customizer-visible-heading">
+          <h3 id="home-customizer-visible-heading">表示するカード</h3>
+          <div class="home-customizer-options">
+            <label><input type="checkbox" data-home-widget-toggle="member-dashboard" checked /><span>今日の予定とタスク</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="summary" checked /><span>運営状況</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="responses" checked /><span>今日の対応</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="calendar" checked /><span>次の予定</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="quick-links" checked /><span>すぐ開く</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="activity" checked /><span>最近の動き</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="projects" checked /><span>プロジェクト</span></label>
+          </div>
+        </section>
+
+        <section class="home-customizer-section" aria-labelledby="home-customizer-order-heading">
+          <h3 id="home-customizer-order-heading">並び順</h3>
+          <div class="home-customizer-order-groups">
+            <div>
+              <h4>今日の対応・予定</h4>
+              <ol data-home-layout-list="today">
+                <li data-home-layout-item="responses"><span>今日の対応</span><span class="home-order-controls"><button type="button" data-home-order-move="up" aria-label="今日の対応を上へ">↑</button><button type="button" data-home-order-move="down" aria-label="今日の対応を下へ">↓</button></span></li>
+                <li data-home-layout-item="calendar"><span>次の予定</span><span class="home-order-controls"><button type="button" data-home-order-move="up" aria-label="次の予定を上へ">↑</button><button type="button" data-home-order-move="down" aria-label="次の予定を下へ">↓</button></span></li>
+              </ol>
+            </div>
+            <div>
+              <h4>下段</h4>
+              <ol data-home-layout-list="bottom">
+                <li data-home-layout-item="activity"><span>最近の動き</span><span class="home-order-controls"><button type="button" data-home-order-move="up" aria-label="最近の動きを上へ">↑</button><button type="button" data-home-order-move="down" aria-label="最近の動きを下へ">↓</button></span></li>
+                <li data-home-layout-item="projects"><span>プロジェクト</span><span class="home-order-controls"><button type="button" data-home-order-move="up" aria-label="プロジェクトを上へ">↑</button><button type="button" data-home-order-move="down" aria-label="プロジェクトを下へ">↓</button></span></li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <p class="home-customizer-status" data-home-customizer-status role="status" aria-live="polite">変更はこのタブ内に一時保存されます。</p>
+        <footer class="home-customizer-footer">
+          <button type="button" class="home-customizer-reset" data-home-customize-reset>初期状態に戻す</button>
+          <button type="button" class="home-customizer-done" data-home-customize-close>閉じる</button>
+        </footer>
+      </div>
+    </dialog>
   </div>
 
   <script>
@@ -292,7 +360,170 @@ const recentActivity = [
       const responseFilters = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-home-response-filter]"));
       const responseCount = root.querySelector<HTMLElement>("[data-home-response-count]");
       const responseEmpty = root.querySelector<HTMLElement>("[data-home-response-empty]");
+      const sidebarToggle = root.querySelector<HTMLButtonElement>("[data-home-sidebar-toggle]");
+      const customizeOpenButton = root.querySelector<HTMLButtonElement>("[data-home-customize-open]");
+      const customizer = root.querySelector<HTMLDialogElement>("[data-home-customizer]");
+      const customizerStatus = root.querySelector<HTMLElement>("[data-home-customizer-status]");
+      const customizeResetButton = root.querySelector<HTMLButtonElement>("[data-home-customize-reset]");
+      const widgetToggles = Array.from(root.querySelectorAll<HTMLInputElement>("[data-home-widget-toggle]"));
+      const orderLists = Array.from(root.querySelectorAll<HTMLOListElement>("[data-home-layout-list]"));
       let activeResponseFilter = "all";
+
+      const preferenceKey = "atlasez.admin-home-prototype.v1";
+      const widgetIds = [
+        "member-dashboard",
+        "summary",
+        "responses",
+        "calendar",
+        "quick-links",
+        "activity",
+        "projects",
+      ] as const;
+      type WidgetId = (typeof widgetIds)[number];
+      type OrderGroup = "today" | "bottom";
+      type HomePreferences = {
+        sidebarCollapsed: boolean;
+        hiddenWidgets: WidgetId[];
+        orders: Record<OrderGroup, string[]>;
+      };
+      const defaultOrders: Record<OrderGroup, string[]> = {
+        today: ["responses", "calendar"],
+        bottom: ["activity", "projects"],
+      };
+      const newDefaultPreferences = (): HomePreferences => ({
+        sidebarCollapsed: false,
+        hiddenWidgets: [],
+        orders: {
+          today: [...defaultOrders.today],
+          bottom: [...defaultOrders.bottom],
+        },
+      });
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === "object" && value !== null;
+      let preferenceStorageAvailable = true;
+
+      const normalizeOrder = (candidate: unknown, defaults: string[]) => {
+        if (!Array.isArray(candidate)) return [...defaults];
+        const valid = candidate.filter(
+          (value): value is string => typeof value === "string" && defaults.includes(value),
+        );
+        return [...new Set(valid), ...defaults.filter((value) => !valid.includes(value))];
+      };
+
+      const readPreferences = (): HomePreferences => {
+        try {
+          const stored = window.sessionStorage.getItem(preferenceKey);
+          if (!stored) return newDefaultPreferences();
+          const parsed: unknown = JSON.parse(stored);
+          if (!isRecord(parsed)) return newDefaultPreferences();
+          const hiddenWidgets = Array.isArray(parsed.hiddenWidgets)
+            ? [...new Set(parsed.hiddenWidgets)].filter(
+                (value): value is WidgetId =>
+                  typeof value === "string" && widgetIds.includes(value as WidgetId),
+              )
+            : [];
+          const parsedOrders = isRecord(parsed.orders) ? parsed.orders : {};
+          return {
+            sidebarCollapsed: parsed.sidebarCollapsed === true,
+            hiddenWidgets,
+            orders: {
+              today: normalizeOrder(parsedOrders.today, defaultOrders.today),
+              bottom: normalizeOrder(parsedOrders.bottom, defaultOrders.bottom),
+            },
+          };
+        } catch {
+          preferenceStorageAvailable = false;
+          return newDefaultPreferences();
+        }
+      };
+
+      let preferences = readPreferences();
+
+      const showPreferenceStatus = (message: string) => {
+        if (customizerStatus) customizerStatus.textContent = message;
+      };
+
+      const savePreferences = () => {
+        try {
+          window.sessionStorage.setItem(preferenceKey, JSON.stringify(preferences));
+          preferenceStorageAvailable = true;
+          return true;
+        } catch {
+          preferenceStorageAvailable = false;
+          showPreferenceStatus("このタブには保存できません。表示中の間だけ変更が反映されます。");
+          return false;
+        }
+      };
+
+      const syncSidebarAppearance = () => {
+        root.classList.toggle("is-sidebar-collapsed", preferences.sidebarCollapsed);
+        const expanded = !preferences.sidebarCollapsed;
+        const label = expanded ? "ナビゲーションを折りたたむ" : "ナビゲーションを展開する";
+        sidebarToggle?.setAttribute("aria-expanded", String(expanded));
+        sidebarToggle?.setAttribute("aria-label", label);
+        sidebarToggle?.setAttribute("title", label);
+      };
+
+      const applyWidgetVisibility = () => {
+        const hidden = new Set(preferences.hiddenWidgets);
+        root.querySelectorAll<HTMLElement>("[data-home-widget]").forEach((widget) => {
+          const id = widget.dataset.homeWidget as WidgetId | undefined;
+          widget.toggleAttribute("data-home-custom-hidden", Boolean(id && hidden.has(id)));
+        });
+      };
+
+      const applyWidgetOrder = () => {
+        const groups: Record<OrderGroup, string[]> = {
+          today: ["responses", "calendar"],
+          bottom: ["activity", "projects"],
+        };
+        for (const group of ["today", "bottom"] as const) {
+          const container = root.querySelector<HTMLElement>(`[data-home-order-group="${group}"]`);
+          preferences.orders[group].forEach((id, index) => {
+            const widget = container?.querySelector<HTMLElement>(`[data-home-widget="${id}"]`);
+            if (widget) widget.style.order = String(index);
+          });
+          groups[group].forEach((id, index) => {
+            if (preferences.orders[group].includes(id)) return;
+            const widget = container?.querySelector<HTMLElement>(`[data-home-widget="${id}"]`);
+            if (widget) widget.style.order = String(index);
+          });
+        }
+      };
+
+      const refreshCustomizer = () => {
+        widgetToggles.forEach((input) => {
+          const id = input.dataset.homeWidgetToggle as WidgetId | undefined;
+          input.checked = Boolean(id && !preferences.hiddenWidgets.includes(id));
+        });
+        orderLists.forEach((list) => {
+          const group = list.dataset.homeLayoutList as OrderGroup | undefined;
+          if (!group) return;
+          const order = preferences.orders[group];
+          const items = Array.from(list.querySelectorAll<HTMLElement>("[data-home-layout-item]"));
+          items.sort((left, right) => {
+            return order.indexOf(left.dataset.homeLayoutItem ?? "") - order.indexOf(right.dataset.homeLayoutItem ?? "");
+          });
+          list.append(...items);
+          items.forEach((item, index) => {
+            item.querySelector<HTMLButtonElement>('[data-home-order-move="up"]')!.disabled = index === 0;
+            item.querySelector<HTMLButtonElement>('[data-home-order-move="down"]')!.disabled = index === items.length - 1;
+          });
+        });
+      };
+
+      const applyPreferences = () => {
+        syncSidebarAppearance();
+        applyWidgetVisibility();
+        applyWidgetOrder();
+        refreshCustomizer();
+      };
+
+      const persistPreferenceChange = (successMessage: string) => {
+        if (savePreferences()) showPreferenceStatus(successMessage);
+      };
+
+      applyPreferences();
 
       const syncSidebarAvailability = () => {
         if (!sidebar) return;
@@ -325,6 +556,69 @@ const recentActivity = [
       openButton?.addEventListener("click", openMobileNavigation);
       scrim?.addEventListener("click", closeMobileNavigation);
       navItems.forEach((item) => item.addEventListener("click", closeMobileNavigation));
+      sidebarToggle?.addEventListener("click", () => {
+        preferences.sidebarCollapsed = !preferences.sidebarCollapsed;
+        syncSidebarAppearance();
+        persistPreferenceChange("ナビゲーションの幅をこのタブに保存しました。");
+      });
+
+      customizeOpenButton?.addEventListener("click", () => {
+        if (!customizer || customizer.open) return;
+        refreshCustomizer();
+        showPreferenceStatus(
+          preferenceStorageAvailable
+            ? "変更はこのタブ内に一時保存されます。サーバーへは送信されません。"
+            : "このタブには保存できません。表示中の間だけ変更が反映されます。",
+        );
+        customizer.showModal();
+      });
+      root.querySelectorAll<HTMLButtonElement>("[data-home-customize-close]").forEach((button) => {
+        button.addEventListener("click", () => customizer?.close());
+      });
+      customizer?.addEventListener("click", (event) => {
+        if (event.target === customizer) customizer.close();
+      });
+
+      widgetToggles.forEach((input) => {
+        input.addEventListener("change", () => {
+          const id = input.dataset.homeWidgetToggle as WidgetId | undefined;
+          if (!id) return;
+          preferences.hiddenWidgets = input.checked
+            ? preferences.hiddenWidgets.filter((widget) => widget !== id)
+            : [...new Set([...preferences.hiddenWidgets, id])];
+          applyWidgetVisibility();
+          persistPreferenceChange("表示するカードを更新しました。");
+        });
+      });
+
+      orderLists.forEach((list) => {
+        list.addEventListener("click", (event) => {
+          const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-home-order-move]");
+          const item = button?.closest<HTMLElement>("[data-home-layout-item]");
+          const group = list.dataset.homeLayoutList as OrderGroup | undefined;
+          if (!button || !item || !group || button.disabled) return;
+          const order = [...preferences.orders[group]];
+          const index = order.indexOf(item.dataset.homeLayoutItem ?? "");
+          const offset = button.dataset.homeOrderMove === "up" ? -1 : 1;
+          const next = index + offset;
+          if (index < 0 || next < 0 || next >= order.length) return;
+          [order[index], order[next]] = [order[next], order[index]];
+          preferences.orders[group] = order;
+          applyWidgetOrder();
+          refreshCustomizer();
+          persistPreferenceChange("カードの並び順を更新しました。");
+        });
+      });
+
+      customizeResetButton?.addEventListener("click", () => {
+        preferences = newDefaultPreferences();
+        applyPreferences();
+        persistPreferenceChange("ホームを初期状態に戻しました。");
+      });
+
+      if (!preferenceStorageAvailable) {
+        showPreferenceStatus("このタブには保存できません。表示中の間だけ変更が反映されます。");
+      }
 
       const applySearchFilter = () => {
         const query = (search?.value ?? "").trim().toLocaleLowerCase("ja");
@@ -453,6 +747,8 @@ const recentActivity = [
     min-height: 100vh;
   }
 
+  .home-prototype-app.is-sidebar-collapsed { --home-nav-width: 68px; }
+
   :global(.home-prototype-app > .admin-nav[data-admin-nav]) {
     grid-column: 1 / -1;
     grid-row: 1;
@@ -468,6 +764,7 @@ const recentActivity = [
   }
 
   .home-prototype-app [hidden] { display: none !important; }
+  .home-prototype-app [data-home-custom-hidden] { display: none !important; }
 
   .home-sidebar {
     background: var(--background-secondary);
@@ -493,6 +790,37 @@ const recentActivity = [
   }
 
   .home-sidebar-heading strong { color: var(--text-secondary); font-size: 0.7rem; font-weight: 700; }
+
+  .home-sidebar-toggle,
+  .home-mobile-close {
+    align-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: var(--text-secondary);
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 32px;
+    justify-content: center;
+    width: 32px;
+  }
+
+  .home-sidebar-toggle:hover,
+  .home-mobile-close:hover { background: var(--background-inset); border-color: var(--border-default); color: var(--text-primary); }
+  .home-sidebar-toggle svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; transition: transform 140ms ease; width: 16px; }
+  .home-prototype-app.is-sidebar-collapsed .home-sidebar-toggle svg { transform: rotate(180deg); }
+
+  .home-prototype-app.is-sidebar-collapsed .home-sidebar-heading { justify-content: center; padding-inline: 0.4rem; }
+  .home-prototype-app.is-sidebar-collapsed .home-sidebar-heading strong,
+  .home-prototype-app.is-sidebar-collapsed .home-search,
+  .home-prototype-app.is-sidebar-collapsed .home-nav-group h2,
+  .home-prototype-app.is-sidebar-collapsed .home-nav-item span,
+  .home-prototype-app.is-sidebar-collapsed .home-nav-item small { display: none; }
+  .home-prototype-app.is-sidebar-collapsed .home-sidebar-nav { padding-inline: 0.35rem; }
+  .home-prototype-app.is-sidebar-collapsed .home-nav-group + .home-nav-group { margin-top: 0.65rem; }
+  .home-prototype-app.is-sidebar-collapsed .home-nav-item { grid-template-columns: minmax(0, 1fr); justify-items: center; padding-inline: 0.3rem; }
+  .home-prototype-app.is-sidebar-collapsed .home-nav-item svg { height: 18px; width: 18px; }
+  .home-prototype-app.is-sidebar-collapsed .home-nav-item.is-active::before { border-radius: 3px 0 0 3px; }
 
   .home-search {
     align-items: center;
@@ -561,7 +889,7 @@ const recentActivity = [
   .home-search-empty[hidden] { display: none; }
   .home-search-empty { color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; }
 
-  .home-mobile-close { align-items: center; background: transparent; border: 0; border-radius: 5px; color: var(--text-secondary); display: none; font-size: 1.35rem; height: 34px; justify-content: center; width: 34px; }
+  .home-mobile-close { display: none; font-size: 1.35rem; }
 
   .home-app-frame { grid-column: 2; grid-row: 2; min-width: 0; }
 
@@ -573,9 +901,41 @@ const recentActivity = [
   .home-prototype-note strong { color: var(--accent-primary); font-weight: 750; }
 
   .home-page-heading { align-items: center; display: flex; gap: 1rem; margin: 1.4rem 0 1rem; }
-  .home-heading-main { align-items: center; display: flex; gap: 0.8rem; min-width: 0; }
+  .home-heading-main { align-items: center; display: flex; flex: 1; gap: 0.8rem; min-width: 0; }
   .home-page-heading h1 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.3; margin: 0; }
   .home-page-heading p { color: var(--text-secondary); font-size: 0.75rem; margin: 0.28rem 0 0; }
+  .home-customize-button { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); cursor: pointer; display: inline-flex; flex: 0 0 auto; font: inherit; font-size: 0.68rem; gap: 0.4rem; min-height: 36px; padding: 0.35rem 0.65rem; }
+  .home-customize-button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .home-customize-button svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
+
+  .home-customizer { background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 10px; box-shadow: 0 24px 80px rgb(0 0 0 / 0.32); color: var(--text-primary); max-height: min(88dvh, 820px); max-width: min(620px, calc(100vw - 24px)); overflow: auto; padding: 0; width: min(620px, calc(100vw - 24px)); }
+  .home-customizer::backdrop { background: rgb(0 0 0 / 0.56); backdrop-filter: blur(2px); }
+  .home-customizer-content { display: grid; gap: 1.15rem; padding: clamp(1rem, 3vw, 1.4rem); }
+  .home-customizer-heading { align-items: start; display: flex; gap: 1rem; justify-content: space-between; }
+  .home-customizer-heading h2 { font-size: 1.02rem; line-height: 1.4; margin: 0; }
+  .home-customizer-heading p { color: var(--text-secondary); font-size: 0.7rem; margin: 0.25rem 0 0; }
+  .home-customizer-close { align-items: center; background: transparent; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); cursor: pointer; display: inline-flex; flex: 0 0 auto; font: inherit; font-size: 1.2rem; height: 34px; justify-content: center; width: 34px; }
+  .home-customizer-close:hover { background: var(--background-inset); color: var(--text-primary); }
+  .home-customizer-section { border-top: 1px solid var(--border-default); padding-top: 0.9rem; }
+  .home-customizer-section h3 { font-size: 0.76rem; margin: 0 0 0.55rem; }
+  .home-customizer-options { display: grid; gap: 0.35rem 0.8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-customizer-options label { align-items: center; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); cursor: pointer; display: flex; font-size: 0.68rem; gap: 0.5rem; min-height: 38px; padding: 0.4rem 0.55rem; }
+  .home-customizer-options label:has(input:checked) { background: var(--background-secondary); color: var(--text-primary); }
+  .home-customizer-options input { accent-color: var(--accent-primary); height: 15px; margin: 0; width: 15px; }
+  .home-customizer-order-groups { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-customizer-order-groups h4 { color: var(--text-secondary); font-size: 0.65rem; font-weight: 650; margin: 0 0 0.3rem; }
+  .home-customizer-order-groups ol { list-style: none; margin: 0; padding: 0; }
+  .home-customizer-order-groups li { align-items: center; border: 1px solid var(--border-default); border-radius: 5px; display: flex; font-size: 0.68rem; gap: 0.45rem; justify-content: space-between; min-height: 42px; padding: 0.3rem 0.4rem 0.3rem 0.6rem; }
+  .home-customizer-order-groups li + li { margin-top: 0.35rem; }
+  .home-order-controls { display: inline-flex; gap: 0.2rem; }
+  .home-order-controls button { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); cursor: pointer; display: inline-flex; font: inherit; height: 30px; justify-content: center; width: 30px; }
+  .home-order-controls button:hover:not(:disabled) { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .home-order-controls button:disabled { cursor: not-allowed; opacity: 0.38; }
+  .home-customizer-status { background: var(--background-secondary); border-radius: 5px; color: var(--text-secondary); font-size: 0.65rem; line-height: 1.5; margin: 0; padding: 0.5rem 0.6rem; }
+  .home-customizer-footer { align-items: center; display: flex; gap: 0.5rem; justify-content: space-between; }
+  .home-customizer-footer button { background: transparent; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 0.67rem; min-height: 36px; padding: 0.35rem 0.65rem; }
+  .home-customizer-footer button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .home-customizer-footer .home-customizer-done { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--background-primary); font-weight: 700; }
   .home-summary { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 7px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; }
   .home-summary a { display: grid; gap: 0.12rem; min-width: 0; padding: 0.65rem 0.9rem; text-decoration: none; }
   .home-summary a + a { border-left: 1px solid var(--border-default); }
@@ -697,6 +1057,7 @@ const recentActivity = [
     .home-prototype-app.is-nav-open .home-mobile-scrim { display: block; z-index: 260; }
     .home-mobile-close,
     .home-mobile-menu { display: inline-flex; }
+    .home-sidebar-toggle { display: none; }
     .home-main { padding: 0.8rem 0.75rem 2rem; }
     .home-main-grid,
     .home-bottom-grid { grid-template-columns: minmax(0, 1fr); }
@@ -706,8 +1067,10 @@ const recentActivity = [
   }
 
   @media (max-width: 480px) {
-    .home-page-heading { display: grid; gap: 0.65rem; }
+    .home-page-heading { align-items: start; display: grid; gap: 0.65rem; grid-template-columns: minmax(0, 1fr) auto; }
     .home-heading-main { align-items: start; }
+    .home-customize-button { align-self: start; font-size: 0; gap: 0; padding-inline: 0; width: 36px; }
+    .home-customize-button svg { flex: 0 0 auto; }
     .home-summary { grid-template-columns: minmax(0, 1fr); }
     .home-summary a + a { border-left: 0; border-top: 1px solid var(--border-default); }
     .home-summary a { align-items: center; column-gap: 0.6rem; grid-template-columns: minmax(0, 1fr) auto; padding: 0.55rem 0.7rem; }
@@ -715,6 +1078,8 @@ const recentActivity = [
     .home-summary a small { grid-column: 1; }
     .home-summary a strong { grid-column: 2; grid-row: 1 / span 2; }
     .home-quick-grid { grid-template-columns: minmax(0, 1fr); }
+    .home-customizer-options,
+    .home-customizer-order-groups { grid-template-columns: minmax(0, 1fr); }
     .home-response-row { gap: 0.4rem; }
     .home-response-copy strong { white-space: normal; }
     .home-status { font-size: 0.56rem; padding: 0.1rem 0.25rem; }
