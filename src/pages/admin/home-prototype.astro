@@ -61,10 +61,10 @@ const icons: Record<string, string> = {
 };
 
 const responseItems = [
-  { label: "運営参加応募への返信を確認", detail: "応募管理 · 2日前 · アトラス", mark: "応", status: "未対応", tone: "warning", href: "/admin/applications/?project=atlas", permission: "manager", project: "atlas" },
-  { label: "「線形代数の基礎」の最終レビュー", detail: "編集・フィードバック · 今日 17:00", mark: "編", status: "今日まで", tone: "info", href: "/admin/articles/", permission: "admin" },
-  { label: "入門記事の図版を差し替える", detail: "タスク · 担当: あなた · 今日", mark: "タ", status: "進行中", tone: "neutral", href: "/admin/operations/?project=atlas", permission: "admin" },
-  { label: "メンバーのプロフィール変更を確認", detail: "運営内自己紹介 · 昨日", mark: "承", status: "承認待ち", tone: "success", href: "/admin/project-profile-requests/?project=atlas", permission: "manager", project: "atlas" },
+  { label: "運営参加応募への返信を確認", detail: "応募管理 · 2日前 · アトラス", mark: "応", status: "未対応", tone: "warning", href: "/admin/applications/?project=atlas", permission: "manager", project: "atlas", assignee: "other", overdue: true },
+  { label: "「線形代数の基礎」の最終レビュー", detail: "編集・フィードバック · 今日 17:00", mark: "編", status: "今日まで", tone: "info", href: "/admin/articles/", permission: "admin", assignee: "me", overdue: false },
+  { label: "入門記事の図版を差し替える", detail: "タスク · 担当: あなた · 今日", mark: "タ", status: "進行中", tone: "neutral", href: "/admin/operations/?project=atlas", permission: "admin", assignee: "me", overdue: false },
+  { label: "メンバーのプロフィール変更を確認", detail: "運営内自己紹介 · 昨日", mark: "承", status: "承認待ち", tone: "success", href: "/admin/project-profile-requests/?project=atlas", permission: "manager", project: "atlas", assignee: "other", overdue: false },
 ];
 
 const upcomingEvents = [
@@ -173,7 +173,7 @@ const recentActivity = [
       <main class="home-main">
         <aside class="home-prototype-note" role="note">
           <strong>プロトタイプ</strong>
-          <span>件数・予定・活動履歴は表示例です。実データや操作には接続していません。</span>
+          <span>表示内容はすべてサンプルです。フィルターは画面内の表示だけを切り替え、実データの取得・保存・更新は行いません。</span>
         </aside>
 
         <header class="home-page-heading">
@@ -192,6 +192,26 @@ const recentActivity = [
           </div>
         </section>
 
+        <section class="home-member-dashboard" aria-labelledby="home-member-dashboard-heading" data-home-member-dashboard hidden>
+          <header class="home-section-heading"><div><h2 id="home-member-dashboard-heading">今日の予定とタスク</h2><p>自分に関係する項目の表示例です。</p></div><span class="home-sample-label">サンプル</span></header>
+          <div class="home-member-grid">
+            <section class="home-panel" aria-labelledby="home-member-tasks-heading">
+              <header class="home-panel-heading"><div><h3 id="home-member-tasks-heading">自分の担当タスク</h3><p>今週のサンプル · 2件</p></div><a href="/admin/member-tasks/">一覧 <span aria-hidden="true">→</span></a></header>
+              <ul class="home-member-list">
+                <li><span class="home-member-list-icon tone-warning" aria-hidden="true">!</span><span class="home-member-list-copy"><strong>メンバーページの紹介文を確認</strong><small>期限: 今日 · 運営サイト</small></span><span class="home-member-state">確認待ち</span></li>
+                <li><span class="home-member-list-icon tone-info" aria-hidden="true">✓</span><span class="home-member-list-copy"><strong>次回ミーティングの議題をまとめる</strong><small>期限: 12月8日 · 事務局</small></span><span class="home-member-state">進行中</span></li>
+              </ul>
+            </section>
+            <section class="home-panel" aria-labelledby="home-member-events-heading">
+              <header class="home-panel-heading"><div><h3 id="home-member-events-heading">自分の予定</h3><p>次の予定のサンプル</p></div><a href="/admin/member-calendar/">一覧 <span aria-hidden="true">→</span></a></header>
+              <ul class="home-member-list home-member-events-list">
+                <li><time class="home-member-time"><strong>15:00</strong><small>今日</small></time><span class="home-event-marker" aria-hidden="true"></span><span class="home-member-list-copy"><strong>記事レビュー会</strong><small>オンライン · 編集チーム</small></span></li>
+                <li><time class="home-member-time"><strong>10:30</strong><small>明日</small></time><span class="home-event-marker is-muted" aria-hidden="true"></span><span class="home-member-list-copy"><strong>運営定例</strong><small>オンライン · 事務局</small></span></li>
+              </ul>
+            </section>
+          </div>
+        </section>
+
         <section class="home-summary" aria-label="運営状況の表示例" data-admin-content hidden>
           <a href="/admin/action-center/" data-permission="admin" hidden><span>要対応</span><strong>8</strong><small>記事レビュー・応募・申請</small></a>
           <a href="/admin/operations/?project=atlas" data-permission="admin" hidden><span>今日が期限</span><strong>3</strong><small>自分の担当 2件</small></a>
@@ -204,15 +224,22 @@ const recentActivity = [
               <div><h2 id="home-response-heading">今日の対応</h2><p>優先して確認したい項目 <span>· 表示例</span></p></div>
               <a href="/admin/action-center/" data-permission="admin" hidden>すべて見る <span aria-hidden="true">→</span></a>
             </header>
+            <div class="home-response-controls" role="group" aria-label="今日の対応を絞り込む">
+              <button type="button" class="home-filter-button is-active" data-home-response-filter="all" aria-pressed="true">すべて</button>
+              <button type="button" class="home-filter-button" data-home-response-filter="mine" aria-pressed="false">自分の担当</button>
+              <button type="button" class="home-filter-button" data-home-response-filter="overdue" aria-pressed="false">期限超過</button>
+              <span class="home-response-count" data-home-response-count aria-live="polite"></span>
+            </div>
             <div class="home-response-list">
               {responseItems.map((item) => (
-                <a class="home-response-row" href={item.href} data-permission={item.permission} data-project={item.project} hidden>
+                <a class="home-response-row" href={item.href} data-permission={item.permission} data-project={item.project} data-home-assignee={item.assignee} data-home-overdue={item.overdue} hidden>
                   <span class:list={["home-response-mark", "tone-" + item.tone]} aria-hidden="true">{item.mark}</span>
                   <span class="home-response-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
                   <span class:list={["home-status", "tone-" + item.tone]}>{item.status}</span>
                   <span class="home-row-arrow" aria-hidden="true">→</span>
                 </a>
               ))}
+              <p class="home-response-empty" data-home-response-empty hidden>該当する項目はありません。</p>
             </div>
           </section>
 
@@ -295,6 +322,12 @@ const recentActivity = [
       const openButton = root.querySelector<HTMLButtonElement>("[data-home-open]");
       const closeButton = root.querySelector<HTMLButtonElement>("[data-home-close]");
       const scrim = root.querySelector<HTMLElement>("[data-home-scrim]");
+      const memberDashboard = root.querySelector<HTMLElement>("[data-home-member-dashboard]");
+      const responseRows = Array.from(root.querySelectorAll<HTMLAnchorElement>(".home-response-row"));
+      const responseFilters = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-home-response-filter]"));
+      const responseCount = root.querySelector<HTMLElement>("[data-home-response-count]");
+      const responseEmpty = root.querySelector<HTMLElement>("[data-home-response-empty]");
+      let activeResponseFilter = "all";
 
       const closeMobileNavigation = () => {
         root.classList.remove("is-nav-open");
@@ -334,6 +367,32 @@ const recentActivity = [
       };
       search?.addEventListener("input", applySearchFilter);
 
+      const applyResponseFilter = () => {
+        const permittedRows = responseRows.filter((row) => row.dataset.permissionAllowed === "true");
+        const visibleRows = permittedRows.filter((row) => {
+          if (activeResponseFilter === "mine") return row.dataset.homeAssignee === "me";
+          if (activeResponseFilter === "overdue") return row.dataset.homeOverdue === "true";
+          return true;
+        });
+        responseRows.forEach((row) => {
+          row.hidden = !visibleRows.includes(row);
+        });
+        if (responseEmpty) responseEmpty.hidden = visibleRows.length > 0;
+        if (responseCount) responseCount.textContent = `${visibleRows.length}件を表示 / ${permittedRows.length}件`;
+      };
+
+      responseFilters.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeResponseFilter = button.dataset.homeResponseFilter ?? "all";
+          responseFilters.forEach((filter) => {
+            const isActive = filter === button;
+            filter.classList.toggle("is-active", isActive);
+            filter.setAttribute("aria-pressed", String(isActive));
+          });
+          applyResponseFilter();
+        });
+      });
+
       void fetchAdminAuthStatus().then((response) => {
         const status = response.data;
         const canAccessAdmin = response.ok && status.canAccessAdmin === true;
@@ -347,11 +406,25 @@ const recentActivity = [
           if (permission === "manager") {
             allowed = isManager || managerProjects.length > 0 && (!project || managerProjects.includes(project));
           }
+          item.dataset.permissionAllowed = String(allowed);
           item.hidden = !allowed;
         });
         root.querySelectorAll<HTMLElement>("[data-admin-content]").forEach((item) => {
           item.hidden = !canAccessAdmin;
         });
+        if (memberDashboard) memberDashboard.hidden = canAccessAdmin;
+        applyResponseFilter();
+        applySearchFilter();
+      }).catch(() => {
+        root.querySelectorAll<HTMLElement>("[data-permission]").forEach((item) => {
+          item.hidden = true;
+          item.dataset.permissionAllowed = "false";
+        });
+        root.querySelectorAll<HTMLElement>("[data-admin-content]").forEach((item) => {
+          item.hidden = true;
+        });
+        if (memberDashboard) memberDashboard.hidden = false;
+        applyResponseFilter();
         applySearchFilter();
       });
 
@@ -559,6 +632,26 @@ const recentActivity = [
   .home-summary strong { color: var(--accent-primary); font-size: 1.1rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
   .home-summary small { color: var(--text-muted); font-size: 0.62rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  .home-personal-section { margin-bottom: 1rem; }
+  .home-member-dashboard { margin-top: 1.35rem; }
+  .home-member-dashboard .home-section-heading { align-items: center; }
+  .home-sample-label { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 99px; color: var(--text-muted); font-size: 0.58rem; padding: 0.18rem 0.48rem; }
+  .home-member-grid { display: grid; gap: 0.9rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0.75rem; }
+  .home-member-grid .home-panel-heading { align-items: start; }
+  .home-member-grid .home-panel-heading h3 { font-size: 0.8rem; margin: 0; }
+  .home-member-grid .home-panel-heading > a { font-size: 0.63rem; }
+  .home-member-list { list-style: none; margin: 0.55rem 0 0; padding: 0; }
+  .home-member-list li { align-items: center; border-top: 1px solid var(--border-default); display: flex; gap: 0.55rem; min-height: 3.25rem; padding: 0.5rem 0; }
+  .home-member-list-icon { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; display: inline-flex; flex: 0 0 1.6rem; font-size: 0.65rem; font-weight: 800; height: 1.6rem; justify-content: center; }
+  .home-member-list-copy { display: grid; flex: 1; gap: 0.12rem; min-width: 0; }
+  .home-member-list-copy strong { font-size: 0.66rem; line-height: 1.4; }
+  .home-member-list-copy small { color: var(--text-secondary); font-size: 0.59rem; }
+  .home-member-state { border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); flex: 0 0 auto; font-size: 0.57rem; padding: 0.1rem 0.3rem; }
+  .home-member-events-list li { display: grid; grid-template-columns: 2.9rem 2px minmax(0, 1fr); }
+  .home-member-time { display: grid; text-align: right; }
+  .home-member-time strong { font-size: 0.67rem; }
+  .home-member-time small { color: var(--text-secondary); font-size: 0.57rem; }
+
   .home-main-grid,
   .home-bottom-grid { align-items: start; display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.9fr); }
   .home-bottom-grid { grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr); margin-top: 1rem; }
@@ -576,6 +669,13 @@ const recentActivity = [
   .home-panel-footer:hover { text-decoration: underline; }
 
   .home-response-list { margin-top: 0.55rem; }
+  .home-response-controls { align-items: center; display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.7rem; }
+  .home-filter-button { background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 99px; color: var(--text-secondary); cursor: pointer; font: inherit; font-size: 0.61rem; padding: 0.28rem 0.58rem; }
+  .home-filter-button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .home-filter-button.is-active { background: var(--background-secondary); border-color: var(--accent-primary); color: var(--accent-primary); font-weight: 700; }
+  .home-filter-button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+  .home-response-count { color: var(--text-muted); font-size: 0.59rem; margin-left: auto; }
+  .home-response-empty { border-top: 1px solid var(--border-default); color: var(--text-secondary); font-size: 0.66rem; margin: 0; padding: 1.1rem 0.25rem; }
   .home-response-row { align-items: center; border-top: 1px solid var(--border-default); color: var(--text-primary); display: flex; gap: 0.55rem; min-height: 3.55rem; text-decoration: none; }
   .home-response-row:hover { background: var(--background-secondary); }
   .home-response-mark { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; display: inline-flex; flex: 0 0 1.7rem; font-size: 0.62rem; font-weight: 800; height: 1.7rem; justify-content: center; }
@@ -635,6 +735,7 @@ const recentActivity = [
   @media (max-width: 1100px) {
     .home-main-grid,
     .home-bottom-grid { grid-template-columns: minmax(0, 1fr); }
+    .home-member-grid { grid-template-columns: minmax(0, 1fr); }
     .home-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
