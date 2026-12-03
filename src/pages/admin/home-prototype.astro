@@ -1,0 +1,792 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+
+const responseItems = [
+  {
+    label: "運営参加応募への返信を確認",
+    detail: "応募管理 · 2日前 · アトラス",
+    mark: "!",
+    markClass: "mark-attention",
+    status: "未対応",
+    statusClass: "status-attention",
+    href: "/admin/applications/?project=atlas",
+  },
+  {
+    label: "「線形代数の基礎」の最終レビュー",
+    detail: "編集・フィードバック · 今日 17:00",
+    mark: "編",
+    markClass: "mark-review",
+    status: "今日まで",
+    statusClass: "status-review",
+    href: "/admin/articles/",
+  },
+  {
+    label: "入門記事の図版を差し替える",
+    detail: "タスク · 担当: あなた · 今日",
+    mark: "タ",
+    markClass: "mark-progress",
+    status: "進行中",
+    statusClass: "status-progress",
+    href: "/admin/operations/?project=atlas",
+  },
+  {
+    label: "メンバーのプロフィール変更を確認",
+    detail: "運営内自己紹介 · 昨日",
+    mark: "承",
+    markClass: "mark-pending",
+    status: "承認待ち",
+    statusClass: "status-pending",
+    href: "/admin/project-profile-requests/?project=atlas",
+  },
+];
+
+const upcomingEvents = [
+  {
+    time: "15:00",
+    day: "今日",
+    title: "記事レビュー会",
+    detail: "オンライン · 編集チーム",
+  },
+  {
+    time: "10:30",
+    day: "明日",
+    title: "運営定例",
+    detail: "オンライン · 事務局",
+  },
+  {
+    time: "終日",
+    day: "12月7日",
+    title: "原稿の公開予定",
+    detail: "公開処理 2件",
+  },
+];
+
+const menuGroups = [
+  {
+    title: "編集・フィードバック",
+    description: "記事の編集、レビュー、問題報告を確認します。",
+    items: [
+      {
+        label: "編集・フィードバック",
+        detail: "原稿とコメントの一覧",
+        href: "/admin/articles/",
+      },
+      {
+        label: "作業の進め方",
+        detail: "運営ガイドと編集手順",
+        href: "/admin/guide/",
+      },
+      {
+        label: "問題報告",
+        detail: "記事やサイトの報告",
+        href: "/admin/reports/?project=atlas",
+      },
+    ],
+  },
+  {
+    title: "タスク・進行管理",
+    description: "担当作業、進捗、予定をまとめて管理します。",
+    items: [
+      {
+        label: "タスク管理",
+        detail: "担当タスクと期限",
+        href: "/admin/operations/?project=atlas",
+      },
+      {
+        label: "進捗報告",
+        detail: "運営メンバーの進捗",
+        href: "/admin/progress/?project=atlas",
+      },
+      {
+        label: "カレンダー",
+        detail: "運営予定と参加状況",
+        href: "/admin/calendar/?project=atlas",
+      },
+    ],
+  },
+  {
+    title: "運営情報",
+    description: "メンバー、担当分野、運営ルールを確認します。",
+    items: [
+      {
+        label: "運営メンバー",
+        detail: "メンバーと担当分野",
+        href: "/admin/member-management/?project=atlas",
+      },
+      {
+        label: "運営内自己紹介",
+        detail: "プロジェクトのメンバー紹介",
+        href: "/admin/introductions/?project=atlas",
+      },
+      {
+        label: "諸手続き",
+        detail: "活動休止・退会・再開",
+        href: "/admin/procedures/?project=atlas",
+      },
+    ],
+  },
+  {
+    title: "プロジェクト管理",
+    description: "責任者向けの設定と運営状況です。",
+    items: [
+      {
+        label: "管理トップ",
+        detail: "権限、応募、統計など",
+        href: "/admin/manage/?project=atlas",
+      },
+      {
+        label: "ジャンル・役割管理",
+        detail: "担当分野と役割",
+        href: "/admin/genre-roles/?project=atlas",
+      },
+      {
+        label: "閲覧統計",
+        detail: "学習サイトの利用状況",
+        href: "/admin/analytics/?project=atlas",
+      },
+    ],
+  },
+];
+---
+
+<AdminLayout
+  title="運営Homeプロトタイプ"
+  description="学習サイト「アトラス」運営Homeの独立した画面案"
+>
+  <main class="admin-home-prototype" data-admin-home-prototype>
+    <aside class="prototype-notice" role="note">
+      <strong>プロトタイプ</strong>
+      <span>表示内容はサンプルです。実データや操作には接続していません。</span>
+    </aside>
+
+    <header class="prototype-heading">
+      <div>
+        <p class="prototype-eyebrow">PROJECT HOME <span>·</span> 学習サイト運営</p>
+        <h1>アトラス学習サイト運営</h1>
+        <p class="prototype-description">
+          記事の確認、メンバー対応、日々の運営タスクをここから進められます。
+        </p>
+      </div>
+      <a class="prototype-return" href="/admin/portal/">
+        メンバー用サイトへ戻る <span aria-hidden="true">→</span>
+      </a>
+    </header>
+
+    <section class="prototype-summary" aria-label="運営状況の表示例">
+      <a href="/admin/action-center/">
+        <span>要対応</span>
+        <strong>8</strong>
+        <small>記事レビュー・応募・申請</small>
+      </a>
+      <a href="/admin/operations/?project=atlas">
+        <span>今日が期限</span>
+        <strong>3</strong>
+        <small>自分の担当 2件</small>
+      </a>
+      <a href="/admin/calendar/?project=atlas">
+        <span>今週の予定</span>
+        <strong>4</strong>
+        <small>次の予定 15:00</small>
+      </a>
+    </section>
+
+    <div class="prototype-focus-grid">
+      <section class="prototype-section" aria-labelledby="prototype-response-heading">
+        <header class="prototype-section-heading">
+          <div>
+            <h2 id="prototype-response-heading">今日の対応</h2>
+            <p>優先して確認したい項目 <span>· 表示例</span></p>
+          </div>
+          <a href="/admin/action-center/">アクションセンター <span aria-hidden="true">→</span></a>
+        </header>
+        <div class="prototype-tabs" aria-label="対応項目の絞り込み">
+          <span aria-current="page">すべて <b>8</b></span>
+          <span>自分の担当 <b>4</b></span>
+          <span>期限超過 <b>1</b></span>
+        </div>
+        <div class="prototype-response-list">
+          {
+            responseItems.map((item) => (
+              <a class="prototype-response-row" href={item.href}>
+                <span
+                  class:list={["prototype-item-mark", item.markClass]}
+                  aria-hidden="true"
+                >
+                  {item.mark}
+                </span>
+                <span class="prototype-item-copy">
+                  <strong>{item.label}</strong>
+                  <small>{item.detail}</small>
+                </span>
+                <span class:list={["prototype-status", item.statusClass]}>
+                  {item.status}
+                </span>
+              </a>
+            ))
+          }
+        </div>
+        <a class="prototype-section-footer" href="/admin/action-center/">
+          すべての対応を見る <span aria-hidden="true">→</span>
+        </a>
+      </section>
+
+      <section class="prototype-section" aria-labelledby="prototype-calendar-heading">
+        <header class="prototype-section-heading">
+          <div>
+            <h2 id="prototype-calendar-heading">次の予定</h2>
+            <p>アトラス運営カレンダー <span>· 表示例</span></p>
+          </div>
+          <a href="/admin/calendar/?project=atlas">カレンダー <span aria-hidden="true">→</span></a>
+        </header>
+        <div class="prototype-events">
+          {
+            upcomingEvents.map((event, index) => (
+              <a class="prototype-event" href="/admin/calendar/?project=atlas">
+                <time>
+                  <strong>{event.time}</strong>
+                  <small>{event.day}</small>
+                </time>
+                <span
+                  class:list={[
+                    "prototype-event-marker",
+                    index > 0 && "prototype-event-marker-muted",
+                  ]}
+                  aria-hidden="true"
+                />
+                <span class="prototype-event-copy">
+                  <strong>{event.title}</strong>
+                  <small>{event.detail}</small>
+                </span>
+              </a>
+            ))
+          }
+        </div>
+        <a class="prototype-section-footer" href="/admin/calendar/?project=atlas">
+          予定を追加・確認する <span aria-hidden="true">→</span>
+        </a>
+      </section>
+    </div>
+
+    <section class="prototype-menu" aria-labelledby="prototype-menu-heading">
+      <header class="prototype-section-heading prototype-menu-heading">
+        <div>
+          <h2 id="prototype-menu-heading">運営メニュー</h2>
+          <p>現在の運営サイトにある機能へのショートカットです。</p>
+        </div>
+        <a href="/admin/manage/?project=atlas">管理トップ <span aria-hidden="true">→</span></a>
+      </header>
+      <div class="prototype-menu-groups">
+        {
+          menuGroups.map((group) => (
+            <section class="prototype-menu-group">
+              <header>
+                <h3>{group.title}</h3>
+                <p>{group.description}</p>
+              </header>
+              <div class="prototype-menu-links">
+                {group.items.map((item) => (
+                  <a href={item.href}>
+                    <strong>{item.label}</strong>
+                    <small>{item.detail}</small>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </section>
+  </main>
+</AdminLayout>
+
+<style>
+  .admin-home-prototype {
+    margin: 0 auto;
+    max-width: 1200px;
+    padding: 0 1.25rem 4rem;
+  }
+
+  .prototype-notice {
+    align-items: center;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-default);
+    color: var(--text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.72rem;
+    gap: 0.35rem 0.65rem;
+    line-height: 1.5;
+    margin-top: 1rem;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .prototype-notice strong {
+    color: var(--accent-primary);
+  }
+
+  .prototype-heading {
+    align-items: end;
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: 1.8rem 0 1.3rem;
+  }
+
+  .prototype-eyebrow {
+    color: var(--accent-primary);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    margin: 0 0 0.25rem;
+  }
+
+  .prototype-eyebrow span {
+    color: var(--text-muted);
+    padding: 0 0.15rem;
+  }
+
+  .prototype-heading h1 {
+    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    letter-spacing: -0.035em;
+    margin: 0;
+  }
+
+  .prototype-description {
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    margin: 0.4rem 0 0;
+  }
+
+  .prototype-return {
+    color: var(--accent-primary);
+    flex: 0 0 auto;
+    font-size: 0.74rem;
+    font-weight: 750;
+    padding-bottom: 0.2rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .prototype-return:hover,
+  .prototype-section-heading > a:hover,
+  .prototype-section-footer:hover {
+    text-decoration: underline;
+  }
+
+  .prototype-summary {
+    background: var(--background-secondary);
+    border: 1px solid var(--border-default);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 1rem 0 1.2rem;
+  }
+
+  .prototype-summary a {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.72rem 0.9rem;
+    text-decoration: none;
+  }
+
+  .prototype-summary a + a {
+    border-left: 1px solid var(--border-default);
+  }
+
+  .prototype-summary a:hover {
+    background: var(--background-inset);
+  }
+
+  .prototype-summary span {
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+
+  .prototype-summary strong {
+    color: var(--task-count, var(--accent-primary));
+    font-size: 1.18rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  .prototype-summary small {
+    color: var(--text-muted);
+    font-size: 0.66rem;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .prototype-focus-grid {
+    align-items: start;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.9fr);
+  }
+
+  .prototype-section {
+    background: var(--background-secondary);
+    border: 1px solid var(--border-default);
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .prototype-section-heading {
+    align-items: center;
+    display: flex;
+    gap: 0.7rem;
+    justify-content: space-between;
+  }
+
+  .prototype-section-heading h2 {
+    font-size: 1rem;
+    line-height: 1.35;
+    margin: 0;
+  }
+
+  .prototype-section-heading p {
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    line-height: 1.5;
+    margin: 0.2rem 0 0;
+  }
+
+  .prototype-section-heading p span {
+    color: var(--text-muted);
+  }
+
+  .prototype-section-heading > a,
+  .prototype-section-footer {
+    color: var(--accent-primary);
+    flex: 0 0 auto;
+    font-size: 0.7rem;
+    font-weight: 750;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .prototype-tabs {
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.85rem;
+  }
+
+  .prototype-tabs span {
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    padding: 0 0 0.45rem;
+    white-space: nowrap;
+  }
+
+  .prototype-tabs b {
+    font-weight: 500;
+    margin-left: 0.18rem;
+  }
+
+  .prototype-tabs [aria-current="page"] {
+    border-bottom: 2px solid var(--accent-primary);
+    color: var(--text-primary);
+    font-weight: 800;
+  }
+
+  .prototype-response-row {
+    align-items: center;
+    border-bottom: 1px solid var(--border-default);
+    color: var(--text-primary);
+    display: flex;
+    gap: 0.65rem;
+    min-height: 3.65rem;
+    text-decoration: none;
+  }
+
+  .prototype-response-row:hover {
+    background: var(--background-inset);
+  }
+
+  .prototype-item-mark {
+    align-items: center;
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    color: var(--accent-primary);
+    display: inline-flex;
+    flex: 0 0 1.8rem;
+    font-size: 0.65rem;
+    font-weight: 850;
+    height: 1.8rem;
+    justify-content: center;
+    width: 1.8rem;
+  }
+
+  .mark-attention {
+    color: var(--warning, var(--accent-primary));
+  }
+
+  .mark-review {
+    color: var(--info, var(--accent-primary));
+  }
+
+  .mark-pending {
+    color: var(--success, var(--accent-primary));
+  }
+
+  .prototype-item-copy {
+    display: grid;
+    flex: 1;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .prototype-item-copy strong {
+    font-size: 0.73rem;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .prototype-item-copy small {
+    color: var(--text-secondary);
+    font-size: 0.65rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .prototype-status {
+    background: var(--background-primary);
+    border: 1px solid var(--border-default);
+    color: var(--text-secondary);
+    flex: 0 0 auto;
+    font-size: 0.63rem;
+    padding: 0.15rem 0.4rem;
+    white-space: nowrap;
+  }
+
+  .status-attention {
+    color: var(--warning, var(--text-secondary));
+  }
+
+  .status-review {
+    color: var(--info, var(--text-secondary));
+  }
+
+  .status-pending {
+    color: var(--success, var(--text-secondary));
+  }
+
+  .prototype-section-footer {
+    display: inline-block;
+    margin-top: 0.7rem;
+  }
+
+  .prototype-events {
+    margin-top: 0.3rem;
+  }
+
+  .prototype-event {
+    align-items: center;
+    color: var(--text-primary);
+    display: grid;
+    gap: 0.6rem;
+    grid-template-columns: 3.2rem 0.2rem minmax(0, 1fr);
+    padding: 0.65rem 0;
+    text-decoration: none;
+  }
+
+  .prototype-event + .prototype-event {
+    border-top: 1px solid var(--border-default);
+  }
+
+  .prototype-event time {
+    display: grid;
+    text-align: right;
+  }
+
+  .prototype-event time strong {
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+
+  .prototype-event time small,
+  .prototype-event-copy small {
+    color: var(--text-secondary);
+    font-size: 0.62rem;
+  }
+
+  .prototype-event-marker {
+    align-self: stretch;
+    background: var(--accent-primary);
+    min-height: 2rem;
+  }
+
+  .prototype-event-marker-muted {
+    background: var(--border-default);
+  }
+
+  .prototype-event-copy {
+    display: grid;
+    gap: 0.12rem;
+  }
+
+  .prototype-event-copy strong {
+    font-size: 0.7rem;
+    font-weight: 750;
+  }
+
+  .prototype-menu {
+    margin-top: 1.5rem;
+  }
+
+  .prototype-menu-heading {
+    border-bottom: 1px solid var(--border-default);
+    padding-bottom: 0.65rem;
+  }
+
+  .prototype-menu-groups {
+    display: grid;
+    gap: 0.8rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0.8rem;
+  }
+
+  .prototype-menu-group {
+    background: color-mix(in srgb, var(--background-secondary) 52%, transparent);
+    border: 1px solid var(--border-default);
+    min-width: 0;
+    padding: 0.85rem;
+  }
+
+  .prototype-menu-group h3 {
+    font-size: 0.83rem;
+    margin: 0;
+  }
+
+  .prototype-menu-group > header p {
+    color: var(--text-secondary);
+    font-size: 0.67rem;
+    line-height: 1.5;
+    margin: 0.18rem 0 0;
+  }
+
+  .prototype-menu-links {
+    display: grid;
+    gap: 0.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0.65rem;
+  }
+
+  .prototype-menu-links a {
+    background: var(--background-secondary);
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+    display: grid;
+    gap: 0.15rem;
+    min-height: 3.8rem;
+    padding: 0.55rem 1.35rem 0.55rem 0.6rem;
+    position: relative;
+    text-decoration: none;
+  }
+
+  .prototype-menu-links a:hover,
+  .prototype-menu-links a:focus-visible {
+    border-color: var(--accent-primary);
+  }
+
+  .prototype-menu-links strong {
+    font-size: 0.69rem;
+    line-height: 1.35;
+  }
+
+  .prototype-menu-links small {
+    color: var(--text-secondary);
+    font-size: 0.6rem;
+    line-height: 1.4;
+  }
+
+  .prototype-menu-links a > span {
+    bottom: 0.35rem;
+    color: var(--accent-primary);
+    font-size: 0.65rem;
+    font-weight: 800;
+    position: absolute;
+    right: 0.45rem;
+  }
+
+  @media (max-width: 850px) {
+    .prototype-focus-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 650px) {
+    .admin-home-prototype {
+      padding: 0 0.8rem 3rem;
+    }
+
+    .prototype-heading {
+      align-items: start;
+      display: grid;
+    }
+
+    .prototype-return {
+      padding-bottom: 0;
+    }
+
+    .prototype-summary a {
+      padding: 0.6rem 0.55rem;
+    }
+
+    .prototype-summary small {
+      font-size: 0.58rem;
+    }
+
+    .prototype-section {
+      padding: 0.8rem;
+    }
+
+    .prototype-section-heading {
+      align-items: start;
+    }
+
+    .prototype-section-heading > a {
+      font-size: 0.63rem;
+    }
+
+    .prototype-menu-groups {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .prototype-tabs {
+      gap: 0.65rem;
+    }
+
+    .prototype-tabs span {
+      font-size: 0.62rem;
+    }
+
+    .prototype-response-row {
+      gap: 0.45rem;
+    }
+
+    .prototype-item-copy strong {
+      white-space: normal;
+    }
+
+    .prototype-status {
+      font-size: 0.58rem;
+      padding: 0.12rem 0.28rem;
+    }
+
+    .prototype-menu-links {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

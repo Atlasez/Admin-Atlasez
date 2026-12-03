@@ -1862,7 +1862,7 @@ async function getDeveloperScope(
       };
 }
 
-/** XAI/portalの試作URLは運営managerロールと分離し、主管理者だけに限定する。 */
+/** 独立したHome/portalの試作URLは主管理者だけに限定する。 */
 async function getPrototypeDeveloperScope(
   request: Request,
   env: Env,
@@ -27682,6 +27682,20 @@ async function handleAdminRequest(
   if (
     url.pathname === "/admin/ui-review-prototype" ||
     url.pathname.startsWith("/admin/ui-review-prototype/")
+  ) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return new Response("Method not allowed", {
+        status: 405,
+        headers: { Allow: "GET, HEAD" },
+      });
+    const scope = await getPrototypeDeveloperScope(request, env);
+    if (isResponse(scope)) return scope;
+    return fetchAdminAsset(request, env);
+  }
+  // ADMIN Home prototype is an isolated static page, not a normal project route.
+  if (
+    url.pathname === "/admin/home-prototype" ||
+    url.pathname.startsWith("/admin/home-prototype/")
   ) {
     if (request.method !== "GET" && request.method !== "HEAD")
       return new Response("Method not allowed", {
