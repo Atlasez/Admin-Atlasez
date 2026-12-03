@@ -27692,7 +27692,7 @@ async function handleAdminRequest(
     if (isResponse(scope)) return scope;
     return fetchAdminAsset(request, env);
   }
-  // ADMIN Home prototype is an isolated static page, not a normal project route.
+  // ADMIN Home prototype is an isolated static page behind normal login only.
   if (
     url.pathname === "/admin/home-prototype" ||
     url.pathname.startsWith("/admin/home-prototype/")
@@ -27702,8 +27702,8 @@ async function handleAdminRequest(
         status: 405,
         headers: { Allow: "GET, HEAD" },
       });
-    const scope = await getPrototypeDeveloperScope(request, env);
-    if (isResponse(scope)) return scope;
+    const identity = await getAuthenticatedEmail(request, env);
+    if (isResponse(identity)) return identity;
     return fetchAdminAsset(request, env);
   }
   if (
