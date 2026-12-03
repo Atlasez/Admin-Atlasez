@@ -1,792 +1,679 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
 
+const navigationGroups = [
+  { label: "", items: [
+    { label: "ホーム", icon: "home", href: "/admin/home-prototype/", active: true },
+    { label: "要対応", icon: "inbox", href: "/admin/action-center/", count: "8", permission: "admin" },
+  ] },
+  { label: "作業", items: [
+    { label: "編集・フィードバック", icon: "article", href: "/admin/articles/", permission: "admin" },
+    { label: "タスク", icon: "check", href: "/admin/operations/?project=atlas", count: "3", permission: "admin", project: "atlas" },
+    { label: "カレンダー", icon: "calendar", href: "/admin/calendar/?project=atlas", permission: "admin", project: "atlas" },
+    { label: "進捗報告", icon: "progress", href: "/admin/progress/?project=atlas", permission: "admin", project: "atlas" },
+    { label: "同時作業会", icon: "people", href: "/admin/co-working/?project=atlas", permission: "admin", project: "atlas" },
+    { label: "問題報告", icon: "report", href: "/admin/reports/?project=atlas", permission: "admin", project: "atlas" },
+  ] },
+  { label: "プロジェクト", items: [
+    { label: "学習サイト「アトラス」", icon: "book", href: "/admin/atlas/", permission: "admin" },
+    { label: "ゼミプラットフォーム", icon: "project", href: "/admin/semi-platform/", permission: "admin" },
+    { label: "日本生徒会協会", icon: "project", href: "/admin/student-council/", permission: "admin" },
+    { label: "考えるカフェ", icon: "project", href: "/admin/thinking-cafe/", permission: "admin" },
+    { label: "運営事務局", icon: "project", href: "/admin/secretariat/", permission: "admin" },
+  ] },
+  { label: "メンバー", items: [
+    { label: "メンバー用サイト", icon: "portal", href: "/admin/portal/" },
+    { label: "マイページ", icon: "profile", href: "/admin/member-profile/" },
+    { label: "自分の担当タスク", icon: "check", href: "/admin/member-tasks/" },
+    { label: "自分の予定", icon: "calendar", href: "/admin/member-calendar/" },
+    { label: "運営内自己紹介", icon: "people", href: "/admin/introductions/", permission: "admin" },
+    { label: "運営参加応募", icon: "application", href: "/admin/applications/?project=atlas", permission: "manager", project: "atlas" },
+    { label: "プロフィール承認", icon: "approval", href: "/admin/project-profile-requests/?project=atlas", permission: "manager", project: "atlas" },
+  ] },
+  { label: "管理", items: [
+    { label: "運営メンバー", icon: "people", href: "/admin/member-management/?project=atlas", permission: "manager", project: "atlas" },
+    { label: "ジャンル・役割", icon: "genre", href: "/admin/genre-roles/?project=atlas", permission: "manager", project: "atlas" },
+    { label: "閲覧統計", icon: "analytics", href: "/admin/analytics/?project=atlas", permission: "manager", project: "atlas" },
+    { label: "管理トップ", icon: "settings", href: "/admin/manage/?project=atlas", permission: "manager", project: "atlas" },
+    { label: "作業の進め方", icon: "guide", href: "/admin/guide/" },
+  ] },
+] as const;
+
+const icons: Record<string, string> = {
+  home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/>',
+  inbox: '<path d="M4 4h16v16H4z"/><path d="M4 13h4l2 3h4l2-3h4"/>',
+  article: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  progress: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  report: '<path d="M12 3 2.8 19h18.4z"/><path d="M12 9v4M12 17h.01"/>',
+  book: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 4.5v17M8 6h8M8 10h8"/>',
+  project: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M8 5v4"/>',
+  portal: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  application: '<path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  approval: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 12 3 3 7-7"/>',
+  genre: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+  analytics: '<path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/><path d="m4 9 6-4 6 6 5-7"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m19 13.5 1.2 1-.9 1.6-1.5-.4a6 6 0 0 1-1.5.9l-.3 1.5h-2l-.5-1.5a6 6 0 0 1-1.7-.6l-1.4.7-1.3-1.4.7-1.4a6 6 0 0 1-.4-1.7l-1.3-.7.4-1.9 1.5-.1a6 6 0 0 1 1.1-1.4l-.2-1.5 1.7-.8 1 1.2a6 6 0 0 1 1.8 0l1-1.2 1.7.8-.2 1.5a6 6 0 0 1 1.1 1.4l1.5.1.4 1.9-1.3.7a6 6 0 0 1-.4 1.7Z"/>',
+  guide: '<circle cx="12" cy="12" r="9"/><path d="M12 16v.01M10.3 9a2 2 0 1 1 3.4 1.4c-.9.7-1.7 1.2-1.7 2.6"/>',
+};
+
 const responseItems = [
-  {
-    label: "運営参加応募への返信を確認",
-    detail: "応募管理 · 2日前 · アトラス",
-    mark: "!",
-    markClass: "mark-attention",
-    status: "未対応",
-    statusClass: "status-attention",
-    href: "/admin/applications/?project=atlas",
-  },
-  {
-    label: "「線形代数の基礎」の最終レビュー",
-    detail: "編集・フィードバック · 今日 17:00",
-    mark: "編",
-    markClass: "mark-review",
-    status: "今日まで",
-    statusClass: "status-review",
-    href: "/admin/articles/",
-  },
-  {
-    label: "入門記事の図版を差し替える",
-    detail: "タスク · 担当: あなた · 今日",
-    mark: "タ",
-    markClass: "mark-progress",
-    status: "進行中",
-    statusClass: "status-progress",
-    href: "/admin/operations/?project=atlas",
-  },
-  {
-    label: "メンバーのプロフィール変更を確認",
-    detail: "運営内自己紹介 · 昨日",
-    mark: "承",
-    markClass: "mark-pending",
-    status: "承認待ち",
-    statusClass: "status-pending",
-    href: "/admin/project-profile-requests/?project=atlas",
-  },
+  { label: "運営参加応募への返信を確認", detail: "応募管理 · 2日前 · アトラス", mark: "応", status: "未対応", tone: "warning", href: "/admin/applications/?project=atlas", permission: "manager", project: "atlas" },
+  { label: "「線形代数の基礎」の最終レビュー", detail: "編集・フィードバック · 今日 17:00", mark: "編", status: "今日まで", tone: "info", href: "/admin/articles/", permission: "admin" },
+  { label: "入門記事の図版を差し替える", detail: "タスク · 担当: あなた · 今日", mark: "タ", status: "進行中", tone: "neutral", href: "/admin/operations/?project=atlas", permission: "admin" },
+  { label: "メンバーのプロフィール変更を確認", detail: "運営内自己紹介 · 昨日", mark: "承", status: "承認待ち", tone: "success", href: "/admin/project-profile-requests/?project=atlas", permission: "manager", project: "atlas" },
 ];
 
 const upcomingEvents = [
-  {
-    time: "15:00",
-    day: "今日",
-    title: "記事レビュー会",
-    detail: "オンライン · 編集チーム",
-  },
-  {
-    time: "10:30",
-    day: "明日",
-    title: "運営定例",
-    detail: "オンライン · 事務局",
-  },
-  {
-    time: "終日",
-    day: "12月7日",
-    title: "原稿の公開予定",
-    detail: "公開処理 2件",
-  },
+  { time: "15:00", day: "今日", title: "記事レビュー会", detail: "オンライン · 編集チーム" },
+  { time: "10:30", day: "明日", title: "運営定例", detail: "オンライン · 事務局" },
+  { time: "終日", day: "12月7日", title: "原稿の公開予定", detail: "公開処理 2件" },
 ];
 
-const menuGroups = [
-  {
-    title: "編集・フィードバック",
-    description: "記事の編集、レビュー、問題報告を確認します。",
-    items: [
-      {
-        label: "編集・フィードバック",
-        detail: "原稿とコメントの一覧",
-        href: "/admin/articles/",
-      },
-      {
-        label: "作業の進め方",
-        detail: "運営ガイドと編集手順",
-        href: "/admin/guide/",
-      },
-      {
-        label: "問題報告",
-        detail: "記事やサイトの報告",
-        href: "/admin/reports/?project=atlas",
-      },
-    ],
-  },
-  {
-    title: "タスク・進行管理",
-    description: "担当作業、進捗、予定をまとめて管理します。",
-    items: [
-      {
-        label: "タスク管理",
-        detail: "担当タスクと期限",
-        href: "/admin/operations/?project=atlas",
-      },
-      {
-        label: "進捗報告",
-        detail: "運営メンバーの進捗",
-        href: "/admin/progress/?project=atlas",
-      },
-      {
-        label: "カレンダー",
-        detail: "運営予定と参加状況",
-        href: "/admin/calendar/?project=atlas",
-      },
-    ],
-  },
-  {
-    title: "運営情報",
-    description: "メンバー、担当分野、運営ルールを確認します。",
-    items: [
-      {
-        label: "運営メンバー",
-        detail: "メンバーと担当分野",
-        href: "/admin/member-management/?project=atlas",
-      },
-      {
-        label: "運営内自己紹介",
-        detail: "プロジェクトのメンバー紹介",
-        href: "/admin/introductions/?project=atlas",
-      },
-      {
-        label: "諸手続き",
-        detail: "活動休止・退会・再開",
-        href: "/admin/procedures/?project=atlas",
-      },
-    ],
-  },
-  {
-    title: "プロジェクト管理",
-    description: "責任者向けの設定と運営状況です。",
-    items: [
-      {
-        label: "管理トップ",
-        detail: "権限、応募、統計など",
-        href: "/admin/manage/?project=atlas",
-      },
-      {
-        label: "ジャンル・役割管理",
-        detail: "担当分野と役割",
-        href: "/admin/genre-roles/?project=atlas",
-      },
-      {
-        label: "閲覧統計",
-        detail: "学習サイトの利用状況",
-        href: "/admin/analytics/?project=atlas",
-      },
-    ],
-  },
+const quickLinks = [
+  { label: "記事を編集する", detail: "下書きと公開中の記事", icon: "article", href: "/admin/articles/", permission: "admin" },
+  { label: "タスクを確認する", detail: "担当と期限を確認", icon: "check", href: "/admin/operations/?project=atlas", permission: "admin" },
+  { label: "予定を確認する", detail: "運営カレンダー", icon: "calendar", href: "/admin/calendar/?project=atlas", permission: "admin" },
+  { label: "メンバーを確認する", detail: "メンバーと担当分野", icon: "people", href: "/admin/member-management/?project=atlas", permission: "manager" },
+  { label: "応募を確認する", detail: "参加応募と対応状況", icon: "application", href: "/admin/applications/?project=atlas", permission: "manager" },
+  { label: "運営ガイドを開く", detail: "画面と作業の進め方", icon: "guide", href: "/admin/guide/" },
+];
+
+const recentActivity = [
+  { time: "10:42", title: "「確率論の基礎」にレビューコメント", detail: "編集・フィードバック · 佐藤さん" },
+  { time: "09:18", title: "公開予定の記事を更新", detail: "アトラス · 編集チーム" },
+  { time: "昨日", title: "記事の図版差し替えを担当に追加", detail: "タスク · あなた" },
 ];
 ---
 
 <AdminLayout
-  title="運営Homeプロトタイプ"
-  description="学習サイト「アトラス」運営Homeの独立した画面案"
+  title="運営ホームプロトタイプ"
+  description="縦型ナビゲーションを備えた独立運営Homeの画面案"
+  showNavigation={false}
 >
-  <main class="admin-home-prototype" data-admin-home-prototype>
-    <aside class="prototype-notice" role="note">
-      <strong>プロトタイプ</strong>
-      <span>表示内容はサンプルです。実データや操作には接続していません。</span>
-    </aside>
+  <div class="home-prototype-app" data-home-prototype data-admin-home-prototype>
+    <div class="home-mobile-scrim" data-home-scrim></div>
 
-    <header class="prototype-heading">
-      <div>
-        <p class="prototype-eyebrow">PROJECT HOME <span>·</span> 学習サイト運営</p>
-        <h1>アトラス学習サイト運営</h1>
-        <p class="prototype-description">
-          記事の確認、メンバー対応、日々の運営タスクをここから進められます。
-        </p>
+    <aside class="home-sidebar" data-home-sidebar aria-label="運営サイトのナビゲーション">
+      <div class="home-sidebar-brand">
+        <a href="/admin/portal/" class="home-brand" aria-label="Atlasezメンバー用サイトへ">
+          <span class="home-brand-mark"><img src="/images/atlasez-logo.png" alt="" width="32" height="32" /></span>
+          <span class="home-brand-copy"><strong>Atlasez</strong><small>運営ワークスペース</small></span>
+        </a>
+        <button type="button" class="home-mobile-close" data-home-close aria-label="ナビゲーションを閉じる">×</button>
       </div>
-      <a class="prototype-return" href="/admin/portal/">
-        メンバー用サイトへ戻る <span aria-hidden="true">→</span>
-      </a>
-    </header>
 
-    <section class="prototype-summary" aria-label="運営状況の表示例">
-      <a href="/admin/action-center/">
-        <span>要対応</span>
-        <strong>8</strong>
-        <small>記事レビュー・応募・申請</small>
-      </a>
-      <a href="/admin/operations/?project=atlas">
-        <span>今日が期限</span>
-        <strong>3</strong>
-        <small>自分の担当 2件</small>
-      </a>
-      <a href="/admin/calendar/?project=atlas">
-        <span>今週の予定</span>
-        <strong>4</strong>
-        <small>次の予定 15:00</small>
-      </a>
-    </section>
+      <label class="home-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <span class="sr-only">ナビゲーションを検索</span>
+        <input type="search" placeholder="ページを検索" autocomplete="off" data-home-search />
+        <kbd>⌘ K</kbd>
+      </label>
 
-    <div class="prototype-focus-grid">
-      <section class="prototype-section" aria-labelledby="prototype-response-heading">
-        <header class="prototype-section-heading">
-          <div>
-            <h2 id="prototype-response-heading">今日の対応</h2>
-            <p>優先して確認したい項目 <span>· 表示例</span></p>
-          </div>
-          <a href="/admin/action-center/">アクションセンター <span aria-hidden="true">→</span></a>
-        </header>
-        <div class="prototype-tabs" aria-label="対応項目の絞り込み">
-          <span aria-current="page">すべて <b>8</b></span>
-          <span>自分の担当 <b>4</b></span>
-          <span>期限超過 <b>1</b></span>
-        </div>
-        <div class="prototype-response-list">
-          {
-            responseItems.map((item) => (
-              <a class="prototype-response-row" href={item.href}>
-                <span
-                  class:list={["prototype-item-mark", item.markClass]}
-                  aria-hidden="true"
-                >
-                  {item.mark}
-                </span>
-                <span class="prototype-item-copy">
-                  <strong>{item.label}</strong>
-                  <small>{item.detail}</small>
-                </span>
-                <span class:list={["prototype-status", item.statusClass]}>
-                  {item.status}
-                </span>
-              </a>
-            ))
-          }
-        </div>
-        <a class="prototype-section-footer" href="/admin/action-center/">
-          すべての対応を見る <span aria-hidden="true">→</span>
-        </a>
-      </section>
-
-      <section class="prototype-section" aria-labelledby="prototype-calendar-heading">
-        <header class="prototype-section-heading">
-          <div>
-            <h2 id="prototype-calendar-heading">次の予定</h2>
-            <p>アトラス運営カレンダー <span>· 表示例</span></p>
-          </div>
-          <a href="/admin/calendar/?project=atlas">カレンダー <span aria-hidden="true">→</span></a>
-        </header>
-        <div class="prototype-events">
-          {
-            upcomingEvents.map((event, index) => (
-              <a class="prototype-event" href="/admin/calendar/?project=atlas">
-                <time>
-                  <strong>{event.time}</strong>
-                  <small>{event.day}</small>
-                </time>
-                <span
-                  class:list={[
-                    "prototype-event-marker",
-                    index > 0 && "prototype-event-marker-muted",
-                  ]}
-                  aria-hidden="true"
-                />
-                <span class="prototype-event-copy">
-                  <strong>{event.title}</strong>
-                  <small>{event.detail}</small>
-                </span>
-              </a>
-            ))
-          }
-        </div>
-        <a class="prototype-section-footer" href="/admin/calendar/?project=atlas">
-          予定を追加・確認する <span aria-hidden="true">→</span>
-        </a>
-      </section>
-    </div>
-
-    <section class="prototype-menu" aria-labelledby="prototype-menu-heading">
-      <header class="prototype-section-heading prototype-menu-heading">
-        <div>
-          <h2 id="prototype-menu-heading">運営メニュー</h2>
-          <p>現在の運営サイトにある機能へのショートカットです。</p>
-        </div>
-        <a href="/admin/manage/?project=atlas">管理トップ <span aria-hidden="true">→</span></a>
-      </header>
-      <div class="prototype-menu-groups">
+      <nav class="home-sidebar-nav" aria-label="ページ">
         {
-          menuGroups.map((group) => (
-            <section class="prototype-menu-group">
-              <header>
-                <h3>{group.title}</h3>
-                <p>{group.description}</p>
-              </header>
-              <div class="prototype-menu-links">
+          navigationGroups.map((group) => (
+            <section class="home-nav-group" data-home-nav-group aria-label={group.label || "メイン"}>
+              {group.label && <h2>{group.label}</h2>}
+              <div class="home-nav-items">
                 {group.items.map((item) => (
-                  <a href={item.href}>
-                    <strong>{item.label}</strong>
-                    <small>{item.detail}</small>
-                    <span aria-hidden="true">→</span>
+                  <a
+                    class:list={["home-nav-item", "active" in item && item.active && "is-active"]}
+                    href={item.href}
+                    hidden={"permission" in item ? true : undefined}
+                    aria-current={"active" in item && item.active ? "page" : undefined}
+                    data-home-nav-item
+                    data-permission={"permission" in item ? item.permission : undefined}
+                    data-project={"project" in item ? item.project : undefined}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons[item.icon]} />
+                    <span>{item.label}</span>
+                    {"count" in item && <small>{item.count}</small>}
                   </a>
                 ))}
               </div>
             </section>
           ))
         }
+        <p class="home-search-empty" data-home-search-empty hidden>該当するページはありません。</p>
+      </nav>
+
+      <div class="home-sidebar-footer">
+        <a href="/admin/portal/" class="home-footer-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.portal} />
+          <span>メンバー用サイトへ</span><span aria-hidden="true">↗</span>
+        </a>
+        <a href="/admin/member-profile/" class="home-footer-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.profile} />
+          <span>マイページ</span>
+        </a>
+        <form method="post" action="/auth/logout">
+          <button class="home-footer-link" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+            <span>ログアウト</span>
+          </button>
+        </form>
       </div>
-    </section>
-  </main>
+    </aside>
+
+    <div class="home-app-frame">
+      <header class="home-topbar">
+        <div class="home-topbar-context">
+          <button type="button" class="home-mobile-menu" data-home-open aria-label="ナビゲーションを開く" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <span>アトラス</span><span class="home-topbar-separator" aria-hidden="true">/</span><strong>ホーム</strong>
+        </div>
+        <a href="/admin/portal/" class="home-topbar-link">メンバー用サイト <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <main class="home-main">
+        <aside class="home-prototype-note" role="note">
+          <strong>プロトタイプ</strong>
+          <span>件数・予定・活動履歴は表示例です。実データや操作には接続していません。</span>
+        </aside>
+
+        <header class="home-page-heading">
+          <div><h1>運営ホーム</h1><p>今日の対応と、よく使う運営機能をまとめています。</p></div>
+          <a href="/admin/member-profile/" class="home-profile-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.profile} /><span>マイページ</span>
+          </a>
+        </header>
+
+        <section class="home-quick-section home-personal-section" aria-labelledby="home-personal-heading">
+          <header class="home-section-heading"><div><h2 id="home-personal-heading">メンバー向けページ</h2><p>自分の担当や予定を確認できます。</p></div></header>
+          <div class="home-quick-grid">
+            <a class="home-quick-card" href="/admin/member-tasks/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.check} /></span><span class="home-quick-copy"><strong>自分の担当タスク</strong><small>担当内容と期限</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
+            <a class="home-quick-card" href="/admin/member-calendar/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.calendar} /></span><span class="home-quick-copy"><strong>自分の予定</strong><small>個人予定と運営予定</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
+            <a class="home-quick-card" href="/admin/portal/"><span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons.portal} /></span><span class="home-quick-copy"><strong>メンバー用サイト</strong><small>運営情報とお知らせ</small></span><span class="home-row-arrow" aria-hidden="true">→</span></a>
+          </div>
+        </section>
+
+        <section class="home-summary" aria-label="運営状況の表示例" data-admin-content hidden>
+          <a href="/admin/action-center/" data-permission="admin" hidden><span>要対応</span><strong>8</strong><small>記事レビュー・応募・申請</small></a>
+          <a href="/admin/operations/?project=atlas" data-permission="admin" hidden><span>今日が期限</span><strong>3</strong><small>自分の担当 2件</small></a>
+          <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden><span>今週の予定</span><strong>4</strong><small>次の予定 15:00</small></a>
+        </section>
+
+        <div class="home-main-grid" data-admin-content hidden>
+          <section class="home-panel home-response-panel" aria-labelledby="home-response-heading">
+            <header class="home-panel-heading">
+              <div><h2 id="home-response-heading">今日の対応</h2><p>優先して確認したい項目 <span>· 表示例</span></p></div>
+              <a href="/admin/action-center/" data-permission="admin" hidden>すべて見る <span aria-hidden="true">→</span></a>
+            </header>
+            <div class="home-response-list">
+              {responseItems.map((item) => (
+                <a class="home-response-row" href={item.href} data-permission={item.permission} data-project={item.project} hidden>
+                  <span class:list={["home-response-mark", "tone-" + item.tone]} aria-hidden="true">{item.mark}</span>
+                  <span class="home-response-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
+                  <span class:list={["home-status", "tone-" + item.tone]}>{item.status}</span>
+                  <span class="home-row-arrow" aria-hidden="true">→</span>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          <section class="home-panel home-calendar-panel" aria-labelledby="home-calendar-heading">
+            <header class="home-panel-heading">
+              <div><h2 id="home-calendar-heading">次の予定</h2><p>アトラス運営カレンダー <span>· 表示例</span></p></div>
+              <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden>カレンダー <span aria-hidden="true">→</span></a>
+            </header>
+            <div class="home-events">
+              {upcomingEvents.map((event, index) => (
+                <a class="home-event" href="/admin/calendar/?project=atlas" data-permission="admin" hidden>
+                  <time><strong>{event.time}</strong><small>{event.day}</small></time>
+                  <span class:list={["home-event-marker", index > 0 && "is-muted"]} aria-hidden="true" />
+                  <span class="home-event-copy"><strong>{event.title}</strong><small>{event.detail}</small></span>
+                </a>
+              ))}
+            </div>
+            <a href="/admin/calendar/?project=atlas" class="home-panel-footer" data-permission="admin" hidden>予定を確認する <span aria-hidden="true">→</span></a>
+          </section>
+        </div>
+
+        <section class="home-quick-section" aria-labelledby="home-quick-heading" data-admin-content hidden>
+          <header class="home-section-heading"><div><h2 id="home-quick-heading">すぐ開く</h2><p>よく使うページへ移動できます。</p></div></header>
+          <div class="home-quick-grid">
+            {quickLinks.map((item) => (
+              <a class="home-quick-card" href={item.href} data-permission={item.permission} hidden={item.permission ? true : undefined}>
+                <span class="home-quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons[item.icon]} /></span>
+                <span class="home-quick-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
+                <span class="home-row-arrow" aria-hidden="true">→</span>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <div class="home-bottom-grid" data-admin-content hidden>
+          <section class="home-panel" aria-labelledby="home-activity-heading">
+            <header class="home-panel-heading">
+              <div><h2 id="home-activity-heading">最近の動き</h2><p>運営内の活動履歴 <span>· 表示例</span></p></div>
+              <a href="/admin/audit-log/" data-permission="manager" hidden>操作履歴 <span aria-hidden="true">→</span></a>
+            </header>
+            <ol class="home-activity-list">
+              {recentActivity.map((item) => (
+                <li><time>{item.time}</time><span class="home-activity-dot" aria-hidden="true" /><span class="home-activity-copy"><strong>{item.title}</strong><small>{item.detail}</small></span></li>
+              ))}
+            </ol>
+          </section>
+
+          <section class="home-panel home-project-panel" aria-labelledby="home-project-heading">
+            <header class="home-panel-heading">
+              <div><h2 id="home-project-heading">プロジェクト</h2><p>担当する運営サイト</p></div>
+              <a href="/admin/manage/?project=atlas" data-permission="manager">管理 <span aria-hidden="true">→</span></a>
+            </header>
+            <div class="home-project-list">
+              <a href="/admin/atlas/" data-permission="admin" hidden><span class="home-project-badge">ア</span><span><strong>学習サイト「アトラス」</strong><small>記事・学習コンテンツ</small></span><span aria-hidden="true">→</span></a>
+              <a href="/admin/semi-platform/" data-permission="admin" hidden><span class="home-project-badge">ゼ</span><span><strong>ゼミプラットフォーム</strong><small>ゼミ企画・運営</small></span><span aria-hidden="true">→</span></a>
+              <a href="/admin/student-council/" data-permission="admin" hidden><span class="home-project-badge">生</span><span><strong>日本生徒会協会</strong><small>交流事業・運営</small></span><span aria-hidden="true">→</span></a>
+              <a href="/admin/thinking-cafe/" data-permission="admin" hidden><span class="home-project-badge">考</span><span><strong>考えるカフェ</strong><small>イベント・運営</small></span><span aria-hidden="true">→</span></a>
+              <a href="/admin/secretariat/" data-permission="admin" hidden><span class="home-project-badge">事</span><span><strong>運営事務局</strong><small>全体の調整と管理</small></span><span aria-hidden="true">→</span></a>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    import { fetchAdminAuthStatus } from "../../scripts/admin-auth-status";
+
+    const initializeHomePrototype = () => {
+      const root = document.querySelector<HTMLElement>("[data-home-prototype]");
+      if (!root || root.dataset.initialized === "true") return;
+      root.dataset.initialized = "true";
+      document.body.classList.remove("home-nav-lock");
+
+      const sidebar = root.querySelector<HTMLElement>("[data-home-sidebar]");
+      const search = root.querySelector<HTMLInputElement>("[data-home-search]");
+      const searchEmpty = root.querySelector<HTMLElement>("[data-home-search-empty]");
+      const groups = Array.from(root.querySelectorAll<HTMLElement>("[data-home-nav-group]"));
+      const navItems = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-home-nav-item]"));
+      const openButton = root.querySelector<HTMLButtonElement>("[data-home-open]");
+      const closeButton = root.querySelector<HTMLButtonElement>("[data-home-close]");
+      const scrim = root.querySelector<HTMLElement>("[data-home-scrim]");
+
+      const closeMobileNavigation = () => {
+        root.classList.remove("is-nav-open");
+        document.body.classList.remove("home-nav-lock");
+        openButton?.setAttribute("aria-expanded", "false");
+        if (window.matchMedia("(max-width: 760px)").matches && sidebar) {
+          sidebar.setAttribute("aria-hidden", "true");
+          sidebar.inert = true;
+        }
+      };
+      const openMobileNavigation = () => {
+        root.classList.add("is-nav-open");
+        document.body.classList.add("home-nav-lock");
+        openButton?.setAttribute("aria-expanded", "true");
+        sidebar?.removeAttribute("aria-hidden");
+        if (sidebar) sidebar.inert = false;
+        closeButton?.focus();
+      };
+
+      closeButton?.addEventListener("click", closeMobileNavigation);
+      openButton?.addEventListener("click", openMobileNavigation);
+      scrim?.addEventListener("click", closeMobileNavigation);
+      navItems.forEach((item) => item.addEventListener("click", closeMobileNavigation));
+
+      const applySearchFilter = () => {
+        const query = (search?.value ?? "").trim().toLocaleLowerCase("ja");
+        let visibleItems = 0;
+        for (const item of navItems) {
+          const matches = !query || item.textContent?.toLocaleLowerCase("ja").includes(query);
+          item.toggleAttribute("data-search-hidden", !matches);
+          if (matches && !item.hidden) visibleItems += 1;
+        }
+        for (const group of groups) {
+          group.hidden = !group.querySelector<HTMLAnchorElement>("[data-home-nav-item]:not([hidden]):not([data-search-hidden])");
+        }
+        if (searchEmpty) searchEmpty.hidden = !query || visibleItems > 0;
+      };
+      search?.addEventListener("input", applySearchFilter);
+
+      void fetchAdminAuthStatus().then((response) => {
+        const status = response.data;
+        const canAccessAdmin = response.ok && status.canAccessAdmin === true;
+        const isManager = response.ok && status.isManager === true;
+        const managerProjects = response.ok ? (status.managerProjects ?? []) : [];
+        root.querySelectorAll<HTMLElement>("[data-permission]").forEach((item) => {
+          const permission = item.dataset.permission;
+          const project = item.dataset.project;
+          let allowed = true;
+          if (permission === "admin") allowed = canAccessAdmin;
+          if (permission === "manager") {
+            allowed = isManager || managerProjects.length > 0 && (!project || managerProjects.includes(project));
+          }
+          item.hidden = !allowed;
+        });
+        root.querySelectorAll<HTMLElement>("[data-admin-content]").forEach((item) => {
+          item.hidden = !canAccessAdmin;
+        });
+        applySearchFilter();
+      });
+
+      if (window.matchMedia("(max-width: 760px)").matches && sidebar) {
+        sidebar.setAttribute("aria-hidden", "true");
+        sidebar.inert = true;
+      }
+    };
+
+    if (document.documentElement.dataset.homePrototypeKeysBound !== "true") {
+      document.documentElement.dataset.homePrototypeKeysBound = "true";
+      document.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          const input = document.querySelector<HTMLInputElement>("[data-home-search]");
+          if (input) {
+            event.preventDefault();
+            input.focus();
+            input.select();
+          }
+        }
+        if (event.key === "Escape") {
+          const root = document.querySelector<HTMLElement>("[data-home-prototype].is-nav-open");
+          if (root) {
+            const button = root.querySelector<HTMLButtonElement>("[data-home-open]");
+            button?.focus();
+            root.classList.remove("is-nav-open");
+            document.body.classList.remove("home-nav-lock");
+            button?.setAttribute("aria-expanded", "false");
+            const sidebar = root.querySelector<HTMLElement>("[data-home-sidebar]");
+            sidebar?.setAttribute("aria-hidden", "true");
+            if (sidebar) sidebar.inert = true;
+          }
+        }
+      });
+    }
+
+    document.addEventListener("astro:page-load", initializeHomePrototype);
+    initializeHomePrototype();
+  </script>
 </AdminLayout>
 
 <style>
-  .admin-home-prototype {
-    margin: 0 auto;
-    max-width: 1200px;
-    padding: 0 1.25rem 4rem;
-  }
-
-  .prototype-notice {
-    align-items: center;
-    background: var(--background-secondary);
-    border: 1px solid var(--border-default);
-    color: var(--text-secondary);
-    display: flex;
-    flex-wrap: wrap;
-    font-size: 0.72rem;
-    gap: 0.35rem 0.65rem;
-    line-height: 1.5;
-    margin-top: 1rem;
-    padding: 0.55rem 0.75rem;
-  }
-
-  .prototype-notice strong {
-    color: var(--accent-primary);
-  }
-
-  .prototype-heading {
-    align-items: end;
-    border-bottom: 1px solid var(--border-default);
-    display: flex;
-    gap: 1rem;
-    justify-content: space-between;
-    padding: 1.8rem 0 1.3rem;
-  }
-
-  .prototype-eyebrow {
-    color: var(--accent-primary);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    margin: 0 0 0.25rem;
-  }
-
-  .prototype-eyebrow span {
-    color: var(--text-muted);
-    padding: 0 0.15rem;
-  }
-
-  .prototype-heading h1 {
-    font-size: clamp(1.8rem, 4vw, 2.5rem);
-    letter-spacing: -0.035em;
-    margin: 0;
-  }
-
-  .prototype-description {
-    color: var(--text-secondary);
-    font-size: 0.82rem;
-    line-height: 1.6;
-    margin: 0.4rem 0 0;
-  }
-
-  .prototype-return {
-    color: var(--accent-primary);
-    flex: 0 0 auto;
-    font-size: 0.74rem;
-    font-weight: 750;
-    padding-bottom: 0.2rem;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  .prototype-return:hover,
-  .prototype-section-heading > a:hover,
-  .prototype-section-footer:hover {
-    text-decoration: underline;
-  }
-
-  .prototype-summary {
-    background: var(--background-secondary);
-    border: 1px solid var(--border-default);
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: 1rem 0 1.2rem;
-  }
-
-  .prototype-summary a {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-    padding: 0.72rem 0.9rem;
-    text-decoration: none;
-  }
-
-  .prototype-summary a + a {
-    border-left: 1px solid var(--border-default);
-  }
-
-  .prototype-summary a:hover {
-    background: var(--background-inset);
-  }
-
-  .prototype-summary span {
-    color: var(--text-secondary);
-    font-size: 0.7rem;
-    font-weight: 800;
-  }
-
-  .prototype-summary strong {
-    color: var(--task-count, var(--accent-primary));
-    font-size: 1.18rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.15;
-  }
-
-  .prototype-summary small {
-    color: var(--text-muted);
-    font-size: 0.66rem;
-    line-height: 1.35;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .prototype-focus-grid {
-    align-items: start;
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.9fr);
-  }
-
-  .prototype-section {
-    background: var(--background-secondary);
-    border: 1px solid var(--border-default);
-    min-width: 0;
-    padding: 1rem;
-  }
-
-  .prototype-section-heading {
-    align-items: center;
-    display: flex;
-    gap: 0.7rem;
-    justify-content: space-between;
-  }
-
-  .prototype-section-heading h2 {
-    font-size: 1rem;
-    line-height: 1.35;
-    margin: 0;
-  }
-
-  .prototype-section-heading p {
-    color: var(--text-secondary);
-    font-size: 0.7rem;
-    line-height: 1.5;
-    margin: 0.2rem 0 0;
-  }
-
-  .prototype-section-heading p span {
-    color: var(--text-muted);
-  }
-
-  .prototype-section-heading > a,
-  .prototype-section-footer {
-    color: var(--accent-primary);
-    flex: 0 0 auto;
-    font-size: 0.7rem;
-    font-weight: 750;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  .prototype-tabs {
-    border-bottom: 1px solid var(--border-default);
-    display: flex;
-    gap: 1rem;
-    margin-top: 0.85rem;
-  }
-
-  .prototype-tabs span {
-    color: var(--text-muted);
-    font-size: 0.68rem;
-    padding: 0 0 0.45rem;
-    white-space: nowrap;
-  }
-
-  .prototype-tabs b {
-    font-weight: 500;
-    margin-left: 0.18rem;
-  }
-
-  .prototype-tabs [aria-current="page"] {
-    border-bottom: 2px solid var(--accent-primary);
+  .home-prototype-app {
+    --home-nav-width: 250px;
+    background: var(--background-primary);
     color: var(--text-primary);
-    font-weight: 800;
+    display: grid;
+    grid-template-columns: var(--home-nav-width) minmax(0, 1fr);
+    min-height: 100vh;
   }
 
-  .prototype-response-row {
+  .home-prototype-app [hidden] { display: none !important; }
+
+  .home-sidebar {
+    background: var(--background-secondary);
+    border-right: 1px solid var(--border-default);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 480px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+
+  .home-sidebar-brand {
     align-items: center;
     border-bottom: 1px solid var(--border-default);
+    display: flex;
+    justify-content: space-between;
+    min-height: 66px;
+    padding: 0.8rem 0.85rem;
+  }
+
+  .home-brand {
+    align-items: center;
     color: var(--text-primary);
     display: flex;
     gap: 0.65rem;
-    min-height: 3.65rem;
+    min-width: 0;
     text-decoration: none;
   }
 
-  .prototype-response-row:hover {
-    background: var(--background-inset);
-  }
-
-  .prototype-item-mark {
+  .home-brand-mark {
     align-items: center;
-    background: var(--background-primary);
+    background: #fff;
     border: 1px solid var(--border-default);
-    color: var(--accent-primary);
+    border-radius: 7px;
     display: inline-flex;
-    flex: 0 0 1.8rem;
-    font-size: 0.65rem;
-    font-weight: 850;
-    height: 1.8rem;
+    flex: 0 0 auto;
+    height: 34px;
     justify-content: center;
-    width: 1.8rem;
-  }
-
-  .mark-attention {
-    color: var(--warning, var(--accent-primary));
-  }
-
-  .mark-review {
-    color: var(--info, var(--accent-primary));
-  }
-
-  .mark-pending {
-    color: var(--success, var(--accent-primary));
-  }
-
-  .prototype-item-copy {
-    display: grid;
-    flex: 1;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .prototype-item-copy strong {
-    font-size: 0.73rem;
-    line-height: 1.4;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    width: 34px;
   }
 
-  .prototype-item-copy small {
-    color: var(--text-secondary);
-    font-size: 0.65rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .home-brand-mark img { display: block; height: 100%; object-fit: contain; width: 100%; }
+  .home-brand-copy { display: grid; line-height: 1.25; }
+  .home-brand-copy strong { font-size: 0.84rem; font-weight: 700; }
+  .home-brand-copy small { color: var(--text-secondary); font-size: 0.66rem; margin-top: 0.15rem; }
 
-  .prototype-status {
+  .home-search {
+    align-items: center;
     background: var(--background-primary);
     border: 1px solid var(--border-default);
-    color: var(--text-secondary);
+    border-radius: 6px;
+    color: var(--text-muted);
+    display: flex;
+    gap: 0.5rem;
+    margin: 0.8rem 0.65rem 0.55rem;
+    min-height: 36px;
+    padding: 0 0.55rem;
+  }
+
+  .home-search svg {
     flex: 0 0 auto;
-    font-size: 0.63rem;
-    padding: 0.15rem 0.4rem;
-    white-space: nowrap;
+    height: 15px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+    width: 15px;
   }
 
-  .status-attention {
-    color: var(--warning, var(--text-secondary));
+  .home-search input { background: transparent; border: 0; color: var(--text-primary); font: inherit; font-size: 0.72rem; min-width: 0; outline: 0; padding: 0; width: 100%; }
+  .home-search input::placeholder { color: var(--text-muted); }
+  .home-search kbd { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 3px; color: var(--text-muted); flex: 0 0 auto; font-family: inherit; font-size: 0.59rem; padding: 0.08rem 0.25rem; }
+
+  .home-sidebar-nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.15rem 0.55rem 0.8rem;
+    scrollbar-width: thin;
   }
 
-  .status-review {
-    color: var(--info, var(--text-secondary));
-  }
+  .home-nav-group + .home-nav-group { margin-top: 1rem; }
+  .home-nav-group h2 { color: var(--text-muted); font-size: 0.63rem; font-weight: 700; letter-spacing: 0.035em; margin: 0 0.55rem 0.3rem; }
+  .home-nav-items { display: grid; gap: 2px; }
 
-  .status-pending {
-    color: var(--success, var(--text-secondary));
-  }
-
-  .prototype-section-footer {
-    display: inline-block;
-    margin-top: 0.7rem;
-  }
-
-  .prototype-events {
-    margin-top: 0.3rem;
-  }
-
-  .prototype-event {
+  .home-nav-item,
+  .home-footer-link {
     align-items: center;
-    color: var(--text-primary);
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: var(--text-secondary);
     display: grid;
-    gap: 0.6rem;
-    grid-template-columns: 3.2rem 0.2rem minmax(0, 1fr);
-    padding: 0.65rem 0;
+    font: inherit;
+    font-size: 0.73rem;
+    gap: 0.55rem;
+    grid-template-columns: 17px minmax(0, 1fr) auto;
+    min-height: 34px;
+    padding: 0.35rem 0.55rem;
+    text-align: left;
     text-decoration: none;
+    width: 100%;
   }
 
-  .prototype-event + .prototype-event {
-    border-top: 1px solid var(--border-default);
+  .home-nav-item:hover,
+  .home-footer-link:hover { background: var(--background-inset); color: var(--text-primary); }
+  .home-nav-item.is-active { background: var(--background-inset); color: var(--text-primary); font-weight: 700; }
+  .home-nav-item.is-active::before { background: var(--accent-primary); border-radius: 0 3px 3px 0; content: ""; height: 19px; left: 0; position: absolute; width: 3px; }
+  .home-nav-item { position: relative; }
+  .home-nav-item svg,
+  .home-footer-link svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
+  .home-nav-item small { color: var(--text-muted); font-size: 0.65rem; font-variant-numeric: tabular-nums; }
+  .home-nav-item.is-active small { color: var(--accent-primary); }
+  .home-nav-item[data-search-hidden] { display: none; }
+  .home-nav-group[hidden],
+  .home-search-empty[hidden] { display: none; }
+  .home-search-empty { color: var(--text-muted); font-size: 0.72rem; padding: 0.6rem; }
+
+  .home-sidebar-footer { border-top: 1px solid var(--border-default); display: grid; gap: 2px; padding: 0.55rem; }
+  .home-sidebar-footer form { margin: 0; }
+  .home-mobile-close { align-items: center; background: transparent; border: 0; border-radius: 5px; color: var(--text-secondary); display: none; font-size: 1.35rem; height: 34px; justify-content: center; width: 34px; }
+
+  .home-app-frame { min-width: 0; }
+  .home-topbar { align-items: center; background: var(--background-primary); border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; min-height: 52px; padding: 0.6rem clamp(1rem, 3vw, 2.5rem); }
+  .home-topbar-context { align-items: center; color: var(--text-secondary); display: flex; font-size: 0.72rem; gap: 0.5rem; }
+  .home-topbar-context strong { color: var(--text-primary); font-weight: 700; }
+  .home-topbar-separator { color: var(--text-muted); }
+  .home-topbar-link { color: var(--text-secondary); font-size: 0.68rem; text-decoration: none; }
+  .home-topbar-link:hover { color: var(--accent-primary); text-decoration: underline; }
+
+  .home-mobile-menu { align-items: center; background: transparent; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); display: none; height: 34px; justify-content: center; margin-right: 0.2rem; width: 34px; }
+  .home-mobile-menu svg { height: 17px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; width: 17px; }
+  .home-main { margin: 0 auto; max-width: 1440px; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
+
+  .home-prototype-note { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: 0.66rem; gap: 0.2rem 0.55rem; line-height: 1.5; padding: 0.48rem 0.65rem; }
+  .home-prototype-note strong { color: var(--accent-primary); font-weight: 750; }
+
+  .home-page-heading { align-items: end; display: flex; gap: 1rem; justify-content: space-between; margin: 1.4rem 0 1rem; }
+  .home-page-heading h1 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.3; margin: 0; }
+  .home-page-heading p { color: var(--text-secondary); font-size: 0.75rem; margin: 0.28rem 0 0; }
+  .home-profile-link { align-items: center; border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); display: inline-flex; flex: 0 0 auto; font-size: 0.69rem; gap: 0.38rem; padding: 0.45rem 0.65rem; text-decoration: none; }
+  .home-profile-link:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+  .home-profile-link svg { height: 15px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; width: 15px; }
+
+  .home-summary { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 7px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1rem; }
+  .home-summary a { display: grid; gap: 0.12rem; min-width: 0; padding: 0.65rem 0.9rem; text-decoration: none; }
+  .home-summary a + a { border-left: 1px solid var(--border-default); }
+  .home-summary a:hover { background: var(--background-inset); }
+  .home-summary span { color: var(--text-secondary); font-size: 0.67rem; font-weight: 700; }
+  .home-summary strong { color: var(--accent-primary); font-size: 1.1rem; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .home-summary small { color: var(--text-muted); font-size: 0.62rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .home-main-grid,
+  .home-bottom-grid { align-items: start; display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.9fr); }
+  .home-bottom-grid { grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr); margin-top: 1rem; }
+  .home-panel { background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 7px; min-width: 0; padding: 0.9rem; }
+
+  .home-panel-heading { align-items: center; display: flex; gap: 0.7rem; justify-content: space-between; }
+  .home-panel-heading h2,
+  .home-section-heading h2 { font-size: 0.92rem; line-height: 1.35; margin: 0; }
+  .home-panel-heading p,
+  .home-section-heading p { color: var(--text-secondary); font-size: 0.66rem; line-height: 1.45; margin: 0.2rem 0 0; }
+  .home-panel-heading p span { color: var(--text-muted); }
+  .home-panel-heading > a,
+  .home-panel-footer { color: var(--accent-primary); flex: 0 0 auto; font-size: 0.65rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .home-panel-heading > a:hover,
+  .home-panel-footer:hover { text-decoration: underline; }
+
+  .home-response-list { margin-top: 0.55rem; }
+  .home-response-row { align-items: center; border-top: 1px solid var(--border-default); color: var(--text-primary); display: flex; gap: 0.55rem; min-height: 3.55rem; text-decoration: none; }
+  .home-response-row:hover { background: var(--background-secondary); }
+  .home-response-mark { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; display: inline-flex; flex: 0 0 1.7rem; font-size: 0.62rem; font-weight: 800; height: 1.7rem; justify-content: center; }
+  .home-response-copy { display: grid; flex: 1; gap: 0.12rem; min-width: 0; }
+  .home-response-copy strong { font-size: 0.69rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-response-copy small { color: var(--text-secondary); font-size: 0.61rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-status { border: 1px solid var(--border-default); border-radius: 4px; color: var(--text-secondary); flex: 0 0 auto; font-size: 0.6rem; padding: 0.12rem 0.38rem; white-space: nowrap; }
+  .tone-warning { color: var(--warning); }
+  .tone-info { color: var(--accent-primary); }
+  .tone-success { color: var(--success); }
+  .home-row-arrow { color: var(--text-muted); flex: 0 0 auto; font-size: 0.7rem; padding: 0 0.1rem; }
+
+  .home-events { margin: 0.45rem 0 0.55rem; }
+  .home-event { align-items: center; color: var(--text-primary); display: grid; gap: 0.55rem; grid-template-columns: 3.2rem 2px minmax(0, 1fr); padding: 0.58rem 0; text-decoration: none; }
+  .home-event + .home-event { border-top: 1px solid var(--border-default); }
+  .home-event time { display: grid; text-align: right; }
+  .home-event time strong { font-size: 0.68rem; font-weight: 750; }
+  .home-event time small,
+  .home-event-copy small { color: var(--text-secondary); font-size: 0.59rem; }
+  .home-event-marker { align-self: stretch; background: var(--accent-primary); min-height: 2rem; }
+  .home-event-marker.is-muted { background: var(--border-strong); }
+  .home-event-copy { display: grid; gap: 0.08rem; min-width: 0; }
+  .home-event-copy strong { font-size: 0.67rem; font-weight: 700; }
+  .home-panel-footer { display: inline-block; }
+
+  .home-quick-section { margin-top: 1.35rem; }
+  .home-section-heading { align-items: end; border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; padding-bottom: 0.55rem; }
+  .home-quick-grid { display: grid; gap: 0.55rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.7rem; }
+  .home-quick-card { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-primary); display: flex; gap: 0.55rem; min-height: 3.6rem; min-width: 0; padding: 0.5rem 0.6rem; text-decoration: none; }
+  .home-quick-card:hover,
+  .home-project-list a:hover { border-color: var(--accent-primary); }
+  .home-quick-icon { align-items: center; background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); display: inline-flex; flex: 0 0 1.85rem; height: 1.85rem; justify-content: center; }
+  .home-quick-icon svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
+  .home-quick-copy { display: grid; flex: 1; gap: 0.12rem; min-width: 0; }
+  .home-quick-copy strong { font-size: 0.67rem; line-height: 1.35; }
+  .home-quick-copy small { color: var(--text-secondary); font-size: 0.59rem; line-height: 1.35; }
+
+  .home-activity-list { list-style: none; margin: 0.55rem 0 0; padding: 0; }
+  .home-activity-list li { align-items: start; border-top: 1px solid var(--border-default); display: grid; gap: 0.55rem; grid-template-columns: 2.65rem 7px minmax(0, 1fr); padding: 0.62rem 0; }
+  .home-activity-list time { color: var(--text-muted); font-size: 0.61rem; padding-top: 0.05rem; }
+  .home-activity-dot { background: var(--accent-primary); border-radius: 50%; height: 6px; margin-top: 0.3rem; width: 6px; }
+  .home-activity-copy { display: grid; gap: 0.1rem; min-width: 0; }
+  .home-activity-copy strong { font-size: 0.66rem; font-weight: 650; }
+  .home-activity-copy small { color: var(--text-secondary); font-size: 0.6rem; }
+
+  .home-project-list { display: grid; gap: 0.35rem; margin-top: 0.55rem; }
+  .home-project-list a { align-items: center; border: 1px solid transparent; border-radius: 5px; color: var(--text-primary); display: grid; gap: 0.45rem; grid-template-columns: 1.65rem minmax(0, 1fr) 12px; padding: 0.33rem 0.25rem; text-decoration: none; }
+  .home-project-list a > span:nth-child(2) { display: grid; gap: 0.05rem; }
+  .home-project-list strong { font-size: 0.64rem; font-weight: 700; }
+  .home-project-list small { color: var(--text-secondary); font-size: 0.57rem; }
+  .home-project-list a > span:last-child { color: var(--text-muted); font-size: 0.65rem; }
+  .home-project-badge { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; color: var(--accent-primary); display: inline-flex; font-size: 0.62rem; font-weight: 800; height: 1.6rem; justify-content: center; width: 1.6rem; }
+
+  .home-mobile-scrim { background: rgb(0 0 0 / 0.35); display: none; inset: 0; position: fixed; z-index: 19; }
+  .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+
+  @media (max-width: 1100px) {
+    .home-main-grid,
+    .home-bottom-grid { grid-template-columns: minmax(0, 1fr); }
+    .home-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
-  .prototype-event time {
-    display: grid;
-    text-align: right;
+  @media (max-width: 760px) {
+    .home-prototype-app { display: block; }
+    .home-sidebar { box-shadow: 10px 0 30px rgb(0 0 0 / 0.16); height: 100dvh; min-height: 0; position: fixed; left: 0; transform: translateX(-102%); transition: transform 160ms ease; width: min(86vw, 292px); z-index: 30; }
+    .home-prototype-app.is-nav-open .home-sidebar { transform: translateX(0); }
+    .home-prototype-app.is-nav-open .home-mobile-scrim { display: block; }
+    .home-mobile-close,
+    .home-mobile-menu { display: inline-flex; }
+    .home-topbar { min-height: 48px; padding: 0.4rem 0.7rem; }
+    .home-topbar-context { gap: 0.35rem; }
+    .home-topbar-link { font-size: 0.62rem; }
+    .home-main { padding: 0.8rem 0.75rem 2rem; }
+    .home-main-grid,
+    .home-bottom-grid { grid-template-columns: minmax(0, 1fr); }
+    .home-page-heading { align-items: start; }
+    .home-summary a { padding: 0.58rem 0.55rem; }
+    .home-summary small { font-size: 0.56rem; }
   }
 
-  .prototype-event time strong {
-    font-size: 0.7rem;
-    font-weight: 800;
+  @media (max-width: 480px) {
+    .home-topbar-link { display: none; }
+    .home-page-heading { display: grid; gap: 0.65rem; }
+    .home-profile-link { justify-self: start; }
+    .home-summary { grid-template-columns: minmax(0, 1fr); }
+    .home-summary a + a { border-left: 0; border-top: 1px solid var(--border-default); }
+    .home-summary a { align-items: center; column-gap: 0.6rem; grid-template-columns: minmax(0, 1fr) auto; padding: 0.55rem 0.7rem; }
+    .home-summary a span,
+    .home-summary a small { grid-column: 1; }
+    .home-summary a strong { grid-column: 2; grid-row: 1 / span 2; }
+    .home-quick-grid { grid-template-columns: minmax(0, 1fr); }
+    .home-response-row { gap: 0.4rem; }
+    .home-response-copy strong { white-space: normal; }
+    .home-status { font-size: 0.56rem; padding: 0.1rem 0.25rem; }
+    .home-row-arrow { display: none; }
   }
 
-  .prototype-event time small,
-  .prototype-event-copy small {
-    color: var(--text-secondary);
-    font-size: 0.62rem;
-  }
-
-  .prototype-event-marker {
-    align-self: stretch;
-    background: var(--accent-primary);
-    min-height: 2rem;
-  }
-
-  .prototype-event-marker-muted {
-    background: var(--border-default);
-  }
-
-  .prototype-event-copy {
-    display: grid;
-    gap: 0.12rem;
-  }
-
-  .prototype-event-copy strong {
-    font-size: 0.7rem;
-    font-weight: 750;
-  }
-
-  .prototype-menu {
-    margin-top: 1.5rem;
-  }
-
-  .prototype-menu-heading {
-    border-bottom: 1px solid var(--border-default);
-    padding-bottom: 0.65rem;
-  }
-
-  .prototype-menu-groups {
-    display: grid;
-    gap: 0.8rem;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 0.8rem;
-  }
-
-  .prototype-menu-group {
-    background: color-mix(in srgb, var(--background-secondary) 52%, transparent);
-    border: 1px solid var(--border-default);
-    min-width: 0;
-    padding: 0.85rem;
-  }
-
-  .prototype-menu-group h3 {
-    font-size: 0.83rem;
-    margin: 0;
-  }
-
-  .prototype-menu-group > header p {
-    color: var(--text-secondary);
-    font-size: 0.67rem;
-    line-height: 1.5;
-    margin: 0.18rem 0 0;
-  }
-
-  .prototype-menu-links {
-    display: grid;
-    gap: 0.45rem;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 0.65rem;
-  }
-
-  .prototype-menu-links a {
-    background: var(--background-secondary);
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
-    display: grid;
-    gap: 0.15rem;
-    min-height: 3.8rem;
-    padding: 0.55rem 1.35rem 0.55rem 0.6rem;
-    position: relative;
-    text-decoration: none;
-  }
-
-  .prototype-menu-links a:hover,
-  .prototype-menu-links a:focus-visible {
-    border-color: var(--accent-primary);
-  }
-
-  .prototype-menu-links strong {
-    font-size: 0.69rem;
-    line-height: 1.35;
-  }
-
-  .prototype-menu-links small {
-    color: var(--text-secondary);
-    font-size: 0.6rem;
-    line-height: 1.4;
-  }
-
-  .prototype-menu-links a > span {
-    bottom: 0.35rem;
-    color: var(--accent-primary);
-    font-size: 0.65rem;
-    font-weight: 800;
-    position: absolute;
-    right: 0.45rem;
-  }
-
-  @media (max-width: 850px) {
-    .prototype-focus-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @media (max-width: 650px) {
-    .admin-home-prototype {
-      padding: 0 0.8rem 3rem;
-    }
-
-    .prototype-heading {
-      align-items: start;
-      display: grid;
-    }
-
-    .prototype-return {
-      padding-bottom: 0;
-    }
-
-    .prototype-summary a {
-      padding: 0.6rem 0.55rem;
-    }
-
-    .prototype-summary small {
-      font-size: 0.58rem;
-    }
-
-    .prototype-section {
-      padding: 0.8rem;
-    }
-
-    .prototype-section-heading {
-      align-items: start;
-    }
-
-    .prototype-section-heading > a {
-      font-size: 0.63rem;
-    }
-
-    .prototype-menu-groups {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @media (max-width: 420px) {
-    .prototype-tabs {
-      gap: 0.65rem;
-    }
-
-    .prototype-tabs span {
-      font-size: 0.62rem;
-    }
-
-    .prototype-response-row {
-      gap: 0.45rem;
-    }
-
-    .prototype-item-copy strong {
-      white-space: normal;
-    }
-
-    .prototype-status {
-      font-size: 0.58rem;
-      padding: 0.12rem 0.28rem;
-    }
-
-    .prototype-menu-links {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .home-sidebar { transition: none; }
   }
 </style>
