@@ -1028,6 +1028,7 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
   import { createAdminLoadRetry } from "../../scripts/admin-load-retry";
   import { readAdminApiJson } from "../../lib/admin-api";
   import { isTestArticleTitle } from "../../lib/article-test-classification";
+  import { safeErrorCategory } from "../../lib/safe-error-category";
   type Article={id:string;source_article_id?:string|null;subject:string;category:string;slug?:string;title:string;status:"draft"|"in-review"|"on-hold"|"approved";updated_at:string;published_at:string|null;current_version_id?:string|null;published_version_id?:string|null;scheduled_publish_at?:string|null;publication_review_stage?:"subject-coordinator"|"project-leader"|null;archived_at?:string|null;archive_expires_at?:string|null;canRestoreArchive?:boolean;canPurgeArchive?:boolean;created_by?:string;updated_by?:string;reviewer_email?:string|null;active_editors?:Array<{sessionId:string;email:string;displayName:string;field:string}>};
   type ArticleFilterState={query:string;subject:string;category:string;status:string;publication:string;test:string;workflow:string};
   type ArticleScope={email:string;subjects?:string[];coordinatorSubjects?:string[];allSubjects?:boolean;isManager?:boolean;isProjectLeader?:boolean};
@@ -1386,7 +1387,9 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
         if (abortSignal?.aborted) throw error;
         // API障害時は古い公開カタログを混ぜず、原稿側の公開状態を表示する。
         publicArticles = [];
-        console.warn("published article catalog unavailable", error);
+        console.warn("published article catalog unavailable", {
+          errorClass: safeErrorCategory(error),
+        });
       } finally {
         if (!abortSignal?.aborted) catalogReady = true;
       }
