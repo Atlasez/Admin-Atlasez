@@ -386,6 +386,23 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(
     prototype.getByRole("heading", { name: "運営ホーム" }),
   ).toBeVisible();
+  const sharedNavigation = page.locator("[data-admin-nav]");
+  await expect(sharedNavigation).toHaveAttribute(
+    "data-admin-nav-layout",
+    "workspace-home",
+  );
+  await expect(sharedNavigation.locator("[data-admin-command]")).toBeVisible();
+  await expect(
+    sharedNavigation.locator("[data-admin-notifications]"),
+  ).toBeVisible();
+  await expect(
+    sharedNavigation.locator("[data-admin-account-profile]"),
+  ).toHaveAttribute("href", "/admin/member-profile/");
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#admin-command-dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#admin-command-dialog")).toBeHidden();
+
   const verticalNavigation = prototype.getByRole("navigation", {
     name: "ページ",
   });
@@ -395,11 +412,9 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(
     verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
   ).toHaveAttribute("href", "/admin/articles/");
-  await page.keyboard.press("Control+k");
   const navigationSearch = prototype.getByRole("searchbox", {
-    name: "ナビゲーションを検索",
+    name: "ページ一覧を絞り込む",
   });
-  await expect(navigationSearch).toBeFocused();
   await navigationSearch.fill("同時作業会");
   await expect(
     verticalNavigation.getByRole("link", { name: "同時作業会" }),
@@ -442,6 +457,17 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
       })),
     )
     .toEqual({ scrollWidth: 390, viewportWidth: 390 });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await verticalNavigation
+    .getByRole("link", { name: "メンバー用サイト" })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/portal\/$/);
+  await expect(sharedNavigation).not.toHaveAttribute(
+    "data-admin-nav-layout",
+    "workspace-home",
+  );
+  await expect(sharedNavigation.locator("#admin-primary-nav")).toBeVisible();
 });
 
 test("運営Homeは管理権限のないメンバーにも開き、運営専用リンクを表示しない", async ({
