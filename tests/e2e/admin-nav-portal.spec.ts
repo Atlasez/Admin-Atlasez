@@ -451,8 +451,17 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
 
   const responseRows = prototype.locator(".home-response-row:visible");
   const responseCount = prototype.locator("[data-home-response-count]");
+  await expect(responseRows).toHaveCount(2);
+  await expect(responseCount).toHaveText("2件を表示 / 4件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await prototype.getByRole("button", { name: "すべて" }).click();
   await expect(responseRows).toHaveCount(4);
   await expect(responseCount).toHaveText("4件を表示 / 4件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "false");
   await prototype.getByRole("button", { name: "自分の担当" }).click();
   await expect(responseRows).toHaveCount(2);
   await expect(responseCount).toHaveText("2件を表示 / 4件");
@@ -465,6 +474,22 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
     "運営参加応募への返信を確認",
   );
   await prototype.getByRole("button", { name: "すべて" }).click();
+
+  const secondarySection = prototype.locator(".home-secondary-section");
+  const recentActivityPanel = prototype.locator(
+    '[data-home-widget="activity"]',
+  );
+  await expect(secondarySection).toBeVisible();
+  await expect(secondarySection).not.toHaveAttribute("open", "");
+  await expect(recentActivityPanel).toBeHidden();
+  await secondarySection.locator("summary").click();
+  await expect(secondarySection).toHaveAttribute("open", "");
+  await expect(recentActivityPanel).toBeVisible();
+  await expect(
+    prototype.locator('[data-home-widget="projects"]'),
+  ).toBeVisible();
+  await secondarySection.locator("summary").click();
+  await expect(recentActivityPanel).toBeHidden();
 
   await prototype.getByRole("button", { name: "カスタマイズ" }).click();
   const customizer = page.getByRole("dialog", {
@@ -573,6 +598,8 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
   await expect(prototype.locator("[data-admin-content]").first()).toBeHidden();
   const memberDashboard = prototype.locator("[data-home-member-dashboard]");
   await expect(memberDashboard).toBeVisible();
+  const secondarySection = prototype.locator(".home-secondary-section");
+  await expect(secondarySection).toBeHidden();
   await expect(
     memberDashboard.getByText("メンバーページの紹介文を確認"),
   ).toBeVisible();
@@ -592,6 +619,12 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
   await expect(memberDashboard).toBeVisible();
   await customizer.getByRole("checkbox", { name: "運営状況" }).check();
   await expect(prototype.locator(".home-summary")).toBeHidden();
+  const activityToggle = customizer.getByRole("checkbox", {
+    name: "最近の動き",
+  });
+  await activityToggle.uncheck();
+  await activityToggle.check();
+  await expect(secondarySection).toBeHidden();
   await expect(
     verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
   ).toHaveCount(0);
