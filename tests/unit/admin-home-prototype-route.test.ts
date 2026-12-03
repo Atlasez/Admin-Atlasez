@@ -3,19 +3,9 @@ import worker from "../../src/admin-worker";
 import { createAdminTestEnvironment } from "../helpers/admin-test-environment";
 
 describe("ADMIN Home prototype route", () => {
-  it("limits the standalone prototype page to the primary admin", async () => {
-    const { db, env, request } = createAdminTestEnvironment();
+  it("serves the standalone prototype to any authenticated account", async () => {
+    const { env, request } = createAdminTestEnvironment();
     const assets = vi.spyOn(env.ASSETS, "fetch");
-    const now = new Date().toISOString();
-    db.prepare(
-      "INSERT INTO report_admin_permissions(email,subject) VALUES (?,'mathematics')",
-    ).run("developer-scope@example.test");
-    db.prepare(
-      "INSERT INTO atlasez_project_memberships(project_id,email,role,joined_at) VALUES ('atlas',?,'manager',?)",
-    ).run("developer-scope@example.test", now);
-    db.prepare(
-      "INSERT INTO report_admin_permissions(email,subject) VALUES (?,'mathematics')",
-    ).run("regular-staff@example.test");
 
     const staff = await request(
       "/admin/home-prototype/",
@@ -29,12 +19,17 @@ describe("ADMIN Home prototype route", () => {
       "/admin/home-prototype/",
       "global@atlasez.test",
     );
+    const unprivileged = await request(
+      "/admin/home-prototype/",
+      "unprivileged@example.test",
+    );
 
-    expect(staff.status).toBe(403);
-    expect(projectManager.status).toBe(403);
+    expect(staff.status).toBe(200);
+    expect(projectManager.status).toBe(200);
     expect(primaryAdmin.status).toBe(200);
     expect(primaryAdmin.headers.get("cache-control")).toContain("no-store");
-    expect(assets).toHaveBeenCalledTimes(1);
+    expect(unprivileged.status).toBe(200);
+    expect(assets).toHaveBeenCalledTimes(4);
   });
 
   it("does not serve the prototype before authentication", async () => {
