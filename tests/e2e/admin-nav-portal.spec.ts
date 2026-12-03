@@ -362,6 +362,37 @@ test("Developer画面からXAIサイトとポータル案を開ける", async ({
   ).toHaveAttribute("href", "/admin/ui-review-prototype/");
 });
 
+test("運営HomeプロトタイプはURLから開き、他ページからリンクしない", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.goto("admin/developer/?mode=developer");
+  await expect(page.locator('a[href="/admin/home-prototype/"]')).toHaveCount(0);
+  await page.goto("admin/home-prototype/");
+
+  const prototype = page.locator("[data-admin-home-prototype]");
+  await expect(prototype).toBeVisible();
+  await expect(
+    prototype.getByRole("heading", { name: "アトラス学習サイト運営" }),
+  ).toBeVisible();
+  await expect(
+    prototype.getByRole("link", { name: /原稿とコメントの一覧/ }),
+  ).toHaveAttribute("href", "/admin/articles/");
+  await expect(
+    page.locator('[data-admin-nav] a[href="/admin/home-prototype/"]'),
+  ).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      })),
+    )
+    .toEqual({ scrollWidth: 390, viewportWidth: 390 });
+});
+
 test("通知panelをtoggle・外側・Escape・閉じるボタンで操作できる", async ({
   page,
 }) => {
