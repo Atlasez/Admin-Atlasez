@@ -372,7 +372,7 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
       contentType: "application/json",
       body: JSON.stringify({
         email: "alice@example.com",
-        isManager: false,
+        isManager: true,
         canAccessAdmin: true,
       }),
     });
@@ -411,6 +411,23 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(
     page.locator('[data-admin-nav] a[href="/admin/home-prototype/"]'),
   ).toHaveCount(0);
+
+  const responseRows = prototype.locator(".home-response-row:visible");
+  const responseCount = prototype.locator("[data-home-response-count]");
+  await expect(responseRows).toHaveCount(4);
+  await expect(responseCount).toHaveText("4件を表示 / 4件");
+  await prototype.getByRole("button", { name: "自分の担当" }).click();
+  await expect(responseRows).toHaveCount(2);
+  await expect(responseCount).toHaveText("2件を表示 / 4件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await prototype.getByRole("button", { name: "期限超過" }).click();
+  await expect(responseRows).toHaveCount(1);
+  await expect(responseRows.first()).toContainText(
+    "運営参加応募への返信を確認",
+  );
+  await prototype.getByRole("button", { name: "すべて" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await prototype.getByRole("button", { name: "ナビゲーションを開く" }).click();
@@ -460,6 +477,15 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
   ).toHaveCount(0);
   await expect(prototype.locator("[data-admin-content]")).toHaveCount(4);
   await expect(prototype.locator("[data-admin-content]").first()).toBeHidden();
+  const memberDashboard = prototype.locator("[data-home-member-dashboard]");
+  await expect(memberDashboard).toBeVisible();
+  await expect(
+    memberDashboard.getByText("メンバーページの紹介文を確認"),
+  ).toBeVisible();
+  await expect(memberDashboard.getByText("記事レビュー会")).toBeVisible();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "プロフィール承認" }),
+  ).toHaveCount(0);
 });
 
 test("通知panelをtoggle・外側・Escape・閉じるボタンで操作できる", async ({
