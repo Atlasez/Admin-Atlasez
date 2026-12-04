@@ -1,5 +1,6 @@
 export type HomePrototypeTask = {
   id: string;
+  genre: string;
   title: string;
   status: string;
   assignee: string;
@@ -12,6 +13,7 @@ export type HomePrototypeTask = {
 
 export type HomePrototypeEvent = {
   id: string;
+  genre: string;
   title: string;
   day: string;
   time: string;
@@ -22,6 +24,7 @@ export type HomePrototypeEvent = {
 };
 
 export type HomePrototypeMember = {
+  genre: string;
   name: string;
   role: string;
   focus: string;
@@ -86,6 +89,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     tasks: [
       {
         id: "atlas-application-reply",
+        genre: "メンバー対応",
         title: "運営参加応募への返信を確認",
         status: "未対応",
         assignee: "担当A",
@@ -97,6 +101,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "atlas-linear-review",
+        genre: "記事制作",
         title: "「線形代数の基礎」の最終レビュー",
         status: "レビュー待ち",
         assignee: "担当B",
@@ -107,6 +112,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "atlas-illustration-update",
+        genre: "記事制作",
         title: "入門記事の図版を差し替える",
         status: "進行中",
         assignee: "あなた",
@@ -119,6 +125,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     events: [
       {
         id: "atlas-review-meeting",
+        genre: "記事制作・公開",
         title: "記事レビュー会",
         day: "今日",
         time: "15:00",
@@ -129,6 +136,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "atlas-publish-window",
+        genre: "記事制作・公開",
         title: "記事の公開予定",
         day: "12月7日",
         time: "終日",
@@ -139,9 +147,24 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
     ],
     members: [
-      { name: "担当A", role: "運営リーダー", focus: "応募・メンバー対応" },
-      { name: "担当B", role: "編集担当", focus: "記事レビュー" },
-      { name: "あなた", role: "運営メンバー", focus: "記事制作" },
+      {
+        genre: "メンバー対応",
+        name: "担当A",
+        role: "運営リーダー",
+        focus: "応募・メンバー対応",
+      },
+      {
+        genre: "記事制作",
+        name: "担当B",
+        role: "編集担当",
+        focus: "記事レビュー",
+      },
+      {
+        genre: "記事制作",
+        name: "あなた",
+        role: "運営メンバー",
+        focus: "記事制作",
+      },
     ],
   },
   {
@@ -158,6 +181,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     tasks: [
       {
         id: "seminar-review-plan",
+        genre: "企画・審査",
         title: "次回ゼミ企画の審査コメントを確認",
         status: "確認待ち",
         assignee: "担当C",
@@ -168,6 +192,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "seminar-invitation",
+        genre: "参加者対応",
         title: "参加者向け案内を確定",
         status: "進行中",
         assignee: "担当D",
@@ -178,6 +203,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "seminar-materials",
+        genre: "教材・資料",
         title: "次回ゼミ資料を更新",
         status: "未着手",
         assignee: "あなた",
@@ -190,6 +216,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     events: [
       {
         id: "seminar-planning",
+        genre: "企画・調整",
         title: "ゼミ企画ミーティング",
         day: "明日",
         time: "18:00",
@@ -200,6 +227,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "seminar-session",
+        genre: "ゼミ運営",
         title: "次回ゼミ",
         day: "12月10日",
         time: "19:00",
@@ -210,9 +238,24 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
     ],
     members: [
-      { name: "担当C", role: "企画担当", focus: "企画審査" },
-      { name: "担当D", role: "運営担当", focus: "参加者案内" },
-      { name: "あなた", role: "運営メンバー", focus: "資料更新" },
+      {
+        genre: "企画・審査",
+        name: "担当C",
+        role: "企画担当",
+        focus: "企画審査",
+      },
+      {
+        genre: "参加者対応",
+        name: "担当D",
+        role: "運営担当",
+        focus: "参加者案内",
+      },
+      {
+        genre: "教材・資料",
+        name: "あなた",
+        role: "運営メンバー",
+        focus: "資料更新",
+      },
     ],
   },
   {
@@ -229,6 +272,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     tasks: [
       {
         id: "council-event-copy",
+        genre: "開催準備",
         title: "交流会の開催案内を確認",
         status: "確認待ち",
         assignee: "担当E",
@@ -239,6 +283,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "council-participants",
+        genre: "参加校対応",
         title: "参加校の回答を整理",
         status: "進行中",
         assignee: "担当F",
@@ -249,6 +294,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "council-agenda",
+        genre: "当日進行",
         title: "当日の進行表を作成",
         status: "未着手",
         assignee: "あなた",
@@ -261,6 +307,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     events: [
       {
         id: "council-prep",
+        genre: "交流企画",
         title: "交流会の事前確認",
         day: "12月8日",
         time: "17:30",
@@ -271,6 +318,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "council-event",
+        genre: "交流企画",
         title: "生徒会交流会",
         day: "12月12日",
         time: "13:00",
@@ -281,9 +329,19 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
     ],
     members: [
-      { name: "担当E", role: "企画担当", focus: "開催案内" },
-      { name: "担当F", role: "連絡担当", focus: "参加校との調整" },
-      { name: "あなた", role: "運営メンバー", focus: "当日の進行" },
+      { genre: "開催企画", name: "担当E", role: "企画担当", focus: "開催案内" },
+      {
+        genre: "参加校対応",
+        name: "担当F",
+        role: "連絡担当",
+        focus: "参加校との調整",
+      },
+      {
+        genre: "当日運営",
+        name: "あなた",
+        role: "運営メンバー",
+        focus: "当日の進行",
+      },
     ],
   },
   {
@@ -300,6 +358,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     tasks: [
       {
         id: "cafe-speaker",
+        genre: "登壇者・企画",
         title: "次回トークの登壇者を確定",
         status: "調整中",
         assignee: "担当G",
@@ -310,6 +369,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "cafe-form",
+        genre: "申込・案内",
         title: "申込フォームの表示を確認",
         status: "進行中",
         assignee: "あなた",
@@ -320,6 +380,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "cafe-followup",
+        genre: "申込・案内",
         title: "前回参加者への案内を準備",
         status: "未着手",
         assignee: "担当H",
@@ -332,6 +393,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     events: [
       {
         id: "cafe-planning",
+        genre: "運営会議",
         title: "カフェ運営ミーティング",
         day: "今日",
         time: "20:00",
@@ -342,6 +404,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "cafe-talk",
+        genre: "対話イベント",
         title: "考えるカフェ・対話会",
         day: "12月13日",
         time: "14:00",
@@ -352,9 +415,24 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
     ],
     members: [
-      { name: "担当G", role: "企画担当", focus: "登壇者調整" },
-      { name: "担当H", role: "参加者担当", focus: "告知・案内" },
-      { name: "あなた", role: "運営メンバー", focus: "申込フォーム" },
+      {
+        genre: "登壇者・企画",
+        name: "担当G",
+        role: "企画担当",
+        focus: "登壇者調整",
+      },
+      {
+        genre: "参加者対応",
+        name: "担当H",
+        role: "参加者担当",
+        focus: "告知・案内",
+      },
+      {
+        genre: "申込管理",
+        name: "あなた",
+        role: "運営メンバー",
+        focus: "申込フォーム",
+      },
     ],
   },
   {
@@ -371,6 +449,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     tasks: [
       {
         id: "secretariat-agenda",
+        genre: "定例・調整",
         title: "次回定例の議題をまとめる",
         status: "進行中",
         assignee: "あなた",
@@ -381,6 +460,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "secretariat-profile",
+        genre: "メンバー対応",
         title: "メンバー情報の変更を確認",
         status: "承認待ち",
         assignee: "担当I",
@@ -391,6 +471,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "secretariat-report",
+        genre: "記録・報告",
         title: "月次運営レポートを更新",
         status: "未着手",
         assignee: "担当J",
@@ -403,6 +484,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
     events: [
       {
         id: "secretariat-standup",
+        genre: "定例・調整",
         title: "運営定例",
         day: "明日",
         time: "10:30",
@@ -413,6 +495,7 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
       {
         id: "secretariat-planning",
+        genre: "記録・報告",
         title: "月次計画の確認",
         day: "12月11日",
         time: "18:00",
@@ -423,9 +506,24 @@ export const HOME_PROTOTYPE_PROJECTS: HomePrototypeProject[] = [
       },
     ],
     members: [
-      { name: "担当I", role: "メンバー担当", focus: "プロフィール承認" },
-      { name: "担当J", role: "運営担当", focus: "月次レポート" },
-      { name: "あなた", role: "運営メンバー", focus: "全体調整" },
+      {
+        genre: "メンバー対応",
+        name: "担当I",
+        role: "メンバー担当",
+        focus: "プロフィール承認",
+      },
+      {
+        genre: "記録・報告",
+        name: "担当J",
+        role: "運営担当",
+        focus: "月次レポート",
+      },
+      {
+        genre: "全体調整",
+        name: "あなた",
+        role: "運営メンバー",
+        focus: "全体調整",
+      },
     ],
   },
 ];
