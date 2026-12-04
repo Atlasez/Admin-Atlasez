@@ -74,3 +74,23 @@ const {
     </script>
   </body>
 </html>
+
+<style is:global>
+  @media (min-width: 1281px) {
+    html[data-admin-tab-view="enabled"]
+      body[data-admin-shell]:has(
+        .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"])
+      )
+      .admin-layout-main {
+      margin-left: 260px;
+    }
+    html[data-admin-tab-view="enabled"]
+      body[data-admin-shell]:has(
+        .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"])
+      )
+      .admin-breadcrumbs {
+      margin-left: 260px;
+      max-width: calc(1500px - 260px);
+    }
+  }
+</style>

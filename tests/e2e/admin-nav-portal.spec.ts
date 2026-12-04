@@ -257,6 +257,147 @@ test("ポータルのAtlasez運営アプリにテスト機能であることを�
   expect(usesDangerOnDark).toBe(true);
 });
 
+test("表示設定から縦型ナビを切り替え、ジャンルを畳んで設定を維持できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockAdminShell(page);
+  await page.goto("admin/portal/");
+
+  const root = page.locator("html");
+  const nav = page.getByRole("navigation", { name: "運営用サイトメニュー" });
+  const settings = page.locator("[data-settings-menu]");
+  await expect(root).not.toHaveAttribute("data-admin-tab-view", "enabled");
+  await expect(nav).toHaveCSS("position", "static");
+  await expect(nav.locator("[data-admin-tab-home-link]")).toBeHidden();
+  await page.locator("[data-settings-menu] > summary").click();
+  await expect(settings.locator("[name=adminTabs]")).not.toBeChecked();
+
+  const settingsTestLabel = settings.locator("[data-admin-tab-setting] strong");
+  await expect(settingsTestLabel).toHaveText("テスト機能");
+  const settingsLabelUsesDanger = await settingsTestLabel.evaluate(
+    (element) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--danger)";
+      element.parentElement?.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(element).color === expected;
+    },
+  );
+  expect(settingsLabelUsesDanger).toBe(true);
+
+  await settings.locator("[name=adminTabs]").check();
+  await expect(root).toHaveAttribute("data-admin-tab-view", "enabled");
+  await expect(nav).toHaveCSS("position", "fixed");
+  await expect(page.locator(".admin-layout-main")).toHaveCSS(
+    "margin-left",
+    "260px",
+  );
+  const navTestLabel = nav.locator("[data-admin-nav-test-label]");
+  await expect(navTestLabel).toHaveText("テスト機能");
+  const navLabelUsesDanger = await navTestLabel.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--danger)";
+    element.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(element).color === expected;
+  });
+  expect(navLabelUsesDanger).toBe(true);
+
+  const workGroup = nav.getByRole("button", { name: "作業" });
+  const memberTasks = nav.getByRole("link", { name: "自分の担当タスク" });
+  await expect(memberTasks).toBeVisible();
+  await workGroup.click();
+  await expect(workGroup).toHaveAttribute("aria-expanded", "false");
+  await expect(memberTasks).toBeHidden();
+  await workGroup.click();
+  await expect(memberTasks).toBeVisible();
+  await memberTasks.click();
+  await expect(page).toHaveURL(/\/admin\/member-tasks\//);
+  await expect(root).toHaveAttribute("data-admin-tab-view", "enabled");
+  await expect(
+    nav.getByRole("link", { name: "自分の担当タスク" }),
+  ).toHaveAttribute("aria-current", "page");
+
+  await page.reload();
+  await expect(root).toHaveAttribute("data-admin-tab-view", "enabled");
+  await page.locator("[data-settings-menu] > summary").click();
+  await expect(settings.locator("[name=adminTabs]")).toBeChecked();
+
+  await settings
+    .locator(".a11y-options")
+    .first()
+    .getByText("大", { exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("atlasez-prefs") ?? "{}").adminTabs,
+      ),
+    )
+    .toBe("enabled");
+  await settings.locator("[name=adminTabs]").uncheck();
+  await expect(root).not.toHaveAttribute("data-admin-tab-view", "enabled");
+  await expect(page.locator(".admin-layout-main")).toHaveCSS(
+    "margin-left",
+    "0px",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("atlasez-prefs") ?? "{}").adminTabs,
+      ),
+    )
+    .toBeUndefined();
+});
+
+test("縦型ナビを初期設定に戻すとオフに戻り、狭い画面では既存メニューを使う", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockAdminShell(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "atlasez-prefs",
+      JSON.stringify({ adminTabs: "enabled" }),
+    );
+  });
+  await page.goto("admin/portal/");
+
+  const root = page.locator("html");
+  const nav = page.getByRole("navigation", { name: "運営用サイトメニュー" });
+  await expect(root).toHaveAttribute("data-admin-tab-view", "enabled");
+  await page.locator("[data-settings-menu] > summary").click();
+  const settings = page.locator("[data-settings-menu]");
+  await settings.locator("[data-a11y-reset]").click();
+  await expect(root).not.toHaveAttribute("data-admin-tab-view", "enabled");
+  await expect(settings.locator("[name=adminTabs]")).not.toBeChecked();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("atlasez-prefs")))
+    .toBeNull();
+  await settings.locator("[name=adminTabs]").check();
+  await expect(root).toHaveAttribute("data-admin-tab-view", "enabled");
+  await page.locator("[data-settings-menu] > summary").click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-admin-menu-toggle]")).toBeVisible();
+  await page.locator("[data-admin-menu-toggle]").click();
+  await expect(nav).toBeVisible();
+  await expect(nav).toHaveCSS("position", "static");
+  await expect(
+    nav.getByRole("link", { name: "自分の担当タスク" }),
+  ).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.viewportWidth);
+});
+
 test("XAI風の独立ポータル案で既存の項目と操作を表示する", async ({ page }) => {
   await mockAdminShell(page, {
     projects: [
