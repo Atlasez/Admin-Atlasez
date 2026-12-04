@@ -567,6 +567,172 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(sharedNavigation.locator("#admin-primary-nav")).toBeVisible();
 });
 
+test("運営Homeの分野・プロジェクト・タスクを階層でたどれる", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+  const apiWrites: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.startsWith("/api/admin/") &&
+      !["GET", "HEAD"].includes(request.method())
+    ) {
+      apiWrites.push(`${request.method()} ${url.pathname}`);
+    }
+  });
+
+  await page.goto("admin/home-prototype/");
+  const prototype = page.locator("[data-admin-home-prototype]");
+  const explorer = prototype.locator("[data-home-hierarchy]");
+  await expect(explorer).toBeVisible();
+
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await expect(
+    explorer.getByRole("navigation", { name: "ホーム内の階層" }),
+  ).toContainText("学び・コンテンツ");
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(
+    explorer.getByRole("button", { name: /線形代数の基礎/ }),
+  ).toBeVisible();
+  await explorer
+    .getByRole("group", { name: "タスクを絞り込む" })
+    .getByRole("button", { name: "期限超過" })
+    .click();
+  await expect(explorer.locator(".home-hierarchy-record")).toHaveCount(1);
+  await expect(explorer.locator(".home-hierarchy-record")).toContainText(
+    "運営参加応募への返信を確認",
+  );
+  await explorer.getByRole("button", { name: "すべて" }).click();
+  await explorer.getByRole("button", { name: /線形代数の基礎/ }).click();
+
+  await expect(
+    explorer.getByRole("heading", {
+      level: 3,
+      name: "「線形代数の基礎」の最終レビュー",
+    }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /#area=learning-content&project=atlas&tab=tasks&type=task&item=atlas-linear-review$/,
+  );
+  await expect(
+    explorer.getByRole("link", { name: /関連する管理ページを開く/ }),
+  ).toHaveAttribute("href", "/admin/articles/");
+  expect(apiWrites).toEqual([]);
+
+  await page.goBack();
+  await expect(explorer.getByRole("tab", { name: "タスク" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    explorer.getByRole("button", { name: /線形代数の基礎/ }),
+  ).toBeVisible();
+});
+
+test("運営Homeの検索と予定詳細は階層をまたいで開ける", async ({ page }) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto(
+    "admin/home-prototype/#area=community-events&project=thinking-cafe&tab=events&type=event&item=cafe-talk",
+  );
+  const explorer = page.locator("[data-home-hierarchy]");
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "考えるカフェ・対話会" }),
+  ).toBeVisible();
+  await expect(
+    explorer.getByRole("link", { name: "カレンダーを開く" }),
+  ).toHaveAttribute("href", "/admin/calendar/?project=thinking-cafe");
+
+  const search = explorer.getByRole("searchbox", {
+    name: "分野・プロジェクト・タスク・予定を検索",
+  });
+  await search.fill("次回ゼミ資料");
+  await explorer.getByRole("button", { name: /次回ゼミ資料を更新/ }).click();
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "次回ゼミ資料を更新" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /#area=learning-content&project=seminar-platform&tab=tasks&type=task&item=seminar-materials$/,
+  );
+  await page.reload();
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "次回ゼミ資料を更新" }),
+  ).toBeVisible();
+});
+
+test("Homeの管理トップリンクはプロジェクト担当権限に合わせる", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  let managerProjects: string[] = [];
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: false,
+        managerProjects,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+  const explorer = page.locator("[data-home-hierarchy]");
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+  await explorer.getByRole("tab", { name: "関連ページ" }).click();
+  await expect
+    .poll(() => explorer.evaluate((element) => element.dataset.homeIsManager))
+    .toBe("false");
+  await expect
+    .poll(() =>
+      explorer.evaluate((element) => element.dataset.homeManagerProjects),
+    )
+    .toBe("[]");
+  await expect(explorer.getByRole("link", { name: "管理トップ" })).toHaveCount(
+    0,
+  );
+  await expect(
+    explorer.getByRole("link", { name: "タスク管理" }),
+  ).toHaveAttribute("href", "/admin/operations/?project=atlas");
+
+  managerProjects = ["atlas"];
+  await page.reload();
+  await expect(
+    explorer.getByRole("link", { name: "管理トップ" }),
+  ).toHaveAttribute("href", "/admin/manage/?project=atlas");
+});
+
 test("運営Homeは管理権限のないメンバーにも開き、運営専用リンクを表示しない", async ({
   page,
 }) => {
@@ -592,13 +758,14 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
   await expect(
     prototype.getByRole("heading", { name: "ホーム", level: 1 }),
   ).toBeVisible();
+  await expect(prototype.locator("[data-home-hierarchy]")).toBeHidden();
   await expect(
     verticalNavigation.getByRole("link", { name: "自分の担当タスク" }),
   ).toBeVisible();
   await expect(
     verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
   ).toHaveCount(0);
-  await expect(prototype.locator("[data-admin-content]")).toHaveCount(4);
+  await expect(prototype.locator("[data-admin-content]")).toHaveCount(5);
   await expect(prototype.locator("[data-admin-content]").first()).toBeHidden();
   const memberDashboard = prototype.locator("[data-home-member-dashboard]");
   await expect(memberDashboard).toBeVisible();
