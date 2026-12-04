@@ -59,6 +59,7 @@
     let state: ExplorerState = {};
     let searchQuery = "";
     let taskFilter: "all" | "open" | "overdue" = "all";
+    const collapsedGroupKeys = new Set<string>();
 
     const escapeHtml = (value: string) =>
       value.replace(/[&<>"']/g, (character) => ({
@@ -68,6 +69,32 @@
         '"': "&quot;",
         "'": "&#39;",
       })[character] ?? character);
+
+    const disclosureGroup = (key: string, genre: string, meta: string, body: string) =>
+      `<details class="home-hierarchy-group" data-home-group-key="${escapeHtml(key)}"${collapsedGroupKeys.has(key) ? "" : " open"}>
+        <summary><span class="home-hierarchy-group-genre">${escapeHtml(genre)}</span><span class="home-hierarchy-group-meta">${escapeHtml(meta)}</span><span class="home-hierarchy-group-indicator" aria-hidden="true"></span></summary>
+        <div class="home-hierarchy-group-content">${body}</div>
+      </details>`;
+
+    const groupByGenre = <T extends { genre: string }>(items: T[]) => {
+      const groups = new Map<string, T[]>();
+      items.forEach((item) => {
+        const genre = item.genre.trim() || "その他";
+        const group = groups.get(genre) ?? [];
+        group.push(item);
+        groups.set(genre, group);
+      });
+      return groups;
+    };
+
+    const rememberDisclosureState = () => {
+      content.querySelectorAll<HTMLDetailsElement>("details[data-home-group-key]").forEach((group) => {
+        const key = group.dataset.homeGroupKey;
+        if (!key) return;
+        if (group.open) collapsedGroupKeys.delete(key);
+        else collapsedGroupKeys.add(key);
+      });
+    };
 
     const getTabLabel = (tab: ExplorerTab | undefined) => {
       if (tab === "tasks") return "タスク";
@@ -228,15 +255,18 @@
       const eventPreview = nextEvent
         ? recordButton(project, "event", nextEvent.id, nextEvent.title, `${nextEvent.day} ${nextEvent.time} · ${nextEvent.place}`, "予定")
         : `<p class="home-hierarchy-empty">予定はありません。</p>`;
-      return `<div class="home-hierarchy-overview">
-        <section class="home-hierarchy-progress-panel" aria-label="プロジェクトの状況">
+      const progressPanel = `<section class="home-hierarchy-progress-panel" aria-label="プロジェクトの状況">
           <div class="home-hierarchy-progress-copy"><span>進捗</span><strong>${project.progress}%</strong></div>
           <div class="home-hierarchy-progress home-hierarchy-progress-large" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${project.progress}"><span style="width:${project.progress}%"></span></div>
           <dl><div><dt>未完了タスク</dt><dd>${openTaskCount(project)}件</dd></div><div><dt>予定</dt><dd>${project.events.length}件</dd></div><div><dt>メンバー</dt><dd>${project.members.length}人</dd></div></dl>
-        </section>
-        <div class="home-hierarchy-preview-grid">
-          <section class="home-hierarchy-preview"><header><h4>次のタスク</h4>${stateButton("一覧", "tab", { areaId: project.areaId, projectId: project.id, tab: "tasks" })}</header>${taskPreview}</section>
-          <section class="home-hierarchy-preview"><header><h4>次の予定</h4>${stateButton("一覧", "tab", { areaId: project.areaId, projectId: project.id, tab: "events" })}</header>${eventPreview}</section>
+        </section>`;
+      const taskPanel = `<section class="home-hierarchy-preview"><header><h4>次のタスク</h4>${stateButton("一覧", "tab", { areaId: project.areaId, projectId: project.id, tab: "tasks" })}</header>${taskPreview}</section>`;
+      const eventPanel = `<section class="home-hierarchy-preview"><header><h4>次の予定</h4>${stateButton("一覧", "tab", { areaId: project.areaId, projectId: project.id, tab: "events" })}</header>${eventPreview}</section>`;
+      return `<div class="home-hierarchy-overview">
+        ${disclosureGroup(`overview:${project.id}:status`, "プロジェクト状況", `${project.progress}%`, progressPanel)}
+        <div class="home-hierarchy-overview-previews">
+          ${disclosureGroup(`overview:${project.id}:task:${nextTask?.genre ?? "none"}`, nextTask?.genre ?? "タスク", "次のタスク", taskPanel)}
+          ${disclosureGroup(`overview:${project.id}:event:${nextEvent?.genre ?? "none"}`, nextEvent?.genre ?? "予定", "次の予定", eventPanel)}
         </div>
       </div>`;
     };
@@ -249,26 +279,59 @@
       });
       const filters: Array<[typeof taskFilter, string]> = [["all", "すべて"], ["open", "未完了"], ["overdue", "期限超過"]];
       const filterButtons = filters.map(([value, label]) => `<button type="button" data-home-explorer-action="filter" data-filter="${value}" aria-pressed="${taskFilter === value}">${label}</button>`).join("");
-      const rows = visibleTasks.map((task) => recordButton(project, "task", task.id, task.title, `${task.assignee} · ${task.due}`, task.status)).join("");
+      const groups = Array.from(groupByGenre(visibleTasks), ([genre, tasks]) =>
+        disclosureGroup(
+          `tasks:${project.id}:${genre}`,
+          genre,
+          `${tasks.length}件`,
+          `<div class="home-hierarchy-record-list">${tasks.map((task) => recordButton(project, "task", task.id, task.title, `${task.assignee} · ${task.due}`, task.status)).join("")}</div>`,
+        ),
+      ).join("");
       return `<div class="home-hierarchy-list-tools"><div role="group" aria-label="タスクを絞り込む">${filterButtons}</div><span aria-live="polite">${visibleTasks.length}件</span></div>
-        <div class="home-hierarchy-record-list">${rows || `<p class="home-hierarchy-empty">該当するタスクはありません。</p>`}</div>`;
+        <div class="home-hierarchy-groups">${groups || `<p class="home-hierarchy-empty">該当するタスクはありません。</p>`}</div>`;
     };
 
     const renderEvents = (project: HomePrototypeProject) => {
-      const rows = project.events.map((event) => recordButton(project, "event", event.id, event.title, `${event.day} ${event.time} · ${event.place}`, "予定")).join("");
-      return `<div class="home-hierarchy-record-list">${rows || `<p class="home-hierarchy-empty">予定はありません。</p>`}</div>`;
+      const groups = Array.from(groupByGenre(project.events), ([genre, events]) =>
+        disclosureGroup(
+          `events:${project.id}:${genre}`,
+          genre,
+          `${events.length}件`,
+          `<div class="home-hierarchy-record-list">${events.map((event) => recordButton(project, "event", event.id, event.title, `${event.day} ${event.time} · ${event.place}`, "予定")).join("")}</div>`,
+        ),
+      ).join("");
+      return `<div class="home-hierarchy-groups">${groups || `<p class="home-hierarchy-empty">予定はありません。</p>`}</div>`;
     };
 
-    const renderMembers = (project: HomePrototypeProject) => `<div class="home-hierarchy-members">
-      ${project.members.map((member) => `<article class="home-hierarchy-member"><span class="home-hierarchy-avatar" aria-hidden="true">${escapeHtml(member.name.slice(-1))}</span><span><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)}</small></span><span class="home-hierarchy-member-focus">${escapeHtml(member.focus)}</span></article>`).join("")}
-    </div>`;
+    const renderMembers = (project: HomePrototypeProject) => {
+      const groups = Array.from(groupByGenre(project.members), ([genre, members]) =>
+        disclosureGroup(
+          `members:${project.id}:${genre}`,
+          genre,
+          `${members.length}人`,
+          `<div class="home-hierarchy-members">${members.map((member) => `<article class="home-hierarchy-member"><span class="home-hierarchy-avatar" aria-hidden="true">${escapeHtml(member.name.slice(-1))}</span><span><strong>${escapeHtml(member.name)}</strong><small>${escapeHtml(member.role)}</small></span><span class="home-hierarchy-member-focus">${escapeHtml(member.focus)}</span></article>`).join("")}</div>`,
+        ),
+      ).join("");
+      return `<div class="home-hierarchy-groups">${groups || `<p class="home-hierarchy-empty">メンバー情報はありません。</p>`}</div>`;
+    };
 
-    const renderLinks = (project: HomePrototypeProject) => `<div class="home-hierarchy-links">
-      <a href="${escapeHtml(project.projectHref)}"><span><strong>プロジェクトトップ</strong><small>${escapeHtml(project.name)}の運営画面</small></span><span aria-hidden="true">→</span></a>
-      <a href="${escapeHtml(project.taskHref)}"><span><strong>タスク管理</strong><small>担当と進捗を確認</small></span><span aria-hidden="true">→</span></a>
-      <a href="${escapeHtml(project.calendarHref)}"><span><strong>カレンダー</strong><small>このプロジェクトの予定</small></span><span aria-hidden="true">→</span></a>
-      ${canOpenManagement(project) ? `<a href="${escapeHtml(project.managementHref)}"><span><strong>管理トップ</strong><small>既存の管理機能</small></span><span aria-hidden="true">→</span></a>` : ""}
-    </div>`;
+    const renderLinks = (project: HomePrototypeProject) => {
+      const links = [
+        { genre: "プロジェクト", href: project.projectHref, title: "プロジェクトトップ", description: `${project.name}の運営画面` },
+        { genre: "作業", href: project.taskHref, title: "タスク管理", description: "担当と進捗を確認" },
+        { genre: "予定", href: project.calendarHref, title: "カレンダー", description: "このプロジェクトの予定" },
+        ...(canOpenManagement(project) ? [{ genre: "管理", href: project.managementHref, title: "管理トップ", description: "既存の管理機能" }] : []),
+      ];
+      const groups = Array.from(groupByGenre(links), ([genre, genreLinks]) =>
+        disclosureGroup(
+          `links:${project.id}:${genre}`,
+          genre,
+          `${genreLinks.length}件`,
+          `<div class="home-hierarchy-links">${genreLinks.map((link) => `<a href="${escapeHtml(link.href)}"><span><strong>${escapeHtml(link.title)}</strong><small>${escapeHtml(link.description)}</small></span><span aria-hidden="true">→</span></a>`).join("")}</div>`,
+        ),
+      ).join("");
+      return `<div class="home-hierarchy-groups">${groups}</div>`;
+    };
 
     const renderProject = (project: HomePrototypeProject) => {
       const tabs: Array<[ExplorerTab, string]> = [["overview", "概要"], ["tasks", "タスク"], ["events", "予定"], ["members", "メンバー"], ["links", "関連ページ"]];
@@ -344,6 +407,7 @@
     };
 
     const render = (focusHeading = false) => {
+      rememberDisclosureState();
       const project = getProject();
       const area = getArea();
       const hasState = Boolean(state.areaId || state.projectId || state.itemId);
@@ -505,6 +569,20 @@
   .home-hierarchy-tabs button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
   .home-hierarchy-tab-panel { min-width: 0; padding-top: 0.7rem; }
   .home-hierarchy-overview { display: grid; gap: 0.65rem; }
+  .home-hierarchy-overview-previews { display: grid; gap: 0.65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-hierarchy-groups { display: grid; gap: 0.45rem; min-width: 0; }
+  .home-hierarchy-group { background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 5px; min-width: 0; overflow: clip; }
+  .home-hierarchy-group > summary { align-items: center; cursor: pointer; display: flex; gap: 0.55rem; list-style: none; min-height: 2.55rem; padding: 0.5rem 0.65rem; }
+  .home-hierarchy-group > summary::-webkit-details-marker { display: none; }
+  .home-hierarchy-group > summary:hover { background: var(--background-secondary); }
+  .home-hierarchy-group > summary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+  .home-hierarchy-group-genre { color: var(--text-primary); flex: 1; font-size: 0.64rem; font-weight: 700; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+  .home-hierarchy-group-meta { color: var(--text-muted); flex: 0 0 auto; font-size: 0.57rem; }
+  .home-hierarchy-group-indicator { color: var(--accent-primary); flex: 0 0 0.8rem; font-size: 0.8rem; text-align: center; }
+  .home-hierarchy-group-indicator::before { content: "+"; }
+  .home-hierarchy-group[open] .home-hierarchy-group-indicator::before { content: "−"; }
+  .home-hierarchy-group-content { border-top: 1px solid var(--border-default); min-width: 0; padding: 0.55rem; }
+  .home-hierarchy-group-content > .home-hierarchy-record-list { border-top: 0; }
   .home-hierarchy-progress-panel { background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; display: grid; gap: 0.45rem; padding: 0.7rem; }
   .home-hierarchy-progress-copy { align-items: center; display: flex; justify-content: space-between; }
   .home-hierarchy-progress-copy span { color: var(--text-secondary); font-size: 0.61rem; }
@@ -514,7 +592,6 @@
   .home-hierarchy-progress-panel dl div { display: grid; gap: 0.08rem; }
   .home-hierarchy-progress-panel dt { color: var(--text-muted); font-size: 0.56rem; }
   .home-hierarchy-progress-panel dd { color: var(--text-primary); font-size: 0.68rem; font-weight: 700; margin: 0; }
-  .home-hierarchy-preview-grid { display: grid; gap: 0.65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-hierarchy-preview { border: 1px solid var(--border-default); border-radius: 5px; min-width: 0; padding: 0.65rem; }
   .home-hierarchy-preview > header { align-items: center; display: flex; justify-content: space-between; margin-bottom: 0.45rem; }
   .home-hierarchy-preview h4 { font-size: 0.65rem; margin: 0; }
@@ -580,7 +657,7 @@
     .home-hierarchy { padding: 0.7rem; }
     .home-hierarchy-grid,
     .home-hierarchy-project-grid,
-    .home-hierarchy-preview-grid,
+    .home-hierarchy-overview-previews,
     .home-hierarchy-links { grid-template-columns: minmax(0, 1fr); }
     .home-hierarchy-area,
     .home-hierarchy-project { padding: 0.7rem; }

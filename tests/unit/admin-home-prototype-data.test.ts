@@ -47,4 +47,20 @@ describe("ADMIN Home prototype hierarchy data", () => {
       );
     }
   });
+
+  it("assigns a genre to every collapsible tab record", () => {
+    for (const project of HOME_PROTOTYPE_PROJECTS) {
+      for (const record of [
+        ...project.tasks,
+        ...project.events,
+        ...project.members,
+      ]) {
+        expect(record.genre.trim()).not.toBe("");
+      }
+    }
+
+    expect(
+      new Set(HOME_PROTOTYPE_PROJECTS[0]?.tasks.map((task) => task.genre)).size,
+    ).toBeGreaterThan(1);
+  });
 });

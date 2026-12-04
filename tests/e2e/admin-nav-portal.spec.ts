@@ -644,6 +644,56 @@ test("運営Homeの分野・プロジェクト・タスクを階層でたどれ�
   ).toBeVisible();
 });
 
+test("Homeの各タブ内をジャンルごとに開閉し、タブ移動後も状態を保つ", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+  const explorer = page.locator("[data-home-hierarchy]");
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(3);
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(2);
+  const articleGroup = explorer.locator(
+    'details[data-home-group-key="tasks:atlas:記事制作"]',
+  );
+  const articleRecord = articleGroup
+    .locator(".home-hierarchy-record")
+    .filter({ hasText: "線形代数の基礎" });
+  await expect(articleGroup).toHaveAttribute("open", "");
+  await expect(articleRecord).toBeVisible();
+  await articleGroup.locator("summary").click();
+  await expect(articleGroup).not.toHaveAttribute("open", "");
+  await expect(articleRecord).toBeHidden();
+
+  await explorer.getByRole("tab", { name: "予定" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(1);
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(articleGroup).not.toHaveAttribute("open", "");
+  await expect(articleRecord).toBeHidden();
+  await articleGroup.locator("summary").click();
+  await expect(articleRecord).toBeVisible();
+
+  await explorer.getByRole("tab", { name: "メンバー" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(2);
+});
+
 test("運営Homeの検索と予定詳細は階層をまたいで開ける", async ({ page }) => {
   await mockAdminShell(page);
   await page.route("**/api/admin/auth-status", async (route) => {
