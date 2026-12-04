@@ -2,11 +2,73 @@
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import AdminNav from "../../components/AdminNav.astro";
 import HomeHierarchyPrototype from "../../components/admin/HomeHierarchyPrototype.astro";
+import { HOME_PROTOTYPE_PROJECTS } from "../../lib/admin-home-prototype-data";
+
+const managerOnlyTaskIds = new Set(["atlas-application-reply", "secretariat-profile"]);
+const responseItems = HOME_PROTOTYPE_PROJECTS.flatMap((project) =>
+  project.tasks.map((task) => {
+    const awaiting = task.overdue === true || /確認待ち|レビュー待ち|承認待ち/.test(task.status);
+    const projectLabel = project.id === "atlas" ? "アトラス" : project.name;
+
+    return {
+      id: task.id,
+      label: task.title,
+      detail: `${task.genre} · ${projectLabel} · ${task.due}`,
+      projectId: project.id,
+      projectLabel,
+      mark: task.genre.slice(0, 1),
+      status: task.overdue ? "期限超過" : task.status,
+      tone: task.overdue ? "warning" : awaiting ? "info" : "neutral",
+      href: task.href,
+      permission: managerOnlyTaskIds.has(task.id) ? "manager" : "admin",
+      assignee: task.assignee === "あなた" ? "me" : "other",
+      overdue: task.overdue === true,
+      awaiting,
+      due: task.due,
+    };
+  }),
+).sort((left, right) => {
+  const dueRank = (due: string) => {
+    if (due === "期限超過") return -1;
+    if (due.startsWith("今日")) return 0;
+    if (due === "明日") return 1;
+    const day = due.match(/\d+月(\d+)日/)?.[1];
+    return day ? Number(day) + 2 : 99;
+  };
+  return dueRank(left.due) - dueRank(right.due);
+});
+
+const eventDayRank = (day: string) => {
+  if (day === "今日") return 0;
+  if (day === "明日") return 1;
+  const date = day.match(/\d+月(\d+)日/)?.[1];
+  return date ? Number(date) + 2 : 99;
+};
+const upcomingEvents = HOME_PROTOTYPE_PROJECTS.flatMap((project) =>
+  project.events.map((event) => ({
+    ...event,
+    projectId: project.id,
+    projectLabel: project.id === "atlas" ? "アトラス" : project.name,
+  })),
+)
+  .sort((left, right) => {
+    const dayOrder = eventDayRank(left.day) - eventDayRank(right.day);
+    if (dayOrder !== 0) return dayOrder;
+    const timeRank = (time: string) => {
+      if (time === "終日") return -1;
+      return Number(time.replace(":", "")) || 0;
+    };
+    return timeRank(left.time) - timeRank(right.time);
+  })
+  .slice(0, 4);
+
+const overdueCount = responseItems.filter((item) => item.overdue).length;
+const todayEventCount = upcomingEvents.filter((event) => event.day === "今日").length;
 
 const navigationGroups = [
   { label: "", items: [
     { label: "ホーム", icon: "home", href: "/admin/home-prototype/", active: true },
-    { label: "要対応", icon: "inbox", href: "/admin/action-center/", count: "8", permission: "admin" },
+    { label: "要対応", icon: "inbox", href: "/admin/action-center/", count: String(responseItems.length), permission: "admin" },
   ] },
   { label: "作業", items: [
     { label: "編集・フィードバック", icon: "article", href: "/admin/articles/", permission: "admin" },
@@ -62,19 +124,6 @@ const icons: Record<string, string> = {
   guide: '<circle cx="12" cy="12" r="9"/><path d="M12 16v.01M10.3 9a2 2 0 1 1 3.4 1.4c-.9.7-1.7 1.2-1.7 2.6"/>',
 };
 
-const responseItems = [
-  { label: "運営参加応募への返信を確認", detail: "応募管理 · 2日前 · アトラス", mark: "応", status: "未対応", tone: "warning", href: "/admin/applications/?project=atlas", permission: "manager", project: "atlas", assignee: "other", overdue: true },
-  { label: "「線形代数の基礎」の最終レビュー", detail: "編集・フィードバック · 今日 17:00", mark: "編", status: "今日まで", tone: "info", href: "/admin/articles/", permission: "admin", assignee: "me", overdue: false },
-  { label: "入門記事の図版を差し替える", detail: "タスク · 担当: あなた · 今日", mark: "タ", status: "進行中", tone: "neutral", href: "/admin/operations/?project=atlas", permission: "admin", assignee: "me", overdue: false },
-  { label: "メンバーのプロフィール変更を確認", detail: "運営内自己紹介 · 昨日", mark: "承", status: "承認待ち", tone: "success", href: "/admin/project-profile-requests/?project=atlas", permission: "manager", project: "atlas", assignee: "other", overdue: false },
-];
-
-const upcomingEvents = [
-  { time: "15:00", day: "今日", title: "記事レビュー会", detail: "オンライン · 編集チーム" },
-  { time: "10:30", day: "明日", title: "運営定例", detail: "オンライン · 事務局" },
-  { time: "終日", day: "12月7日", title: "原稿の公開予定", detail: "公開処理 2件" },
-];
-
 const quickLinks = [
   { label: "記事一覧", icon: "article", href: "/admin/articles/", permission: "admin" },
   { label: "タスク", icon: "check", href: "/admin/operations/?project=atlas", permission: "admin" },
@@ -85,9 +134,9 @@ const quickLinks = [
 ];
 
 const recentActivity = [
-  { time: "10:42", title: "「確率論の基礎」にレビューコメント", detail: "編集・フィードバック · 佐藤さん" },
-  { time: "09:18", title: "公開予定の記事を更新", detail: "アトラス · 編集チーム" },
-  { time: "昨日", title: "記事の図版差し替えを担当に追加", detail: "タスク · あなた" },
+  { time: "10:42", title: "「確率論の基礎」にレビューコメント", detail: "編集・フィードバック · 佐藤さん", href: "/admin/articles/", permission: "admin" },
+  { time: "09:18", title: "公開予定の記事を更新", detail: "アトラス · 編集チーム", href: "/admin/articles/", permission: "admin" },
+  { time: "昨日", title: "記事の図版差し替えを担当に追加", detail: "タスク · あなた", href: "/admin/operations/?project=atlas", permission: "admin", project: "atlas" },
 ];
 ---
 
@@ -167,7 +216,7 @@ const recentActivity = [
             <button type="button" class="home-mobile-menu" data-home-open aria-label="ナビゲーションを開く" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
-            <h1 class="sr-only">ホーム</h1>
+            <h1>運営ホーム</h1>
           </div>
           <button type="button" class="home-customize-button" data-home-customize-open aria-haspopup="dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -196,9 +245,9 @@ const recentActivity = [
         </section>
 
         <section class="home-summary" aria-label="運営状況の表示例" data-admin-content data-home-widget="summary" hidden>
-          <a href="/admin/action-center/" data-permission="admin" hidden><span>要対応</span><strong>8</strong><small>記事レビュー・応募・申請</small></a>
-          <a href="/admin/operations/?project=atlas" data-permission="admin" hidden><span>今日が期限</span><strong>3</strong><small>自分の担当 2件</small></a>
-          <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden><span>今週の予定</span><strong>4</strong><small>次の予定 15:00</small></a>
+          <a href="/admin/action-center/" data-permission="admin" hidden><span>対応中</span><strong>{responseItems.length}</strong><small>全プロジェクトのサンプル</small></a>
+          <a href="/admin/action-center/" data-permission="admin" hidden><span>期限超過</span><strong>{overdueCount}</strong><small>確認が必要な項目</small></a>
+          <a href="/admin/calendar/?project=atlas" data-permission="admin" hidden><span>今日の予定</span><strong>{todayEventCount}</strong><small>次の予定 {upcomingEvents[0]?.time ?? "なし"}</small></a>
         </section>
 
         <div class="home-main-grid" data-admin-content data-home-order-group="today" hidden>
@@ -211,11 +260,28 @@ const recentActivity = [
               <button type="button" class="home-filter-button" data-home-response-filter="all" aria-pressed="false">すべて</button>
               <button type="button" class="home-filter-button is-active" data-home-response-filter="mine" aria-pressed="true">自分の担当</button>
               <button type="button" class="home-filter-button" data-home-response-filter="overdue" aria-pressed="false">期限超過</button>
+              <button type="button" class="home-filter-button" data-home-response-filter="awaiting" aria-pressed="false">確認待ち</button>
               <span class="home-response-count" data-home-response-count aria-live="polite"></span>
+            </div>
+            <div class="home-response-facets">
+              <label>
+                <span class="sr-only">プロジェクトで絞り込む</span>
+                <select data-home-response-project aria-label="プロジェクトで絞り込む">
+                  <option value="">全プロジェクト</option>
+                  {HOME_PROTOTYPE_PROJECTS.map((project) => (
+                    <option value={project.id} data-permission="admin" hidden>{project.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label class="home-response-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+                <span class="sr-only">今日の対応を検索</span>
+                <input type="search" placeholder="対応を検索" autocomplete="off" data-home-response-search />
+              </label>
             </div>
             <div class="home-response-list">
               {responseItems.map((item) => (
-                <a class="home-response-row" href={item.href} data-permission={item.permission} data-project={item.project} data-home-assignee={item.assignee} data-home-overdue={item.overdue} hidden>
+                <a class="home-response-row" href={item.href} data-permission={item.permission} data-project={item.projectId} data-home-assignee={item.assignee} data-home-overdue={item.overdue} data-home-awaiting={item.awaiting} hidden>
                   <span class:list={["home-response-mark", "tone-" + item.tone]} aria-hidden="true">{item.mark}</span>
                   <span class="home-response-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
                   <span class:list={["home-status", "tone-" + item.tone]}>{item.status}</span>
@@ -233,10 +299,10 @@ const recentActivity = [
             </header>
             <div class="home-events">
               {upcomingEvents.map((event, index) => (
-                <a class="home-event" href="/admin/calendar/?project=atlas" data-permission="admin" hidden>
+                <a class="home-event" href={event.href} data-permission="admin" data-project={event.projectId} hidden>
                   <time><strong>{event.time}</strong><small>{event.day}</small></time>
                   <span class:list={["home-event-marker", index > 0 && "is-muted"]} aria-hidden="true" />
-                  <span class="home-event-copy"><strong>{event.title}</strong><small>{event.detail}</small></span>
+                  <span class="home-event-copy"><strong>{event.title}</strong><small>{event.projectLabel} · {event.place}</small></span>
                 </a>
               ))}
             </div>
@@ -271,7 +337,7 @@ const recentActivity = [
               </header>
               <ol class="home-activity-list">
                 {recentActivity.map((item) => (
-                  <li><time>{item.time}</time><span class="home-activity-dot" aria-hidden="true" /><span class="home-activity-copy"><strong>{item.title}</strong><small>{item.detail}</small></span></li>
+                  <li><time>{item.time}</time><span class="home-activity-dot" aria-hidden="true" /><a class="home-activity-copy" href={item.href} data-permission={item.permission} data-project={"project" in item ? item.project : undefined}><strong>{item.title}</strong><small>{item.detail}</small></a></li>
                 ))}
               </ol>
             </section>
@@ -367,6 +433,8 @@ const recentActivity = [
       const responseFilters = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-home-response-filter]"));
       const responseCount = root.querySelector<HTMLElement>("[data-home-response-count]");
       const responseEmpty = root.querySelector<HTMLElement>("[data-home-response-empty]");
+      const responseProjectFilter = root.querySelector<HTMLSelectElement>("[data-home-response-project]");
+      const responseSearch = root.querySelector<HTMLInputElement>("[data-home-response-search]");
       const sidebarToggle = root.querySelector<HTMLButtonElement>("[data-home-sidebar-toggle]");
       const customizeOpenButton = root.querySelector<HTMLButtonElement>("[data-home-customize-open]");
       const customizer = root.querySelector<HTMLDialogElement>("[data-home-customizer]");
@@ -645,10 +713,20 @@ const recentActivity = [
 
       const applyResponseFilter = () => {
         const permittedRows = responseRows.filter((row) => row.dataset.permissionAllowed === "true");
+        const selectedProject = responseProjectFilter?.value ?? "";
+        const query = (responseSearch?.value ?? "").trim().toLocaleLowerCase("ja");
         const visibleRows = permittedRows.filter((row) => {
-          if (activeResponseFilter === "mine") return row.dataset.homeAssignee === "me";
-          if (activeResponseFilter === "overdue") return row.dataset.homeOverdue === "true";
-          return true;
+          const matchesMode =
+            activeResponseFilter === "mine"
+              ? row.dataset.homeAssignee === "me"
+              : activeResponseFilter === "overdue"
+                ? row.dataset.homeOverdue === "true"
+                : activeResponseFilter === "awaiting"
+                  ? row.dataset.homeAwaiting === "true"
+                  : true;
+          const matchesProject = !selectedProject || row.dataset.project === selectedProject;
+          const matchesSearch = !query || row.textContent?.toLocaleLowerCase("ja").includes(query);
+          return matchesMode && matchesProject && matchesSearch;
         });
         responseRows.forEach((row) => {
           row.hidden = !visibleRows.includes(row);
@@ -668,6 +746,8 @@ const recentActivity = [
           applyResponseFilter();
         });
       });
+      responseProjectFilter?.addEventListener("change", applyResponseFilter);
+      responseSearch?.addEventListener("input", applyResponseFilter);
 
       void fetchAdminAuthStatus().then((response) => {
         const status = response.data;
@@ -922,6 +1002,7 @@ const recentActivity = [
 
   .home-page-heading { align-items: center; display: flex; gap: 1rem; margin: 0.7rem 0 0.75rem; }
   .home-heading-main { align-items: center; display: flex; flex: 1; gap: 0.8rem; min-width: 0; }
+  .home-page-heading h1 { color: var(--text-primary); font-size: 1.2rem; line-height: 1.35; margin: 0; }
   .home-customize-button { align-items: center; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-secondary); cursor: pointer; display: inline-flex; flex: 0 0 auto; font: inherit; font-size: 0.68rem; gap: 0.4rem; min-height: 36px; padding: 0.35rem 0.65rem; }
   .home-customize-button:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
   .home-customize-button svg { height: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; }
@@ -1009,6 +1090,14 @@ const recentActivity = [
   .home-filter-button.is-active { background: var(--background-secondary); border-color: var(--accent-primary); color: var(--accent-primary); font-weight: 700; }
   .home-filter-button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
   .home-response-count { color: var(--text-muted); font-size: 0.59rem; margin-left: auto; }
+  .home-response-facets { display: grid; gap: 0.45rem; grid-template-columns: minmax(8.5rem, 0.8fr) minmax(10rem, 1fr); margin-top: 0.55rem; }
+  .home-response-facets select,
+  .home-response-facets input { background: var(--background-primary); border: 1px solid var(--border-default); border-radius: 5px; color: var(--text-primary); font: inherit; font-size: 0.65rem; min-height: 35px; padding: 0.35rem 0.55rem; width: 100%; }
+  .home-response-facets select:focus-visible,
+  .home-response-facets input:focus-visible { border-color: var(--accent-primary); outline: 2px solid color-mix(in srgb, var(--accent-primary) 35%, transparent); outline-offset: 1px; }
+  .home-response-search { position: relative; }
+  .home-response-search svg { color: var(--text-muted); height: 14px; left: 0.55rem; pointer-events: none; position: absolute; top: 50%; transform: translateY(-50%); width: 14px; }
+  .home-response-facets .home-response-search input { padding-left: 1.85rem; }
   .home-response-empty { border-top: 1px solid var(--border-default); color: var(--text-secondary); font-size: 0.66rem; margin: 0; padding: 1.1rem 0.25rem; }
   .home-response-row { align-items: center; border-top: 1px solid var(--border-default); color: var(--text-primary); display: flex; gap: 0.55rem; min-height: 3.55rem; text-decoration: none; }
   .home-response-row:hover { background: var(--background-secondary); }
@@ -1051,7 +1140,8 @@ const recentActivity = [
   .home-activity-list li { align-items: start; border-top: 1px solid var(--border-default); display: grid; gap: 0.55rem; grid-template-columns: 2.65rem 7px minmax(0, 1fr); padding: 0.62rem 0; }
   .home-activity-list time { color: var(--text-muted); font-size: 0.61rem; padding-top: 0.05rem; }
   .home-activity-dot { background: var(--accent-primary); border-radius: 50%; height: 6px; margin-top: 0.3rem; width: 6px; }
-  .home-activity-copy { display: grid; gap: 0.1rem; min-width: 0; }
+  .home-activity-copy { color: var(--text-primary); display: grid; gap: 0.1rem; min-width: 0; text-decoration: none; }
+  .home-activity-copy:hover strong { color: var(--accent-primary); text-decoration: underline; }
   .home-activity-copy strong { font-size: 0.66rem; font-weight: 650; }
   .home-activity-copy small { color: var(--text-secondary); font-size: 0.6rem; }
 
@@ -1103,6 +1193,7 @@ const recentActivity = [
     .home-quick-grid { grid-template-columns: minmax(0, 1fr); }
     .home-customizer-options,
     .home-customizer-order-groups { grid-template-columns: minmax(0, 1fr); }
+    .home-response-facets { grid-template-columns: minmax(0, 1fr); }
     .home-response-row { gap: 0.4rem; }
     .home-response-copy strong { white-space: normal; }
     .home-status { font-size: 0.56rem; padding: 0.1rem 0.25rem; }
