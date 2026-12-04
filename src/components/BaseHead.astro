@@ -95,6 +95,8 @@ const ogImage = new URL(
     try {
       var prefs = JSON.parse(localStorage.getItem("atlasez-prefs") || "{}");
       var d = document.documentElement;
+      if (prefs.adminTabs === "enabled") d.setAttribute("data-admin-tab-view", "enabled");
+      else d.removeAttribute("data-admin-tab-view");
       var keys = {
         fontSize: "data-pref-font-size",
         contrast: "data-pref-contrast",

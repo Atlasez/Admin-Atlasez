@@ -58,28 +58,45 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
   </div>
   <button type="button" class="admin-menu-toggle" data-admin-menu-toggle aria-label="メニュー" aria-expanded="false" aria-controls="admin-primary-nav"><span aria-hidden="true">☰</span><span>メニュー</span></button>
   <nav id="admin-primary-nav" aria-label="運営用サイトメニュー">
-      <a class="admin-action-center-link" data-requires-admin href="/admin/action-center/" data-admin-page="action-center" data-admin-action-center-tab aria-current={current === "action-center" ? "page" : undefined} aria-label="要対応一覧（アクションセンター）" title="要対応一覧を開く"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 4.5h10M3 8h7M3 11.5h5" /></svg><span>要対応</span></a>
-      <a href="/admin/member-tasks/" data-admin-site="portal" data-admin-page="member-tasks" hidden={site !== "portal"} aria-current={current === "member-tasks" ? "page" : undefined}>自分の担当タスク</a>
-      <a href="/admin/member-calendar/" data-admin-site="portal" data-admin-page="member-calendar" hidden={site !== "portal"} aria-current={current === "member-calendar" ? "page" : undefined}>自分の予定</a>
-      <a href="/admin/articles/" data-requires-admin data-admin-site="atlas" data-admin-page="articles" hidden={site !== "atlas"} aria-current={current === "articles" && site === "atlas" ? "page" : undefined}>編集・フィードバック</a>
-      <a href="/admin/operations/?project=atlas" data-admin-site="atlas" data-admin-page="operations" hidden={site !== "atlas"} aria-current={current === "operations" && site === "atlas" ? "page" : undefined}>タスク</a>
-      <a href="/admin/calendar/?project=atlas" data-admin-site="atlas" data-admin-page="calendar" hidden={site !== "atlas"} aria-current={current === "calendar" && site === "atlas" ? "page" : undefined}>カレンダー</a>
-      <a href="/admin/operations/?project=secretariat" data-admin-site="secretariat" data-admin-page="operations" hidden={site !== "secretariat"} aria-current={current === "operations" && site === "secretariat" ? "page" : undefined}>事務局タスク管理</a>
-      <a href="/admin/calendar/?project=secretariat" data-admin-site="secretariat" data-admin-page="calendar" hidden={site !== "secretariat"} aria-current={current === "calendar" && site === "secretariat" ? "page" : undefined}>事務局カレンダー</a>
-      <a href="/admin/profile-requests/" data-project-manager-only data-admin-site="secretariat" data-admin-page="profile-requests" hidden={site !== "secretariat"} aria-current={current === "profile-requests" && site === "secretariat" ? "page" : undefined}>メンバー情報の承認</a>
-      <a href={SEMINAR_REVIEW_PATH} data-project-manager-only data-admin-site="semi-platform" data-admin-page="seminar-review" hidden aria-current={current === "seminar-review" ? "page" : undefined}>ゼミ企画審査</a>
-      <a href="/admin/operations/?project=seminar-platform" data-admin-site="semi-platform" data-admin-page="operations" hidden={site !== "semi-platform"} aria-current={current === "operations" && site === "semi-platform" ? "page" : undefined}>ゼミ・タスク管理</a>
-      <a href="/admin/calendar/?project=seminar-platform" data-admin-site="semi-platform" data-admin-page="calendar" hidden={site !== "semi-platform"} aria-current={current === "calendar" && site === "semi-platform" ? "page" : undefined}>ゼミ・カレンダー</a>
-      <a href="/admin/operations/?project=student-council-exchange" data-admin-site="student-council" data-admin-page="operations" hidden={site !== "student-council"} aria-current={current === "operations" && site === "student-council" ? "page" : undefined}>生徒会タスク管理</a>
-      <a href="/admin/calendar/?project=student-council-exchange" data-admin-site="student-council" data-admin-page="calendar" hidden={site !== "student-council"} aria-current={current === "calendar" && site === "student-council" ? "page" : undefined}>生徒会カレンダー</a>
-      <a href="/admin/operations/?project=thinking-cafe" data-admin-site="thinking-cafe" data-admin-page="operations" hidden={site !== "thinking-cafe"} aria-current={current === "operations" && site === "thinking-cafe" ? "page" : undefined}>カフェ・タスク管理</a>
-      <a href="/admin/calendar/?project=thinking-cafe" data-admin-site="thinking-cafe" data-admin-page="calendar" hidden={site !== "thinking-cafe"} aria-current={current === "calendar" && site === "thinking-cafe" ? "page" : undefined}>カフェ・カレンダー</a>
-    <a class="admin-management-link" href={`/admin/manage/?project=${projectSlug}`} hidden={site === "portal"} data-admin-project-link="manage" data-admin-site={site} data-admin-page="management" aria-current={current === "management" ? "page" : undefined}>管理</a>
+    <p class="admin-nav-test-label" data-admin-nav-test-label><strong>テスト機能</strong></p>
+    <section class="admin-nav-group" data-admin-nav-group>
+      <button class="admin-nav-group-toggle" data-admin-nav-group-toggle type="button" aria-expanded="true" aria-controls="admin-nav-frequent"><span>よく使う</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+      <div class="admin-nav-group-items" id="admin-nav-frequent">
+        <a class="admin-nav-home-link" data-admin-tab-home-link href={homePath} aria-current={projectHome.has(current) || current === "portal" ? "page" : undefined}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m2 7 6-5 6 5v7H9V9H7v5H2z" /></svg><span>ホーム</span></a>
+        <a class="admin-action-center-link" data-requires-admin href="/admin/action-center/" data-admin-page="action-center" data-admin-action-center-tab aria-current={current === "action-center" ? "page" : undefined} aria-label="要対応一覧（アクションセンター）" title="要対応一覧を開く"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 4.5h10M3 8h7M3 11.5h5" /></svg><span>要対応</span></a>
+      </div>
+    </section>
+    <section class="admin-nav-group" data-admin-nav-group>
+      <button class="admin-nav-group-toggle" data-admin-nav-group-toggle type="button" aria-expanded="true" aria-controls="admin-nav-work"><span>作業</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+      <div class="admin-nav-group-items" id="admin-nav-work">
+        <a href="/admin/member-tasks/" data-admin-site="portal" data-admin-page="member-tasks" hidden={site !== "portal"} aria-current={current === "member-tasks" ? "page" : undefined}>自分の担当タスク</a>
+        <a href="/admin/member-calendar/" data-admin-site="portal" data-admin-page="member-calendar" hidden={site !== "portal"} aria-current={current === "member-calendar" ? "page" : undefined}>自分の予定</a>
+        <a href="/admin/articles/" data-requires-admin data-admin-site="atlas" data-admin-page="articles" hidden={site !== "atlas"} aria-current={current === "articles" && site === "atlas" ? "page" : undefined}>編集・フィードバック</a>
+        <a href="/admin/operations/?project=atlas" data-admin-site="atlas" data-admin-page="operations" hidden={site !== "atlas"} aria-current={current === "operations" && site === "atlas" ? "page" : undefined}>タスク</a>
+        <a href="/admin/calendar/?project=atlas" data-admin-site="atlas" data-admin-page="calendar" hidden={site !== "atlas"} aria-current={current === "calendar" && site === "atlas" ? "page" : undefined}>カレンダー</a>
+        <a href="/admin/operations/?project=secretariat" data-admin-site="secretariat" data-admin-page="operations" hidden={site !== "secretariat"} aria-current={current === "operations" && site === "secretariat" ? "page" : undefined}>事務局タスク管理</a>
+        <a href="/admin/calendar/?project=secretariat" data-admin-site="secretariat" data-admin-page="calendar" hidden={site !== "secretariat"} aria-current={current === "calendar" && site === "secretariat" ? "page" : undefined}>事務局カレンダー</a>
+        <a href={SEMINAR_REVIEW_PATH} data-project-manager-only data-admin-site="semi-platform" data-admin-page="seminar-review" hidden aria-current={current === "seminar-review" ? "page" : undefined}>ゼミ企画審査</a>
+        <a href="/admin/operations/?project=seminar-platform" data-admin-site="semi-platform" data-admin-page="operations" hidden={site !== "semi-platform"} aria-current={current === "operations" && site === "semi-platform" ? "page" : undefined}>ゼミ・タスク管理</a>
+        <a href="/admin/calendar/?project=seminar-platform" data-admin-site="semi-platform" data-admin-page="calendar" hidden={site !== "semi-platform"} aria-current={current === "calendar" && site === "semi-platform" ? "page" : undefined}>ゼミ・カレンダー</a>
+        <a href="/admin/operations/?project=student-council-exchange" data-admin-site="student-council" data-admin-page="operations" hidden={site !== "student-council"} aria-current={current === "operations" && site === "student-council" ? "page" : undefined}>生徒会タスク管理</a>
+        <a href="/admin/calendar/?project=student-council-exchange" data-admin-site="student-council" data-admin-page="calendar" hidden={site !== "student-council"} aria-current={current === "calendar" && site === "student-council" ? "page" : undefined}>生徒会カレンダー</a>
+        <a href="/admin/operations/?project=thinking-cafe" data-admin-site="thinking-cafe" data-admin-page="operations" hidden={site !== "thinking-cafe"} aria-current={current === "operations" && site === "thinking-cafe" ? "page" : undefined}>カフェ・タスク管理</a>
+        <a href="/admin/calendar/?project=thinking-cafe" data-admin-site="thinking-cafe" data-admin-page="calendar" hidden={site !== "thinking-cafe"} aria-current={current === "calendar" && site === "thinking-cafe" ? "page" : undefined}>カフェ・カレンダー</a>
+      </div>
+    </section>
+    <section class="admin-nav-group" data-admin-nav-group hidden={site === "portal"}>
+      <button class="admin-nav-group-toggle" data-admin-nav-group-toggle type="button" aria-expanded="true" aria-controls="admin-nav-management"><span>管理</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+      <div class="admin-nav-group-items" id="admin-nav-management">
+        <a href="/admin/profile-requests/" data-project-manager-only data-admin-site="secretariat" data-admin-page="profile-requests" hidden={site !== "secretariat"} aria-current={current === "profile-requests" && site === "secretariat" ? "page" : undefined}>メンバー情報の承認</a>
+        <a class="admin-management-link" href={`/admin/manage/?project=${projectSlug}`} hidden={site === "portal"} data-admin-project-link="manage" data-admin-site={site} data-admin-page="management" aria-current={current === "management" ? "page" : undefined}>管理</a>
+      </div>
+    </section>
   </nav>
   <div class="admin-account" data-admin-account hidden>
     <a class="admin-action-center-utility-link" href="/admin/action-center/" data-requires-admin data-admin-action-center-utility aria-label="要対応一覧（アクションセンター）" title="要対応一覧を開く"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 4.5h10M3 8h7M3 11.5h5" /></svg><span>要対応</span></a>
     <button type="button" class="admin-command-button" data-admin-command aria-haspopup="dialog" aria-controls="admin-command-dialog" aria-label="操作を検索（⌘K）" title="操作を検索（⌘K）"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5.2 5.2"/></svg></button>
-    <SettingsMenu locale="ja" showGlass />
+    <SettingsMenu locale="ja" showGlass showAdminTabs />
     <button type="button" class="admin-notifications" data-admin-notifications aria-expanded="false" aria-controls="admin-notification-panel" aria-haspopup="dialog" aria-label="通知を開く"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg><span data-admin-notification-count hidden>0</span></button>
     <div id="admin-notification-panel" class="admin-notification-panel" data-admin-notification-panel role="dialog" aria-labelledby="admin-notification-heading" hidden><div class="notification-panel-heading"><strong id="admin-notification-heading">通知</strong><button type="button" class="mark-all-read" data-mark-all-notifications-read>すべて既読</button><button type="button" data-close-notifications aria-label="通知を閉じる">×</button></div><p class="notification-panel-status" data-legacy-reminder-status role="status" hidden></p><p class="notification-panel-status" data-legacy-reminder-failed role="status" hidden>日時またはタイムゾーンが不正なリマインダーがあります。該当タスクを修正してください。他の通知は利用できます。</p><div data-admin-notification-list aria-live="polite"><span class="admin-notification-loading">通知を確認しています…</span></div><a class="notification-inbox-link" href="/admin/notifications/">通知一覧を見る <span aria-hidden="true">→</span></a></div>
     <a class="admin-account-profile" data-admin-account-profile href={workspaceHome || site === "portal" ? "/admin/member-profile/" : `/admin/workspace/?project=${projectSlug}`} aria-label={workspaceHome || site === "portal" ? "プロフィールを開く" : "担当・自己紹介を開く"}>
@@ -132,6 +149,8 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
       if (normalized === 'black') document.documentElement.dataset.prefMode = 'black';
       else document.documentElement.removeAttribute('data-pref-mode');
       const preferences = readPreferences();
+      if (preferences.adminTabs === 'enabled') document.documentElement.dataset.adminTabView = 'enabled';
+      else document.documentElement.removeAttribute('data-admin-tab-view');
       if (persist) { if (normalized) preferences.bg = normalized; else delete preferences.bg; localStorage.setItem(preferencesKey, JSON.stringify(preferences)); }
     };
     applyTheme(readPreferences().bg);
@@ -198,7 +217,14 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
       if (menuToggle) { menuToggle.hidden = false; menuToggle.setAttribute('aria-expanded', 'false'); }
       primaryNav?.classList.remove('is-open');
       document.querySelectorAll<HTMLElement>('[data-admin-site]').forEach((link) => { link.hidden = link.dataset.adminSite !== state.site; });
+      document.querySelectorAll<HTMLElement>('[data-admin-tab-home-link]').forEach((link) => {
+        link.setAttribute('href', state.home);
+        link.setAttribute('aria-current', ['atlas', 'semi-platform', 'student-council', 'thinking-cafe', 'secretariat'].includes(state.current) || state.current === 'portal' ? 'page' : 'false');
+      });
       document.querySelectorAll<HTMLElement>('[data-admin-page]').forEach((link) => { link.setAttribute('aria-current', link.dataset.adminPage === state.current && link.closest('[data-admin-site]')?.getAttribute('data-admin-site') === state.site ? 'page' : 'false'); });
+      document.querySelectorAll<HTMLElement>('[data-admin-nav-group]').forEach((group) => {
+        group.hidden = !group.querySelector<HTMLAnchorElement>('.admin-nav-group-items > a:not([hidden])');
+      });
       if (title) { title.href = state.home; title.dataset.adminJa = state.label; title.textContent = currentLanguage() === 'ja' ? state.label : state.site === 'portal' ? 'Atlasez member site' : state.site === 'secretariat' ? 'Atlasez Secretariat' : state.site === 'semi-platform' ? 'Seminar platform' : state.site === 'student-council' ? 'Japan Student Council Association' : state.site === 'thinking-cafe' ? 'Thinking Cafe' : 'Atlas learning site operations'; }
       const logo = document.querySelector<HTMLAnchorElement>('.admin-nav-brand-logo');
       if (logo) {
@@ -216,6 +242,16 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
         breadcrumbs.innerHTML = state.site === 'portal' ? '' : '<a href="/admin/portal/">Atlasezメンバー用サイト</a><span aria-hidden="true">›</span><a href="' + state.home + '">' + state.label + '</a>' + (['atlas', 'semi-platform', 'student-council', 'thinking-cafe', 'secretariat'].includes(state.current) ? '' : '<span aria-hidden="true">›</span><span aria-current="page">' + (ADMIN_NAV_PAGE_LABELS[state.current] ?? state.current) + '</span>');
       }
     };
+    const bindNavigationGroupToggles = () => {
+      document.querySelectorAll<HTMLButtonElement>('[data-admin-nav-group-toggle]').forEach((button) => {
+        if (button.dataset.bound === 'true') return;
+        button.dataset.bound = 'true';
+        button.addEventListener('click', () => {
+          button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+        });
+      });
+    };
+    bindNavigationGroupToggles();
     syncRouteChrome();
     const applyManagerVisibility = (isManager: boolean, managerProjects: string[] = []) => {
       const state = readRouteState();
@@ -224,6 +260,9 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
       document.querySelectorAll<HTMLElement>('[data-project-manager-only]').forEach((item) => { item.hidden = !managesCurrentProject || item.dataset.adminSite !== state.site; });
       document.querySelectorAll<HTMLElement>('[data-developer-only]').forEach((item) => {
         item.hidden = !(isManager || managerProjects.length > 0) || item.dataset.adminSite !== state.site;
+      });
+      document.querySelectorAll<HTMLElement>('[data-admin-nav-group]').forEach((group) => {
+        group.hidden = !group.querySelector<HTMLAnchorElement>('.admin-nav-group-items > a:not([hidden])');
       });
     };
     const refreshManagerVisibility = async () => {
@@ -244,6 +283,9 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
           const calendar = link.dataset.adminPage === 'calendar' || link.dataset.memberOperationLink === 'calendar';
           const currentProject = link.dataset.memberProject || new URL(link.href).searchParams.get('project') || readRouteState().slug;
           link.href = `/admin/${memberOnly ? calendar ? 'member-calendar' : 'member-tasks' : calendar ? 'calendar' : 'operations'}/?project=${encodeURIComponent(currentProject)}`;
+        });
+        document.querySelectorAll<HTMLElement>('[data-admin-nav-group]').forEach((group) => {
+          group.hidden = !group.querySelector<HTMLAnchorElement>('.admin-nav-group-items > a:not([hidden])');
         });
       } catch {
         // 権限UIの更新失敗だけでページ全体を止めない。次のpage-loadで再試行する。
@@ -1013,5 +1055,135 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
     .admin-nav[data-admin-nav][data-current-site] .admin-management-menu summary {
       height: 44px;
     }
+  }
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > a {
+    align-items: center;
+    border-bottom: 3px solid transparent;
+    color: var(--text-primary);
+    display: flex;
+    flex: 0 0 auto;
+    font: inherit;
+    font-size: .84rem;
+    padding: 0 .62rem;
+    text-decoration: none;
+  }
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > a[aria-current="page"],
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > a:hover {
+    border-bottom-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > .admin-action-center-link {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius);
+    gap: .35rem;
+    margin: .45rem .25rem;
+    min-height: 2.35rem;
+    padding: 0 .6rem;
+  }
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > .admin-action-center-link:hover,
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > .admin-action-center-link[aria-current="page"] {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+  .admin-nav nav > .admin-nav-group > .admin-nav-group-items > .admin-nav-home-link { display: none; }
+  .admin-nav .admin-nav-home-link svg { fill: currentColor; height: 1rem; width: 1rem; }
+  .admin-nav-test-label { display: none; }
+  .admin-nav-group { display: contents; }
+  .admin-nav-group-toggle { display: none; }
+  .admin-nav-group-items { display: contents; }
+  @media (max-width: 1280px) {
+    .admin-nav[data-admin-nav][data-current-site] nav > .admin-nav-group > .admin-nav-group-items > a {
+      border-width: 0 0 1px;
+      font-size: .8rem;
+      min-height: 2.6rem;
+      padding: .2rem .45rem;
+    }
+    .admin-nav[data-admin-nav][data-current-site] nav > .admin-nav-group > .admin-nav-group-items > .admin-action-center-link {
+      border-width: 1px;
+      margin: .1rem 0;
+      min-height: 2.4rem;
+    }
+  }
+  @media (min-width: 1281px) {
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) {
+      left: calc(50% + 130px);
+      padding-inline: 1rem;
+      width: calc(100vw - 260px);
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav {
+      align-items: stretch;
+      background: var(--background-primary);
+      border-right: 1px solid var(--border-default);
+      bottom: 0;
+      box-sizing: border-box;
+      display: block;
+      flex: none;
+      left: 0;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: .7rem .55rem 1rem;
+      position: fixed;
+      top: 4.15rem;
+      width: 260px;
+      z-index: 190;
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-test-label {
+      color: var(--danger);
+      display: block;
+      font-size: .72rem;
+      font-weight: 800;
+      margin: .15rem .45rem .55rem;
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group {
+      display: block;
+      margin-top: .35rem;
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle {
+      align-items: center;
+      background: transparent;
+      border: 0;
+      border-radius: .35rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      font-size: .68rem;
+      font-weight: 750;
+      justify-content: space-between;
+      letter-spacing: .02em;
+      min-height: 2.1rem;
+      padding: .35rem .55rem;
+      text-align: left;
+      width: 100%;
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle:hover { background: var(--background-secondary); color: var(--text-primary); }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle svg { fill: none; height: .85rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; transition: transform 140ms ease; width: .85rem; }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-items { display: grid; gap: 2px; }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) .admin-nav-group-toggle[aria-expanded="false"] + .admin-nav-group-items { display: none; }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav > .admin-nav-group > .admin-nav-group-items > a {
+      align-items: center;
+      background: transparent;
+      border: 0;
+      border-radius: .35rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex: none;
+      font: inherit;
+      font-size: .78rem;
+      gap: .55rem;
+      justify-content: flex-start;
+      min-height: 2.35rem;
+      padding: .4rem .6rem;
+      text-align: left;
+      text-decoration: none;
+      width: 100%;
+    }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav > .admin-nav-group > .admin-nav-group-items > a[aria-current="page"],
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav > .admin-nav-group > .admin-nav-group-items > a:hover { background: var(--background-secondary); border-color: transparent; color: var(--text-primary); }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav > .admin-nav-group > .admin-nav-group-items > .admin-action-center-link { margin: 0; }
+    html[data-admin-tab-view="enabled"] .admin-nav[data-admin-nav]:not([data-admin-nav-layout="workspace-home"]) nav > .admin-nav-group > .admin-nav-group-items > .admin-nav-home-link { display: flex; }
   }
 </style>
