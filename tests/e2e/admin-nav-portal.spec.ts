@@ -384,8 +384,12 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   const prototype = page.locator("[data-admin-home-prototype]");
   await expect(prototype).toBeVisible();
   await expect(
-    prototype.getByRole("heading", { name: "運営ホーム" }),
+    prototype.getByRole("heading", { name: "ホーム", level: 1 }),
   ).toBeVisible();
+  await expect(
+    prototype.getByText("今日の対応と、よく使う運営機能をまとめています。"),
+  ).toHaveCount(0);
+  await expect(prototype.getByText("表示内容はサンプルです。")).toBeVisible();
   const sharedNavigation = page.locator("[data-admin-nav]");
   await expect(sharedNavigation).toHaveAttribute(
     "data-admin-nav-layout",
@@ -493,7 +497,7 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
 
   await prototype.getByRole("button", { name: "カスタマイズ" }).click();
   const customizer = page.getByRole("dialog", {
-    name: "ホームをカスタマイズ",
+    name: "表示設定",
   });
   await expect(customizer).toBeVisible();
   const activityToggle = customizer.getByRole("checkbox", {
@@ -522,7 +526,7 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   ).toHaveAttribute("data-home-custom-hidden", "");
   await prototype.getByRole("button", { name: "カスタマイズ" }).click();
   const resetDialog = page.getByRole("dialog", {
-    name: "ホームをカスタマイズ",
+    name: "表示設定",
   });
   await resetDialog.getByRole("button", { name: "初期状態に戻す" }).click();
   await expect(prototype.locator('[data-home-widget="calendar"]')).toHaveCSS(
@@ -586,7 +590,7 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
     name: "ページ",
   });
   await expect(
-    prototype.getByRole("heading", { name: "運営ホーム" }),
+    prototype.getByRole("heading", { name: "ホーム", level: 1 }),
   ).toBeVisible();
   await expect(
     verticalNavigation.getByRole("link", { name: "自分の担当タスク" }),
@@ -607,7 +611,7 @@ test("運営Homeは管理権限のないメンバーにも開き、運営専用�
 
   await prototype.getByRole("button", { name: "カスタマイズ" }).click();
   const customizer = page.getByRole("dialog", {
-    name: "ホームをカスタマイズ",
+    name: "表示設定",
   });
   await customizer
     .getByRole("checkbox", { name: "今日の予定とタスク" })
