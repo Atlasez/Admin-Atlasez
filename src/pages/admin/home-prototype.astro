@@ -1,6 +1,7 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import AdminNav from "../../components/AdminNav.astro";
+import HomeHierarchyPrototype from "../../components/admin/HomeHierarchyPrototype.astro";
 
 const navigationGroups = [
   { label: "", items: [
@@ -255,6 +256,8 @@ const recentActivity = [
           </div>
         </section>
 
+        <HomeHierarchyPrototype />
+
         <details class="home-secondary-section" data-admin-content hidden>
           <summary aria-controls="home-secondary-panels">
             <span>最近の動き・プロジェクト</span>
@@ -307,6 +310,7 @@ const recentActivity = [
             <label><input type="checkbox" data-home-widget-toggle="responses" checked /><span>今日の対応</span></label>
             <label><input type="checkbox" data-home-widget-toggle="calendar" checked /><span>次の予定</span></label>
             <label><input type="checkbox" data-home-widget-toggle="quick-links" checked /><span>すぐ開く</span></label>
+            <label><input type="checkbox" data-home-widget-toggle="hierarchy" checked /><span>分野・プロジェクト</span></label>
             <label><input type="checkbox" data-home-widget-toggle="activity" checked /><span>最近の動き</span></label>
             <label><input type="checkbox" data-home-widget-toggle="projects" checked /><span>プロジェクト</span></label>
           </div>
@@ -379,6 +383,7 @@ const recentActivity = [
         "responses",
         "calendar",
         "quick-links",
+        "hierarchy",
         "activity",
         "projects",
       ] as const;
@@ -669,6 +674,12 @@ const recentActivity = [
         const canAccessAdmin = response.ok && status.canAccessAdmin === true;
         const isManager = response.ok && status.isManager === true;
         const managerProjects = response.ok ? (status.managerProjects ?? []) : [];
+        const hierarchy = root.querySelector<HTMLElement>("[data-home-hierarchy]");
+        if (hierarchy) {
+          hierarchy.dataset.homeIsManager = String(isManager);
+          hierarchy.dataset.homeManagerProjects = JSON.stringify(managerProjects);
+          hierarchy.dispatchEvent(new Event("home-prototype-permissions-change"));
+        }
         root.querySelectorAll<HTMLElement>("[data-permission]").forEach((item) => {
           const permission = item.dataset.permission;
           const project = item.dataset.project;
@@ -687,6 +698,12 @@ const recentActivity = [
         applyResponseFilter();
         applySearchFilter();
       }).catch(() => {
+        const hierarchy = root.querySelector<HTMLElement>("[data-home-hierarchy]");
+        if (hierarchy) {
+          hierarchy.dataset.homeIsManager = "false";
+          hierarchy.dataset.homeManagerProjects = "[]";
+          hierarchy.dispatchEvent(new Event("home-prototype-permissions-change"));
+        }
         root.querySelectorAll<HTMLElement>("[data-permission]").forEach((item) => {
           item.hidden = true;
           item.dataset.permissionAllowed = "false";
