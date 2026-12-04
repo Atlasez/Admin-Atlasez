@@ -18,16 +18,8 @@ interface Props {
   /** 運営ヘッダーのみ。要対応・操作検索・表示設定の透け感を共通で調整する。 */
   showGlass?: boolean;
   showLanguage?: boolean;
-  /** ADMINの運営ナビだけに、テスト中の縦型ナビ切替を表示する。 */
-  showAdminTabs?: boolean;
 }
-const {
-  locale = "ja",
-  bare = false,
-  showGlass = false,
-  showLanguage = true,
-  showAdminTabs = false,
-} = Astro.props;
+const { locale = "ja", bare = false, showGlass = false, showLanguage = true } = Astro.props;
 const L =
   locale === "ja"
     ? {
@@ -221,17 +213,6 @@ const groups = [
           </div>
         </fieldset>
       )}
-      {showAdminTabs && (
-        <fieldset class="a11y-admin-tab-setting" data-admin-tab-setting>
-          <legend>運営サイトのナビゲーション</legend>
-          <label class="a11y-admin-tab-option">
-            <input type="checkbox" name="adminTabs" value="enabled" />
-            <span>縦型タブナビゲーションを表示</span>
-            <strong>テスト機能</strong>
-          </label>
-          <small>オンにすると、デスクトップの運営ページに左側のナビを表示します。</small>
-        </fieldset>
-      )}
       <button type="button" class="button button-secondary" data-a11y-reset>
         {L.reset}
       </button>
@@ -357,11 +338,6 @@ const groups = [
     width: 1.1rem;
     height: 1.1rem;
   }
-  .a11y-admin-tab-setting { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border-default); }
-  .a11y-admin-tab-option { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem .5rem; min-height: var(--touch-target); }
-  .a11y-admin-tab-option input { flex: 0 0 auto; height: 1rem; margin: 0; width: 1rem; }
-  .a11y-admin-tab-option strong { color: var(--danger); font-size: .72rem; font-weight: 800; }
-  .a11y-admin-tab-setting > small { color: var(--text-secondary); display: block; font-size: .68rem; line-height: 1.45; margin-top: .15rem; }
 
   /*
    * 設定は7組あるので、素直に並べると縦に伸びすぎる。
@@ -524,8 +500,6 @@ const groups = [
 
   function apply(prefs: Record<string, string>): void {
     const d = document.documentElement;
-    if (prefs.adminTabs === "enabled") d.setAttribute("data-admin-tab-view", "enabled");
-    else d.removeAttribute("data-admin-tab-view");
     const opacity = getGlassOpacity(prefs.glass);
     d.style.setProperty("--command-glass-opacity", `${opacity}%`);
     d.style.setProperty("--command-glass-blur", `${Math.round(opacity * 0.1)}px`);
@@ -626,9 +600,6 @@ const groups = [
         const stored = loadPrefs();
         if (!glassRange && stored.glass) next.glass = stored.glass;
         if (!data.has("lang") && stored.lang) next.lang = stored.lang;
-        if (!form.querySelector<HTMLInputElement>('input[name="adminTabs"]') && stored.adminTabs) {
-          next.adminTabs = stored.adminTabs;
-        }
         for (const [k, v] of data.entries()) {
           if (typeof v !== "string" || v === "default") continue;
           if (k === "glass") {
@@ -677,9 +648,6 @@ const groups = [
           form
             .querySelectorAll<HTMLInputElement>('input[value="default"]')
             .forEach((i) => (i.checked = true));
-          form
-            .querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
-            .forEach((input) => (input.checked = false));
           form
             .querySelectorAll<HTMLSelectElement>("select")
             .forEach((sel) => {
