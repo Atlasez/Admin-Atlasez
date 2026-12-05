@@ -79,8 +79,35 @@ const createEnvironment = (
     );
     CREATE TABLE editorial_tasks (
       id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL DEFAULT 'atlas',
+      subject TEXT,
+      assignee_email TEXT,
+      task_kind TEXT NOT NULL DEFAULT 'task',
+      title TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL DEFAULT 'member@example.com',
       status TEXT NOT NULL,
-      updated_at TEXT
+      updated_at TEXT NOT NULL DEFAULT '2026-10-05T10:00:00.000Z',
+      archived_at TEXT,
+      cancelled_at TEXT,
+      allow_single_performer_completion INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE editorial_task_participant_states (
+      task_id TEXT NOT NULL,
+      actor_email TEXT NOT NULL,
+      started_at TEXT,
+      completion_confirmed_at TEXT,
+      is_performer INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY(task_id,actor_email)
+    );
+    CREATE TABLE editorial_task_participant_actions (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL,
+      actor_email TEXT NOT NULL,
+      action TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(actor_email,idempotency_key)
     );
     CREATE TABLE editorial_project_profile_change_requests (
       id TEXT PRIMARY KEY,
@@ -231,7 +258,7 @@ const createEnvironment = (
   );
   db.prepare("INSERT INTO editorial_tasks (id,status) VALUES (?,?)").run(
     "task-1",
-    "open",
+    "doing",
   );
   db.prepare(
     "INSERT INTO atlasez_projects (id,slug,name) VALUES ('atlas','atlas','Atlas')",
@@ -400,7 +427,7 @@ const acceptApplication = (
     environment as never,
   );
 
-it("commits profile approval, task completion, and workflow event together", async () => {
+it("records the reviewer confirmation without bypassing the task completion quorum", async () => {
   const { db, environment } = createEnvironment();
 
   const response = await approveRequest(environment, true);
@@ -416,7 +443,17 @@ it("commits profile approval, task completion, and workflow event together", asy
   ).toEqual({ display_name: "Member Example" });
   expect(
     db.prepare("SELECT status FROM editorial_tasks WHERE id='task-1'").get(),
-  ).toEqual({ status: "done" });
+  ).toEqual({ status: "doing" });
+  const confirmation = db
+    .prepare(
+      "SELECT actor_email,started_at,completion_confirmed_at,is_performer FROM editorial_task_participant_states WHERE task_id='task-1'",
+    )
+    .get();
+  expect(confirmation).toMatchObject({
+    actor_email: "reviewer@example.com",
+    is_performer: 1,
+  });
+  expect(confirmation?.completion_confirmed_at).toEqual(expect.any(String));
   expect(
     db
       .prepare(
@@ -536,7 +573,7 @@ it("rejects task workflow idempotency keys already used by another entity", asyn
   });
   expect(
     db.prepare("SELECT status FROM editorial_tasks WHERE id='task-1'").get(),
-  ).toEqual({ status: "open" });
+  ).toEqual({ status: "doing" });
   expect(
     db
       .prepare("SELECT status FROM atlasez_member_applications WHERE id=?")
@@ -768,5 +805,5 @@ it("rolls back the profile approval when its workflow event cannot be recorded",
   ).toEqual({ count: 0 });
   expect(
     db.prepare("SELECT status FROM editorial_tasks WHERE id='task-1'").get(),
-  ).toEqual({ status: "open" });
+  ).toEqual({ status: "doing" });
 });

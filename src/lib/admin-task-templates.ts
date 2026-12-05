@@ -91,8 +91,8 @@ export async function createTemplateTask(
   const statements = [
     db
       .prepare(
-        `INSERT OR IGNORE INTO editorial_tasks (id,project_id,assignee_email,title,details,status,due_at,due_timezone,created_by,created_at,updated_at)
-    SELECT ?,t.project_id,(SELECT group_concat(value,',') FROM json_each(t.assignees_json)),t.title,t.details,'open',?,t.timezone,t.owner_email,?,? FROM editorial_task_templates t WHERE ${guard}`,
+        `INSERT OR IGNORE INTO editorial_tasks (id,project_id,assignee_email,title,details,status,due_at,due_timezone,created_by,created_at,updated_at,allow_single_performer_completion)
+    SELECT ?,t.project_id,(SELECT group_concat(value,',') FROM json_each(t.assignees_json)),t.title,t.details,'open',?,t.timezone,t.owner_email,?,?,CASE WHEN json_array_length(t.assignees_json)=1 THEN 1 ELSE 0 END FROM editorial_task_templates t WHERE ${guard}`,
       )
       .bind(taskId, dueAt, now, now, ...guardValues),
     db

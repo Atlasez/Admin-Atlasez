@@ -1537,7 +1537,10 @@ it("仮の新規利用者の基本情報保存・応募・二重応募防止・�
     "https://admin.atlasez.test",
     "PATCH",
   );
-  expect(responseTaskCompletion.status).toBe(200);
+  expect(
+    responseTaskCompletion.status,
+    await responseTaskCompletion.clone().text(),
+  ).toBe(200);
   const duplicate = await request("/api/apply", email, application);
   expect(duplicate.status).toBe(409);
   expect(await duplicate.json()).toMatchObject({
@@ -2541,7 +2544,10 @@ it("補完と復旧記録がともに失敗してもCron照合が欠損を修復
     "https://admin.atlasez.test",
     "PATCH",
   );
-  expect(recoveryTaskCompletion.status).toBe(200);
+  expect(
+    recoveryTaskCompletion.status,
+    await recoveryTaskCompletion.clone().text(),
+  ).toBe(200);
   const applicantStatus = await request("/api/applicant/me", email);
   expect(await applicantStatus.json()).toMatchObject({
     applications: [
@@ -3319,7 +3325,7 @@ it("仮応募者の応募から審査受入・初回オンボーディング・�
   let taskUpdatedAt = firstTask.updated_at;
   for (const [toState, idempotencyKey] of [
     ["doing", "onboarded-first-task-doing"],
-    ["done", "onboarded-first-task-done"],
+    ["done", "onboarded-first-task-performer-confirmed"],
   ]) {
     const taskUpdate = await request(
       `/api/admin/operations/tasks/${firstTask.id}`,
@@ -3332,13 +3338,41 @@ it("仮応募者の応募から審査受入・初回オンボーディング・�
       "https://admin.atlasez.test",
       "PATCH",
     );
-    expect(taskUpdate.status, await taskUpdate.clone().text()).toBe(200);
+    expect(
+      taskUpdate.status,
+      `${await taskUpdate.clone().text()} task=${JSON.stringify(
+        db
+          .prepare("SELECT status,updated_at FROM editorial_tasks WHERE id=?")
+          .get(firstTask.id),
+      )}`,
+    ).toBe(200);
     taskUpdatedAt = (
       db
         .prepare("SELECT updated_at FROM editorial_tasks WHERE id=?")
         .get(firstTask.id) as { updated_at: string }
     ).updated_at;
+    if (toState === "done")
+      expect(
+        db
+          .prepare("SELECT status FROM editorial_tasks WHERE id=?")
+          .get(firstTask.id),
+      ).toEqual({ status: "doing" });
   }
+  const requesterConfirmation = await request(
+    `/api/admin/operations/tasks/${firstTask.id}`,
+    "global@atlasez.test",
+    {
+      status: "done",
+      expectedUpdatedAt: taskUpdatedAt,
+      idempotencyKey: "onboarded-first-task-requester-confirmed",
+    },
+    "https://admin.atlasez.test",
+    "PATCH",
+  );
+  expect(
+    requesterConfirmation.status,
+    await requesterConfirmation.clone().text(),
+  ).toBe(200);
   expect(
     db
       .prepare("SELECT status FROM editorial_tasks WHERE id=?")

@@ -15,7 +15,7 @@ import { nextTemplateOccurrence } from "../../src/lib/task-template-schedule";
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(
-    `CREATE TABLE atlasez_projects(id TEXT PRIMARY KEY);INSERT INTO atlasez_projects VALUES ('atlas');CREATE TABLE atlasez_project_memberships(project_id TEXT,email TEXT,role TEXT);INSERT INTO atlasez_project_memberships VALUES ('atlas','owner@example.com','manager'),('atlas','a@example.com','member');CREATE TABLE atlasez_project_member_lifecycle(project_id TEXT,email TEXT,state TEXT);CREATE TABLE admin_member_lifecycle(email TEXT,status TEXT);CREATE TABLE report_admin_permissions(email TEXT,subject TEXT);CREATE TABLE editorial_member_profiles(email TEXT,display_name TEXT);CREATE TABLE editorial_tasks(id TEXT PRIMARY KEY,project_id TEXT,assignee_email TEXT,title TEXT,details TEXT,status TEXT,due_at TEXT,due_timezone TEXT,created_by TEXT,created_at TEXT,updated_at TEXT);`,
+    `CREATE TABLE atlasez_projects(id TEXT PRIMARY KEY);INSERT INTO atlasez_projects VALUES ('atlas');CREATE TABLE atlasez_project_memberships(project_id TEXT,email TEXT,role TEXT);INSERT INTO atlasez_project_memberships VALUES ('atlas','owner@example.com','manager'),('atlas','a@example.com','member'),('atlas','b@example.com','member');CREATE TABLE atlasez_project_member_lifecycle(project_id TEXT,email TEXT,state TEXT);CREATE TABLE admin_member_lifecycle(email TEXT,status TEXT);CREATE TABLE report_admin_permissions(email TEXT,subject TEXT);CREATE TABLE editorial_member_profiles(email TEXT,display_name TEXT);CREATE TABLE editorial_tasks(id TEXT PRIMARY KEY,project_id TEXT,assignee_email TEXT,title TEXT,details TEXT,status TEXT,due_at TEXT,due_timezone TEXT,created_by TEXT,created_at TEXT,updated_at TEXT,allow_single_performer_completion INTEGER NOT NULL DEFAULT 0);`,
   );
   sqlite.exec(
     readFileSync(
@@ -119,6 +119,38 @@ describe("タスクテンプレートの作成・定期実行", () => {
     expect(
       sqlite.prepare("SELECT due_at FROM editorial_tasks").get()?.due_at,
     ).toBe("2026-02-02T09:00");
+    expect(
+      sqlite
+        .prepare(
+          "SELECT allow_single_performer_completion FROM editorial_tasks",
+        )
+        .get()?.allow_single_performer_completion,
+    ).toBe(1);
+    sqlite.close();
+  });
+  it("requires normal quorum for automatically generated tasks with multiple assignees", async () => {
+    const { db, sqlite, seed } = fixture();
+    seed();
+    sqlite
+      .prepare("UPDATE editorial_task_templates SET assignees_json=?")
+      .run('["a@example.com","b@example.com"]');
+    const row = sqlite
+      .prepare("SELECT * FROM editorial_task_templates")
+      .get() as TaskTemplate;
+    await createTemplateTask(
+      db,
+      row,
+      "primary@example.com",
+      now.toISOString(),
+      "manual:multiple-assignees",
+    );
+    expect(
+      sqlite
+        .prepare(
+          "SELECT allow_single_performer_completion FROM editorial_tasks",
+        )
+        .get()?.allow_single_performer_completion,
+    ).toBe(0);
     sqlite.close();
   });
   it("stops creating tasks after manager authority is revoked", async () => {

@@ -4923,7 +4923,7 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
       }
     };
     type Revision = { id: string; title: string; summary: string; body: string; status: string; saved_by: string; saved_at: string; is_current_version?: number | boolean; is_published_version?: number | boolean; saved_by_display_name?: string; saved_by_avatar_url?: string };
-    type FeedbackRequestHistory = { task_id: string; title: string; details: string; status: "open" | "doing" | "done"; assignee_email: string | null; created_at: string; requester_display_name?: string; created_by: string; withdrawn_at?: string | null; withdrawn_by?: string | null; canUpdate?: boolean; canWithdraw?: boolean };
+    type FeedbackRequestHistory = { task_id: string; title: string; details: string; status: "open" | "doing" | "done"; assignee_email: string | null; created_at: string; updated_at: string; requester_display_name?: string; created_by: string; withdrawn_at?: string | null; withdrawn_by?: string | null; canUpdate?: boolean; canWithdraw?: boolean; participation?: { started_count: number; started_by: string[]; started_by_me: boolean; can_start: boolean; completion_confirmed_by_me: boolean; can_confirm_completion: boolean; completion_rule_label: string; completion_progress_label: string } };
     type RevisionDiffLine = { kind: "unchanged" | "added" | "removed"; text: string };
     const revisionLineDiff = (before: string, after: string): RevisionDiffLine[] => {
       const left = before.split("\n"), right = after.split("\n"), output: RevisionDiffLine[] = [];
@@ -4934,6 +4934,7 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
       return output;
     };
     let loadedRevisionHistory: Revision[] = [];
+    let loadedFeedbackRequests: FeedbackRequestHistory[] = [];
     const loadRevisions = async (id:string) => {
       if(!id) return;
       const response=await fetch(`/api/admin/editor/documents/${id}/revisions`,{credentials:"same-origin"});
@@ -4965,18 +4966,20 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
       }
       const requestStatus = { open: "未着手", doing: "進行中", done: "完了" } as const;
       const requests = data.feedbackRequests ?? [];
+      loadedFeedbackRequests = requests;
       if (requests.some((item) => !item.withdrawn_at && item.status !== "done"))
         feedbackRequestHistoryPanel.open = true;
       feedbackRequestHistory.innerHTML = requests.length
         ? `<div class="feedback-request-history-list">${requests.map((item) => {
             const recipients = item.assignee_email === "*" ? "この分野の担当者全員" : (item.assignee_email ?? "").split(",").map((email) => email.trim()).filter(Boolean).join("、") || "担当者未指定";
             const note = String(item.details ?? "").replace(/\n*記事編集画面:\s*\/admin\/editor\/\?document=[0-9a-f-]+\s*$/i, "").trim();
-            const selectedStatus = (value: FeedbackRequestHistory["status"]) => value === item.status ? "selected" : "";
             const withdrawn = Boolean(item.withdrawn_at);
-            const taskActions = item.canUpdate && !withdrawn ? `<div class="feedback-request-task-actions"><label class="sr-only" for="feedback-task-status-${esc(item.task_id)}">フィードバック依頼の状態</label><select id="feedback-task-status-${esc(item.task_id)}" data-feedback-task-status="${esc(item.task_id)}"><option value="open" ${selectedStatus("open")}>未着手</option><option value="doing" ${selectedStatus("doing")}>進行中</option><option value="done" ${selectedStatus("done")}>完了</option></select><button type="button" class="quiet-action" data-save-feedback-task="${esc(item.task_id)}">状態を保存</button>${item.canWithdraw && item.status !== "done" ? `<button type="button" class="quiet-action" data-withdraw-feedback-request="${esc(item.task_id)}">依頼を取り下げる</button>` : ""}</div>` : "";
+            const participation = item.participation;
+            const taskActions = item.canUpdate && !withdrawn ? `<div class="feedback-request-task-actions">${participation?.can_start ? `<button type="button" class="quiet-action" data-feedback-task-action="start" data-task-id="${esc(item.task_id)}" data-next="${participation.started_by_me ? "false" : "true"}">${participation.started_by_me ? "着手を取り消す" : "着手済みにする"}</button>` : ""}${participation?.can_confirm_completion ? `<button type="button" class="quiet-action" data-feedback-task-action="confirm" data-task-id="${esc(item.task_id)}" data-next="${participation.completion_confirmed_by_me ? "false" : "true"}">${participation.completion_confirmed_by_me ? "完了確認を取り消す" : "完了を確認"}</button>` : ""}${item.status === "done" ? `<button type="button" class="quiet-action" data-feedback-task-action="reopen" data-task-id="${esc(item.task_id)}">再開</button>` : ""}${item.canWithdraw && item.status !== "done" ? `<button type="button" class="quiet-action" data-withdraw-feedback-request="${esc(item.task_id)}">依頼を取り下げる</button>` : ""}</div>` : "";
+            const participationSummary = participation ? `<small>着手: ${participation.started_count ? esc(participation.started_by.join("、")) : "まだ"} ・ 完了確認: ${esc(participation.completion_progress_label)} ・ ${esc(participation.completion_rule_label)}</small>` : "";
             const statusClass = withdrawn ? "is-withdrawn" : `is-${item.status}`;
             const statusText = withdrawn ? "取り下げ済み" : requestStatus[item.status] ?? esc(item.status);
-            return `<article class="feedback-request-history-item"><div><strong>${esc(item.title || "フィードバック依頼")}</strong><span class="feedback-request-status ${statusClass}">${statusText}</span></div><small>${date(item.created_at)} ・ ${esc(item.requester_display_name || item.created_by)} から ${esc(recipients)} へ</small>${note ? `<p>${esc(note)}</p>` : ""}${taskActions}</article>`;
+            return `<article class="feedback-request-history-item" data-feedback-status="${esc(item.status)}"><div><strong>${esc(item.title || "フィードバック依頼")}</strong><span class="feedback-request-status ${statusClass}">${statusText}</span></div><small>${date(item.created_at)} ・ ${esc(item.requester_display_name || item.created_by)} から ${esc(recipients)} へ</small>${participationSummary}${note ? `<p>${esc(note)}</p>` : ""}${taskActions}</article>`;
           }).join("")}</div>`
         : "<p class=\"feedback-request-history-empty\">この原稿には、まだフィードバック依頼はありません。</p>";
     };
@@ -5015,14 +5018,14 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
       }
       item.scrollIntoView({ behavior: "smooth", block: "center" });
       (item.querySelector<HTMLButtonElement>("[data-withdraw-feedback-request]")
-        ?? item.querySelector<HTMLSelectElement>("[data-feedback-task-status]"))?.focus({ preventScroll: true });
+        ?? item.querySelector<HTMLButtonElement>("[data-feedback-task-action]"))?.focus({ preventScroll: true });
     });
     feedbackRequestHistory.addEventListener("click", (event) => {
       const withdrawButton = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-withdraw-feedback-request]");
       if (withdrawButton) {
         const taskId = withdrawButton.dataset.withdrawFeedbackRequest;
         const documentId = (form.elements.namedItem("documentId") as HTMLInputElement).value;
-        const taskStatus = taskId ? feedbackRequestHistory.querySelector<HTMLSelectElement>(`[data-feedback-task-status="${CSS.escape(taskId)}"]`)?.value : "";
+        const taskStatus = withdrawButton.closest<HTMLElement>("[data-feedback-status]")?.dataset.feedbackStatus ?? "";
         if (!taskId || !documentId) return;
         if (hasUnsavedChanges || !documentConflict.hidden) {
           saveMessage.value = "記事の編集を保存してから、フィードバック依頼を取り下げてください。";
@@ -5058,27 +5061,37 @@ const editorData = JSON.stringify({ subjects, articles, conceptOptions, commentT
         }).finally(() => { withdrawButton.disabled = false; });
         return;
       }
-      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-save-feedback-task]");
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-feedback-task-action]");
       if (!button) return;
-      const taskId = button.dataset.saveFeedbackTask;
+      const taskId = button.dataset.taskId;
       const documentId = (form.elements.namedItem("documentId") as HTMLInputElement).value;
-      const taskStatus = taskId ? feedbackRequestHistory.querySelector<HTMLSelectElement>(`[data-feedback-task-status="${CSS.escape(taskId)}"]`)?.value : "";
-      if (!taskId || !documentId || !taskStatus) return;
+      const taskAction = button.dataset.feedbackTaskAction;
+      const task = loadedFeedbackRequests.find((item) => item.task_id === taskId);
+      if (!taskId || !documentId || !taskAction || !task) return;
       button.disabled = true;
-      saveMessage.value = "フィードバック依頼の状態を更新中…";
+      saveMessage.value = "フィードバック依頼の確認状態を更新中…";
       void (async () => {
+        const body = taskAction === "start"
+          ? { started: button.dataset.next === "true", expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() }
+          : taskAction === "confirm"
+            ? { completionConfirmed: button.dataset.next === "true", expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() }
+            : { status: "open", expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() };
         const response = await fetch(`/api/admin/operations/tasks/${encodeURIComponent(taskId)}`, {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ status: taskStatus }),
+          body: JSON.stringify(body),
         });
-        const data = await read<{ error?: string }>(response);
-        if (!response.ok) throw new Error(data.error ?? "フィードバック依頼の状態を更新できませんでした。");
+        const result = await read<{ error?: string; completion?: { completed?: boolean } }>(response);
+        if (!response.ok) throw new Error(result.error ?? "フィードバック依頼の確認状態を更新できませんでした。");
         await Promise.all([loadRevisions(documentId), loadPublicationReview(documentId)]);
-        saveMessage.value = taskStatus === "done" ? "フィードバック依頼を完了にしました。" : "フィードバック依頼の状態を更新しました。";
+        saveMessage.value = taskAction === "start"
+          ? button.dataset.next === "true" ? "着手状態を記録しました。" : "着手状態を取り消しました。"
+          : taskAction === "confirm"
+            ? result.completion?.completed ? "完了確認がそろい、依頼が完了しました。" : button.dataset.next === "true" ? "完了確認を記録しました。" : "完了確認を取り消しました。"
+            : "フィードバック依頼を再開しました。";
       })().catch((error: unknown) => {
-        saveMessage.value = error instanceof Error ? error.message : "フィードバック依頼の状態を更新できませんでした。";
+        saveMessage.value = error instanceof Error ? error.message : "フィードバック依頼の確認状態を更新できませんでした。";
       }).finally(() => { button.disabled = false; });
     });
     const clearConceptRegistration = () => { registerConcept.checked = false; conceptName.value = ""; conceptNameEn.value = ""; syncConceptRegistration(); };

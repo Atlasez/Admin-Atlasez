@@ -241,11 +241,24 @@ async function mockShell(
       return;
     }
     if (url.pathname === "/api/admin/workflow/transition") {
+      const body = route.request().postDataJSON() as {
+        entityId: string;
+        toState: string;
+      };
       await route.fulfill({
         json: {
           ok: true,
-          status: "doing",
+          status: body.toState,
           transition: { updatedAt: "2026-09-10T02:00:00.000Z" },
+          ...(body.toState === "done"
+            ? {
+                completion: {
+                  completed: body.entityId === "task-2",
+                  progressLabel: "担当者の確認 1名 / 2名",
+                  ruleLabel: "担当者2人の確認が必要です",
+                },
+              }
+            : {}),
         },
       });
       return;
@@ -841,7 +854,9 @@ test("アクションセンターをタブで開いた履歴を別画面の操�
   ).toBeVisible();
 });
 
-test("選択したタスクを一括完了し、直後に元へ戻せる", async ({ page }) => {
+test("一括完了では確認待ちを案内し、完了済みだけ元へ戻せる", async ({
+  page,
+}) => {
   const transitionBodies: Array<Record<string, unknown>> = [];
   await mockShell(page, true);
   page.on("request", (request) => {
@@ -861,8 +876,11 @@ test("選択したタスクを一括完了し、直後に元へ戻せる", async
     .locator("[data-action-bulk-action]")
     .selectOption({ label: "完了（2件）" });
   await page.getByRole("button", { name: "適用", exact: true }).click();
+  await expect(page.locator("[data-action-updated]")).toContainText(
+    "1件は完了確認を記録しましたが、完了条件を満たしていません。",
+  );
   await expect(page.locator("[data-action-undo]")).toContainText(
-    "2件を完了にしました。",
+    "1件が完了しました。",
   );
   await expect.poll(() => transitionBodies.length).toBe(2);
   expect(
@@ -871,12 +889,12 @@ test("選択したタスクを一括完了し、直後に元へ戻せる", async
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "元に戻す", exact: true }).click();
   await expect(page.locator("[data-action-undo]")).toBeHidden();
-  await expect.poll(() => transitionBodies.length).toBe(4);
+  await expect.poll(() => transitionBodies.length).toBe(3);
   expect(
     transitionBodies.filter(
       (body) => body.fromState === "done" && body.toState === "open",
     ),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 test("375px幅の個別選択チェックボックスに24px以上の操作領域がある", async ({
