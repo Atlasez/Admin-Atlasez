@@ -7,7 +7,7 @@
       "name": "atlasez-admin",
       "config": "wrangler.admin.jsonc",
       "production": {
-        "id": "0d1e9754-4486-4a14-b8c9-3537dacbea57",
+        "id": "5c40e2e5-0522-4e87-aa06-b64d4349c8e6",
         "source": "wrangler",
         "strategy": "percentage",
         "author_email": "ukyoukay0@gmail.com",
@@ -16,29 +16,13 @@
         },
         "versions": [
           {
-            "version_id": "5d40557c-ee38-46c4-90fe-07949276011b",
+            "version_id": "e20e483e-2c90-4349-96f3-f9af66dc2991",
             "percentage": 100
           }
         ],
-        "created_on": "2026-12-05T16:39:41.522503Z"
+        "created_on": "2026-12-05T16:49:24.259858Z"
       },
       "recentDeployments": [
-        {
-          "id": "53e5f613-99a7-4d11-8521-716921ecf43f",
-          "source": "wrangler",
-          "strategy": "percentage",
-          "author_email": "ukyoukay0@gmail.com",
-          "annotations": {
-            "workers/triggered_by": "deployment"
-          },
-          "versions": [
-            {
-              "version_id": "34b7a3bb-9767-42e5-8390-5f42d3eb9fdb",
-              "percentage": 100
-            }
-          ],
-          "created_on": "2026-12-03T23:45:55.165828Z"
-        },
         {
           "id": "95f8ca29-d8cc-4146-b2b6-e87491c122ef",
           "source": "wrangler",
@@ -182,15 +166,31 @@
             }
           ],
           "created_on": "2026-12-05T16:39:41.522503Z"
+        },
+        {
+          "id": "5c40e2e5-0522-4e87-aa06-b64d4349c8e6",
+          "source": "wrangler",
+          "strategy": "percentage",
+          "author_email": "ukyoukay0@gmail.com",
+          "annotations": {
+            "workers/triggered_by": "deployment"
+          },
+          "versions": [
+            {
+              "version_id": "e20e483e-2c90-4349-96f3-f9af66dc2991",
+              "percentage": 100
+            }
+          ],
+          "created_on": "2026-12-05T16:49:24.259858Z"
         }
       ],
       "buildInfo": {
         "url": "https://admin.atlasez.org/build-info.json",
         "status": 200,
-        "sha": "ccdd019589edee384e69949ae89f1d8eb7ee1f94",
+        "sha": "1cafc9fcd986beec2b62f2a96ae4a32afba3e9fa",
         "ref": "main",
         "target": "admin",
-        "builtAt": "2026-12-05T16:38:53.117Z"
+        "builtAt": "2026-12-05T16:48:50.866Z"
       }
     },
     {
