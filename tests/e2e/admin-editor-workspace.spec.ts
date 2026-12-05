@@ -1260,6 +1260,19 @@ test("未完了の依頼から状態操作へ移動し、完了後に審査ボ�
     assignee_email: "alice@example.com",
     created_by: "alice@example.com",
     created_at: "2026-08-28T00:00:00.000Z",
+    updated_at: "2026-08-28T00:00:00.000Z",
+    participation: {
+      started_count: 0,
+      started_by: [],
+      started_by_me: false,
+      can_start: true,
+      completion_confirmed_count: 0,
+      completion_confirmed_by: [],
+      completion_confirmed_by_me: false,
+      can_confirm_completion: true,
+      completion_rule_label: "担当者兼依頼者本人の確認で完了",
+      completion_progress_label: "担当者の確認 0名 / 1名",
+    },
     canUpdate: true,
   };
   let feedbackDone = false;
@@ -1285,9 +1298,22 @@ test("未完了の依頼から状態操作へ移動し、完了後に審査ボ�
   await page.route(
     "**/api/admin/operations/tasks/feedback-task-1",
     async (route) => {
-      feedbackDone = true;
-      feedbackRequest.status = "done";
-      await route.fulfill({ json: { ok: true, status: "done" } });
+      const action = route.request().postDataJSON() as {
+        started?: boolean;
+        completionConfirmed?: boolean;
+      };
+      if (action.started === true) feedbackRequest.status = "doing";
+      if (action.completionConfirmed === true) {
+        feedbackDone = true;
+        feedbackRequest.status = "done";
+      }
+      await route.fulfill({
+        json: {
+          ok: true,
+          status: feedbackRequest.status,
+          completion: { completed: feedbackDone },
+        },
+      });
     },
   );
 
@@ -1301,12 +1327,11 @@ test("未完了の依頼から状態操作へ移動し、完了後に審査ボ�
   await expect(feedbackLink).toBeVisible();
   await feedbackLink.click();
 
-  const taskStatus = page.locator(
-    '[data-feedback-task-status="feedback-task-1"]',
-  );
-  await expect(taskStatus).toBeFocused();
-  await taskStatus.selectOption("done");
-  await page.locator('[data-save-feedback-task="feedback-task-1"]').click();
+  const task = page.locator(".feedback-request-history-item");
+  const start = task.getByRole("button", { name: "着手済みにする" });
+  await expect(start).toBeFocused();
+  await start.click();
+  await task.getByRole("button", { name: "完了を確認" }).click();
 
   await expect(completeButton).toBeEnabled();
   await expect(feedbackLink).toBeHidden();
@@ -3561,27 +3586,41 @@ test("通知から開いたワークスペースで担当フィードバック�
         assignee_email: "bob@example.com",
         created_by: "alice@example.com",
         created_at: "2026-08-20T00:00:00.000Z",
+        updated_at: "2026-08-20T00:00:00.000Z",
         requester_display_name: "Alice",
+        participation: {
+          started_count: 0,
+          started_by: [],
+          started_by_me: false,
+          can_start: true,
+          completion_confirmed_count: 0,
+          completion_confirmed_by: [],
+          completion_confirmed_by_me: false,
+          can_confirm_completion: true,
+          completion_rule_label: "担当者と依頼者、または担当者2名の確認で完了",
+          completion_progress_label: "担当者の確認 0名・依頼者 未確認",
+        },
         canUpdate: true,
       },
     ],
   );
-  let taskStatus: "open" | "doing" | "done" = "open";
+  const taskActions: Array<Record<string, unknown>> = [];
   page.on("request", (request) => {
     if (request.url().endsWith("/api/admin/operations/tasks/task-feedback")) {
-      taskStatus = (request.postDataJSON() as { status: typeof taskStatus })
-        .status;
+      taskActions.push(request.postDataJSON() as Record<string, unknown>);
     }
   });
   await page.goto("./admin/editor/?document=doc-1");
 
   const task = page.locator(".feedback-request-history-item");
   await expect(task).toContainText("群の定義を査読する");
-  await task.locator("select").selectOption("done");
-  await task.getByRole("button", { name: "状態を保存" }).click();
-  await expect.poll(() => taskStatus).toBe("done");
+  await task.getByRole("button", { name: "着手済みにする" }).click();
+  await task.getByRole("button", { name: "完了を確認" }).click();
+  await expect.poll(() => taskActions).toHaveLength(2);
+  expect(taskActions[0]).toMatchObject({ started: true });
+  expect(taskActions[1]).toMatchObject({ completionConfirmed: true });
   await expect(page.locator("[data-save-message]")).toHaveText(
-    "フィードバック依頼を完了にしました。",
+    "完了確認を記録しました。",
   );
 });
 

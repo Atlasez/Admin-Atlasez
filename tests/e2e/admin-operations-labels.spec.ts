@@ -341,8 +341,8 @@ test("権限限定タスクは安全な担当者表示を使い、別人の通�
     hasText: "閲覧のみのタスク",
   });
   await expect(
-    readOnlyTask.getByRole("combobox", { name: "閲覧のみのタスクの状態" }),
-  ).toBeDisabled();
+    readOnlyTask.locator(".task-participation-actions button"),
+  ).toHaveCount(0);
   await readOnlyTask.getByText("リマインダーを確認・編集").click();
   await expect(
     readOnlyTask.getByRole("button", { name: "このタスクの設定を保存" }),
@@ -559,7 +559,13 @@ test("375px幅のタスク一覧で主要操作のタッチ領域を44px以上�
   await expect(page.locator("[data-task-list] .task-item")).toHaveCount(2);
   await expect(
     page.locator("[data-task-list] .task-archive-button"),
+  ).toHaveCount(2);
+  await expect(
+    page.locator("[data-task-list] [data-task-archive]"),
   ).toHaveCount(1);
+  await expect(page.locator("[data-task-list] [data-task-reopen]")).toHaveCount(
+    1,
+  );
   await expect(page.locator("[data-task-list] .task-open-editor")).toHaveCount(
     1,
   );

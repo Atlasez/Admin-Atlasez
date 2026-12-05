@@ -789,16 +789,13 @@ it("事務局責任者はAtlas所属を作らず本人情報・Atlas自己紹介
     reviewer,
   );
   expect(listed.status, await listed.clone().text()).toBe(200);
-  expect(
-    (
-      await request(
-        `/api/admin/project-profile-change-requests/${requestId}`,
-        reviewer,
-        "PATCH",
-        { action: "approve" },
-      )
-    ).status,
-  ).toBe(200);
+  const approved = await request(
+    `/api/admin/project-profile-change-requests/${requestId}`,
+    reviewer,
+    "PATCH",
+    { action: "approve" },
+  );
+  expect(approved.status, await approved.clone().text()).toBe(200);
   expect((await request("/api/admin/editor/documents", reviewer)).status).toBe(
     403,
   );

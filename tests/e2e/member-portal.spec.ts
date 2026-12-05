@@ -275,10 +275,9 @@ test("横断タスク管理で複数プロジェクトを一覧・更新でき�
   await page.route("**/api/admin/profile", (route) =>
     route.fulfill({ json: { profile: { display_name: "管理者" } } }),
   );
-  let updatedStatus = "";
+  let updatedPayload: Record<string, unknown> = {};
   await page.route("**/api/admin/operations/tasks/*", async (route) => {
-    updatedStatus = (route.request().postDataJSON() as { status: string })
-      .status;
+    updatedPayload = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ json: { ok: true } });
   });
   await page.route("**/api/admin/member-tasks**", (route) =>
@@ -299,6 +298,20 @@ test("横断タスク管理で複数プロジェクトを一覧・更新でき�
             assignee_email: "manager@example.com",
             can_update: true,
             created_by: "member@example.com",
+            updated_at: "2026-08-20T00:00:00.000Z",
+            participation: {
+              started_count: 0,
+              started_by: [],
+              started_by_me: false,
+              can_start: true,
+              completion_confirmed_count: 0,
+              completion_confirmed_by: [],
+              completion_confirmed_by_me: false,
+              can_confirm_completion: true,
+              completion_rule_label:
+                "担当者と依頼者、または担当者2名の確認で完了",
+              completion_progress_label: "担当者の確認 0名・依頼者 未確認",
+            },
           },
           {
             id: "22222222-2222-4222-8222-222222222222",
@@ -339,11 +352,10 @@ test("横断タスク管理で複数プロジェクトを一覧・更新でき�
   const firstTask = page.locator(".task").filter({ hasText: "記事を査読する" });
   await expect(firstTask).toHaveCSS("display", "grid");
   await expect(firstTask.locator(".task-actions")).toHaveCSS("display", "grid");
-  await firstTask.locator("select").selectOption("done");
   const updateRequest = page.waitForRequest("**/api/admin/operations/tasks/*");
-  await firstTask.getByRole("button", { name: "状態を保存" }).click();
+  await firstTask.getByRole("button", { name: "着手済みにする" }).click();
   await updateRequest;
-  expect(updatedStatus).toBe("done");
+  expect(updatedPayload).toMatchObject({ started: true });
 
   await page.goto(
     "admin/member-tasks/?focus=22222222-2222-4222-8222-222222222222",
@@ -775,6 +787,19 @@ test("タスク保存の通信・HTML応答失敗後も再試行でき、作成�
             status: "open",
             can_update: true,
             assignee_email: "manager@example.com",
+            updated_at: "2026-08-20T00:00:00.000Z",
+            participation: {
+              started_count: 0,
+              started_by: [],
+              started_by_me: false,
+              can_start: true,
+              completion_confirmed_count: 0,
+              completion_confirmed_by: [],
+              completion_confirmed_by_me: false,
+              can_confirm_completion: true,
+              completion_rule_label: "担当者1名の確認で完了",
+              completion_progress_label: "担当者の確認 0名 / 1名",
+            },
           },
         ],
       },
@@ -793,7 +818,7 @@ test("タスク保存の通信・HTML応答失敗後も再試行でき、作成�
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto("admin/member-tasks/");
-  const save = page.getByRole("button", { name: "状態を保存" });
+  const save = page.getByRole("button", { name: "着手済みにする" });
   await save.click();
   await expect(save).toBeEnabled();
   await save.click();
@@ -804,7 +829,7 @@ test("タスク保存の通信・HTML応答失敗後も再試行でき、作成�
   );
   await save.click();
   await expect(page.locator("[data-message]")).toContainText(
-    "状態を更新しました",
+    "着手状態を記録しました",
   );
   let creates = 0;
   await page.route("**/api/admin/operations/tasks", async (route) => {
@@ -1093,6 +1118,24 @@ test("横断タスクで閲覧のみのタスクは状態保存とアーカイ�
             status: "open",
             can_update: true,
             assigned_to_me: true,
+            participation: {
+              started_count: 0,
+              started_by: [],
+              started_by_me: false,
+              can_start: true,
+              completion_confirmed_count: 0,
+              completion_confirmed_by: [],
+              completion_confirmed_by_me: false,
+              can_confirm_completion: true,
+              can_perform: true,
+              is_requester: false,
+              completion_performer_confirmations: 0,
+              completion_requester_confirmed: false,
+              completion_completed: false,
+              completion_rule_label:
+                "担当者と依頼者、または担当者2名の確認で完了",
+              completion_progress_label: "担当者の確認 0名・依頼者 未確認",
+            },
           },
         ],
       },
@@ -1102,13 +1145,14 @@ test("横断タスクで閲覧のみのタスクは状態保存とアーカイ�
   const readonly = page.locator('[data-task-id="readonly-task"]');
   await expect(readonly).toContainText("閲覧のみ");
   await expect(
-    readonly.locator("select, [data-save-status], [data-archive-task]"),
+    readonly.locator(
+      "select, [data-save-status], [data-archive-task], [data-start-task], [data-completion-task]",
+    ),
   ).toHaveCount(0);
   await expect(
     readonly.getByRole("link", { name: "詳細・引き継ぎ →" }),
   ).toHaveAttribute("href", "/admin/task-detail/?task=readonly-task");
   const own = page.locator('[data-task-id="my-task"]');
-  await own.locator("select").selectOption("doing");
-  await own.getByRole("button", { name: "状態を保存" }).click();
+  await own.getByRole("button", { name: "着手済みにする" }).click();
   await expect.poll(() => writes).toBe(1);
 });

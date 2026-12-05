@@ -1301,6 +1301,10 @@ const initialPageTitle = memberMode
   .task-workspace .task-item.is-archived { opacity: .62; }
   .task-meta { align-items: center; color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: .7rem; gap: .28rem .65rem; line-height: 1.45; margin-top: .62rem; }
   .task-meta > span + span::before { color: var(--text-muted); content: "·"; margin-right: .65rem; }
+  .task-participation { color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: .72rem; gap: .35rem .8rem; margin: .65rem 0 .3rem; }
+  .task-participation small { flex-basis: 100%; }
+  .task-participation-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+  .task-status-label { align-self: start; background: var(--background-secondary); border: 1px solid var(--border-default); border-radius: 999px; font-size: .72rem; padding: .2rem .55rem; }
   .task-details { color: var(--text-secondary); font-size: .74rem; line-height: 1.55; margin: .62rem 0 0; white-space: pre-line; }
   .task-reminder-failure { background: color-mix(in srgb, var(--danger) 9%, var(--background-secondary)); border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--border-default)); color: var(--text-primary); font-size: .72rem; line-height: 1.5; margin: .65rem 0 0; padding: .55rem .65rem; }
   .task-reminder-failure strong { color: var(--danger); display: block; margin-bottom: .15rem; }
@@ -1857,7 +1861,14 @@ const initialPageTitle = memberMode
         const createdByMe = item.created_by_me ?? item.created_by === scope.email;
         const createdByLabel = item.created_by_display_name ?? (createdByMe ? '自分' : item.created_by);
         const testAction = canManageCurrentProject ? `<button type="button" class="task-archive-button" data-task-test="${escapeHtml(String(item.id))}" data-test-next="${item.is_test_data ? 'false' : 'true'}">${item.is_test_data ? '通常タスクに戻す' : 'テスト用に設定'}</button>` : '';
-        return `<article class="item task-item ${item.status === 'done' ? 'is-done' : ''} ${archived ? 'is-archived' : ''}"><div class="task-row"><div class="task-title"><span class="task-kind-label">${escapeHtml(taskKindLabel(item))}</span>${item.is_test_data ? '<span class="task-archived-label">テストデータ</span>' : ''}${isNew ? '<span class="task-new">新着</span>' : ''}${archived ? '<span class="task-archived-label">アーカイブ済み</span>' : ''}<b>${escapeHtml(String(item.title ?? ''))}</b></div><select aria-label="${escapeHtml(String(item.title ?? 'タスク'))}の状態" data-task-status="${escapeHtml(String(item.id))}" ${item.can_update === false ? 'disabled' : ''}><option value="open" ${item.status === 'open' ? 'selected' : ''}>未着手</option><option value="doing" ${item.status === 'doing' ? 'selected' : ''}>進行中</option><option value="done" ${item.status === 'done' ? 'selected' : ''}>完了</option></select></div><div class="task-meta"><span class="task-role">${assigned ? '自分がこなす' : createdByMe ? '自分が依頼' : 'すべて'}</span><span>${escapeHtml(String(item.subject || '全体'))}</span><span>担当：${escapeHtml(assigneeLabel)}</span>${createdByLabel ? `<span>依頼者：${escapeHtml(String(createdByLabel))}</span>` : ''}${item.due_at ? `<span>期限：${escapeHtml(String(item.due_at).replace('T',' '))}</span>` : ''}${item.created_at ? `<span>受信：${escapeHtml(formatDate(String(item.created_at)))}</span>` : ''}</div>${item.details ? `<p class="task-details">${escapeHtml(String(item.details).replace(/\n\n記事編集画面:.*/, ''))}</p>` : ''}${editorLink}${archiveAction}${testAction}${item.is_test_data ? '' : taskReminderEditor(item)}</article>`;
+        const participation = item.participation ?? {};
+        const participationSummary = `<div class="task-participation"><span>着手: ${participation.started_count ? escapeHtml((participation.started_by ?? []).join('、')) : 'まだ'}</span><span>完了確認: ${escapeHtml(String(participation.completion_progress_label ?? ''))}</span><small>${escapeHtml(String(participation.completion_rule_label ?? ''))}</small></div>`;
+        const participationActions = archived ? '' : [
+          participation.can_start ? `<button type="button" class="task-archive-button" data-task-start="${escapeHtml(String(item.id))}" data-start-next="${participation.started_by_me ? 'false' : 'true'}">${participation.started_by_me ? '着手を取り消す' : '着手済みにする'}</button>` : '',
+          participation.can_confirm_completion ? `<button type="button" class="task-archive-button" data-task-confirm="${escapeHtml(String(item.id))}" data-confirm-next="${participation.completion_confirmed_by_me ? 'false' : 'true'}">${participation.completion_confirmed_by_me ? '完了確認を取り消す' : '完了を確認'}</button>` : '',
+          item.status === 'done' && item.can_update !== false ? `<button type="button" class="task-archive-button" data-task-reopen="${escapeHtml(String(item.id))}">再開</button>` : '',
+        ].join('');
+        return `<article class="item task-item ${item.status === 'done' ? 'is-done' : ''} ${archived ? 'is-archived' : ''}"><div class="task-row"><div class="task-title"><span class="task-kind-label">${escapeHtml(taskKindLabel(item))}</span>${item.is_test_data ? '<span class="task-archived-label">テストデータ</span>' : ''}${isNew ? '<span class="task-new">新着</span>' : ''}${archived ? '<span class="task-archived-label">アーカイブ済み</span>' : ''}<b>${escapeHtml(String(item.title ?? ''))}</b></div><span class="task-status-label">${item.status === 'done' ? '完了' : item.status === 'doing' ? '進行中' : '未着手'}</span></div><div class="task-meta"><span class="task-role">${assigned ? '自分がこなす' : createdByMe ? '自分が依頼' : 'すべて'}</span><span>${escapeHtml(String(item.subject || '全体'))}</span><span>担当：${escapeHtml(assigneeLabel)}</span>${createdByLabel ? `<span>依頼者：${escapeHtml(String(createdByLabel))}</span>` : ''}${item.due_at ? `<span>期限：${escapeHtml(String(item.due_at).replace('T',' '))}</span>` : ''}${item.created_at ? `<span>受信：${escapeHtml(formatDate(String(item.created_at)))}</span>` : ''}</div>${item.details ? `<p class="task-details">${escapeHtml(String(item.details).replace(/\n\n記事編集画面:.*/, ''))}</p>` : ''}${participationSummary}<div class="task-participation-actions">${participationActions}</div>${editorLink}${archiveAction}${testAction}${item.is_test_data ? '' : taskReminderEditor(item)}</article>`;
       }).join('') || '<p class="task-empty">この条件に未対応のタスクはありません。</p>';
       tasks.querySelectorAll('small').forEach((small) => {
         small.childNodes.forEach((node) => {
@@ -2054,6 +2065,26 @@ const initialPageTitle = memberMode
     taskShowTest.addEventListener('change', () => void load());
     tasks.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      const participationButton = target.closest<HTMLButtonElement>('[data-task-start], [data-task-confirm], [data-task-reopen]');
+      if (participationButton) {
+        const startId = participationButton.dataset.taskStart;
+        const confirmId = participationButton.dataset.taskConfirm;
+        const reopenId = participationButton.dataset.taskReopen;
+        const taskId = startId ?? confirmId ?? reopenId ?? '';
+        const task = data.tasks?.find((item) => String(item.id) === taskId);
+        if (!task) return;
+        const body = startId
+          ? { started: participationButton.dataset.startNext === 'true', expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() }
+          : confirmId
+            ? { completionConfirmed: participationButton.dataset.confirmNext === 'true', expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() }
+            : { status: 'open', expectedUpdatedAt: task.updated_at, idempotencyKey: crypto.randomUUID() };
+        participationButton.disabled = true;
+        taskListFeedback.value = '';
+        void api(`/api/admin/operations/tasks/${encodeURIComponent(taskId)}`, 'PATCH', body)
+          .then(load)
+          .catch((error) => { taskListFeedback.value = error instanceof Error ? error.message : 'タスクの確認状態を更新できませんでした。'; participationButton.disabled = false; });
+        return;
+      }
       const testButton = target.closest<HTMLButtonElement>('[data-task-test]');
       if (testButton) {
         const isTestData = testButton.dataset.testNext === 'true';
@@ -2098,7 +2129,6 @@ const initialPageTitle = memberMode
         clearCalendarSelection();
       }, '可否設定を追加しました。');
     });
-    tasks.addEventListener('change', (event) => { const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-task-status]'); if (!select) return; select.disabled = true; taskListFeedback.value = ''; void api(`/api/admin/operations/tasks/${encodeURIComponent(select.dataset.taskStatus ?? '')}`, 'PATCH', { status: select.value }).then(load).catch((error) => { taskListFeedback.value = error instanceof Error ? error.message : '状態を更新できませんでした。'; }).finally(() => { select.disabled = false; }); });
     events.addEventListener('click', (event) => { const target = event.target as HTMLElement; const deleteButton = target.closest<HTMLButtonElement>('[data-delete-event]'); if (deleteButton) { if (!confirm('この日程と参加登録を削除しますか？')) return; deleteButton.disabled = true; eventFeedback.value = '日程を削除中…'; void api(`/api/admin/operations/events/${encodeURIComponent(deleteButton.dataset.deleteEvent ?? '')}`, 'DELETE').then(async () => { eventFeedback.value = '日程を削除しました。'; await load(); }).catch((error) => { eventFeedback.value = error instanceof Error ? error.message : '日程を削除できませんでした。'; }).finally(() => { deleteButton.disabled = false; }); return; } const button = target.closest<HTMLButtonElement>('[data-availability]'); if (!button) return; button.disabled = true; eventFeedback.value = '参加状態を保存中…'; void api(`/api/admin/operations/events/${encodeURIComponent(button.dataset.event ?? '')}/availability`, 'PUT', { availability: button.dataset.availability }).then(async () => { eventFeedback.value = '参加状態を保存しました。'; await load(); }).catch((error) => { eventFeedback.value = error instanceof Error ? error.message : '参加状態を保存できませんでした。'; }).finally(() => { button.disabled = false; }); });
     root.querySelector<HTMLElement>('[data-block-list]')!.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
