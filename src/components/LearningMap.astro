@@ -930,6 +930,7 @@ const mapCategoryPath = fixedSubject && fixedCategory
     highestHistoryState,
     loadHistory,
   } from "../lib/history";
+  import { safeErrorCategory } from "../lib/safe-error-category";
 
   interface GraphNode extends ConceptData {
     articles: Record<
@@ -2325,7 +2326,9 @@ const mapCategoryPath = fixedSubject && fixedCategory
         ? "学習ルートを読み込めませんでした。時間をおいて再度お試しください。"
         : "Could not load the learning route. Please try again later.";
     }
-    console.error("Learning route initialization failed", error);
+    console.error("Learning route initialization failed", {
+      errorClass: safeErrorCategory(error),
+    });
   });
 
   const start = () =>

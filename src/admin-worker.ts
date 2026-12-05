@@ -85,6 +85,7 @@ import {
   profileImageMaxStoredUrlLength,
 } from "./lib/profile-image";
 import { readRequestTextLimited } from "./lib/request-body-text";
+import { safeErrorCategory } from "./lib/safe-error-category";
 // ローカルWrangler開発時だけ同一Workerのexportをフォールバックとして使う。
 // Preview/本番は外部の専用Worker bindingを必ず経由する。
 export { EditorialCollaborationRoom } from "./editorial-collaboration-worker";
@@ -5452,7 +5453,9 @@ async function ensureStaticEditorialTaxonomyCatalog(env: Env) {
     await env.REPORTS.batch(statements);
   } catch (error) {
     // 既存環境で移行がまだ適用されていない場合も、従来の読み込みを止めない。
-    console.warn("static taxonomy catalog bootstrap skipped", error);
+    console.warn("static taxonomy catalog bootstrap skipped", {
+      errorClass: safeErrorCategory(error),
+    });
   }
 }
 
@@ -11184,7 +11187,9 @@ export async function syncDiscordRolesToAdmin(
   } catch (error) {
     result.warnings.push("Discordから運営サイトへの同期処理でエラーが発生しました。");
     report?.({ status: "warning", code: "execution_failed" });
-    console.error("discord to admin sync failed", error);
+    console.error("discord to admin sync failed", {
+      errorClass: safeErrorCategory(error),
+    });
   }
   return result;
 }
@@ -19060,7 +19065,7 @@ async function updateEditorialDocument(
     // 目次の補助リンクが一時的に更新できなくても、本文の保存結果は保持する。
     console.error("editorial outline synchronization failed after document save", {
       documentId,
-      error,
+      errorClass: safeErrorCategory(error),
     });
   }
   await notifyEditorialDocumentChange(env, documentId);
@@ -20717,7 +20722,10 @@ const queueEditorialTaxonomyPublication = (
   if (!env.GITHUB_REPOSITORY || !(env.GITHUB_PUBLISH_TOKEN || env.GITHUB_APP_ID)) return;
   ctx.waitUntil(
     createEditorialTaxonomyPublicationPullRequest(env, subject, cleanup).catch((error) => {
-      console.error("editorial taxonomy publication sync failed", { subject, error });
+      console.error("editorial taxonomy publication sync failed", {
+        subject,
+        errorClass: safeErrorCategory(error),
+      });
     }),
   );
 };
@@ -22626,7 +22634,10 @@ const hydrateEditorialPublicationDiagnostic = async (
     await updateEditorialPublicationRun(env, run.id, values);
     return { ...run, ...values };
   } catch (error) {
-    console.error("publication diagnostic hydration failed", { runId: run.id, error });
+    console.error("publication diagnostic hydration failed", {
+      runId: run.id,
+      errorClass: safeErrorCategory(error),
+    });
     return run;
   }
 };
@@ -23945,7 +23956,10 @@ async function progressEditorialPublicationRuns(
         diagnostic_url: failure.diagnosticUrl ?? run.diagnostic_url ?? run.pull_request_url,
         lease_until: null,
       });
-      console.error("editorial publication run failed", { runId: run.id, error });
+      console.error("editorial publication run failed", {
+        runId: run.id,
+        errorClass: safeErrorCategory(error),
+      });
       report?.({ status: "warning", code: "partial_failure" });
     } finally {
       await updateEditorialPublicationRun(env, run.id, { lease_until: null });
@@ -24160,7 +24174,7 @@ async function writeEditorialDocumentToGitHub(
       } catch (error) {
         console.error("article source backup failed after publication branch write", {
           documentId: document.id,
-          error,
+          errorClass: safeErrorCategory(error),
         });
       }
       return {
@@ -24239,7 +24253,7 @@ async function writeEditorialDocumentToGitHub(
     } catch (error) {
       console.error("article source backup failed after PR creation", {
         documentId: document.id,
-        error,
+        errorClass: safeErrorCategory(error),
       });
     }
     return {
@@ -24302,7 +24316,7 @@ async function publishEditorialDocument(
       await syncEditorialPublicationStatus(env, documentId).catch((error) =>
         console.error("publication status sync after merged PR failed", {
           documentId,
-          error,
+          errorClass: safeErrorCategory(error),
         }),
       );
       return json({
@@ -24401,7 +24415,7 @@ async function publishEditorialDocument(
         console.error("queued editorial publication run failed", {
           documentId,
           runId: claimedRun.id,
-          error,
+          errorClass: safeErrorCategory(error),
         }),
       ),
     );
@@ -24712,7 +24726,10 @@ export async function dispatchScheduledEditorialPublications(env: Env, report?: 
       await updateScheduledPublicationClaim(env, document, now, true);
       requested += 1;
     } catch (error) {
-      console.error("scheduled editorial publication failed", { documentId: document.id, error });
+      console.error("scheduled editorial publication failed", {
+        documentId: document.id,
+        errorClass: safeErrorCategory(error),
+      });
       report?.({ status: "warning", code: "partial_failure" });
       if (runClaim?.run) {
         const failure = publicationFailureDetails(error);
@@ -25051,7 +25068,7 @@ async function unpublishEditorialDocument(
       await syncEditorialPublicationStatus(env, documentId).catch((error) =>
         console.error("publication status sync after merged PR failed", {
           documentId,
-          error,
+          errorClass: safeErrorCategory(error),
         }),
       );
       return json({
@@ -25078,7 +25095,7 @@ async function unpublishEditorialDocument(
     await syncEditorialPublicationStatus(env, documentId).catch((error) =>
       console.error("publication status sync before unpublish retry failed", {
         documentId,
-        error,
+        errorClass: safeErrorCategory(error),
       }),
     );
     const refreshed = await env.REPORTS.prepare(
@@ -25135,7 +25152,7 @@ async function unpublishEditorialDocument(
         console.error("queued editorial unpublication run failed", {
           documentId,
           runId: claimedRun.id,
-          error,
+          errorClass: safeErrorCategory(error),
         }),
       ),
     );
@@ -27509,7 +27526,7 @@ async function syncEditorialCollaborationDocument(
     // the next connection.
     console.error("editorial collaboration document sync failed", {
       documentId,
-      error,
+      errorClass: safeErrorCategory(error),
     });
   }
 }
@@ -27846,7 +27863,9 @@ async function handleAdminRequest(
     try {
       return await checkDiscordReadiness(request, env);
     } catch (error) {
-      console.error("Discord readiness check failed", error);
+      console.error("Discord readiness check failed", {
+        errorClass: safeErrorCategory(error),
+      });
       return json(
         { error: "Discord運用事前チェックに失敗しました。設定と接続を確認してください。" },
         500,
@@ -28529,7 +28548,9 @@ async function archiveStaleCompletedTasks(env: Env, report?: ScheduledJobReporte
   } catch (error) {
     // 移行前の環境でも他の定期処理を止めない。
     report?.({ status: "warning", code: "execution_failed" });
-    console.warn("task archive sweep skipped", error);
+    console.warn("task archive sweep skipped", {
+      errorClass: safeErrorCategory(error),
+    });
   }
 }
 
@@ -28554,7 +28575,9 @@ async function archiveStaleAuditLogs(env: Env, report?: ScheduledJobReporter) {
   } catch (error) {
     // 移行前の環境でも他の定期処理を止めない。
     report?.({ status: "warning", code: "execution_failed" });
-    console.warn("audit archive sweep skipped", error);
+    console.warn("audit archive sweep skipped", {
+      errorClass: safeErrorCategory(error),
+    });
   }
 }
 
@@ -28636,22 +28659,7 @@ export default {
                 : pathname.startsWith("/onboarding/")
                   ? "onboarding_page"
                   : "other";
-      const errorClass =
-        error instanceof DOMException
-          ? "dom_exception"
-          : error instanceof TypeError
-            ? "type_error"
-            : error instanceof RangeError
-              ? "range_error"
-              : error instanceof SyntaxError
-                ? "syntax_error"
-                : error instanceof URIError
-                  ? "uri_error"
-                  : error instanceof Error
-                    ? "error"
-                    : error === null
-                      ? "null"
-                      : typeof error;
+      const errorClass = safeErrorCategory(error);
       console.error("admin worker request failed", {
         requestId,
         method: request.method,
