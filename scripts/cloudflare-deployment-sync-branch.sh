@@ -4,6 +4,11 @@ set -euo pipefail
 branch_prefix="ops/cloudflare-deployment-sync"
 record="docs/deployments/cloudflare-latest.json"
 
+configure_git_identity() {
+  git config --local user.name "github-actions[bot]"
+  git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+}
+
 case "${1:-}" in
   prepare)
     : "${GITHUB_OUTPUT:?GITHUB_OUTPUT must point to a writable file}"
@@ -13,6 +18,7 @@ case "${1:-}" in
       "${branch_prefix}-"*) ;;
       *) echo "Refusing non-audit branch: ${branch}" >&2; exit 1 ;;
     esac
+    configure_git_identity
     git fetch origin "+refs/heads/main:refs/remotes/origin/main"
     if git ls-remote --exit-code --heads origin "refs/heads/${branch}" >/dev/null; then
       git fetch origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
@@ -56,8 +62,7 @@ case "${1:-}" in
     : "${GITHUB_RUN_ID:?GITHUB_RUN_ID must be set}"
     branch="${SYNC_BRANCH:-${branch_prefix}-${GITHUB_RUN_ID}}"
     if ! git diff --quiet -- "$record"; then
-      git config user.name "github-actions[bot]"
-      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      configure_git_identity
       git add -- "$record"
       git commit -m "ops: record Cloudflare deployment status"
     fi
