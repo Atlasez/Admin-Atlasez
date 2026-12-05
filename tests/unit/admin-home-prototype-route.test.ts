@@ -32,7 +32,7 @@ describe("ADMIN Home prototype route", () => {
     expect(assets).toHaveBeenCalledTimes(4);
   });
 
-  it("does not serve the prototype before authentication", async () => {
+  it("redirects unauthenticated visitors to Google login without serving the prototype", async () => {
     const { env } = createAdminTestEnvironment();
     const assets = vi.spyOn(env.ASSETS, "fetch");
     const response = await worker.fetch(
@@ -40,7 +40,10 @@ describe("ADMIN Home prototype route", () => {
       env as never,
     );
 
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "/auth/google/login?returnTo=%2Fadmin%2Fhome-prototype%2F",
+    );
     expect(assets).not.toHaveBeenCalled();
   });
 
