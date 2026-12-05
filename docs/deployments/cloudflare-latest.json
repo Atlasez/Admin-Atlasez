@@ -7,7 +7,7 @@
       "name": "atlasez-admin",
       "config": "wrangler.admin.jsonc",
       "production": {
-        "id": "285d4e2a-59a6-4d4e-890b-38306d9cfc9c",
+        "id": "7ec89a1e-34c3-406d-b2ed-f3e97c72e5c8",
         "source": "wrangler",
         "strategy": "percentage",
         "author_email": "ukyoukay0@gmail.com",
@@ -16,15 +16,15 @@
         },
         "versions": [
           {
-            "version_id": "5cb35700-1ac8-4678-a8be-9faf0d9be9c3",
+            "version_id": "828f51b6-af9d-48e6-ac51-bf15fd6f67f7",
             "percentage": 100
           }
         ],
-        "created_on": "2026-11-30T15:58:21.222463Z"
+        "created_on": "2026-12-05T17:17:52.819952Z"
       },
       "recentDeployments": [
         {
-          "id": "9da1812a-fd63-45cc-b1ec-628a22c40569",
+          "id": "b07b368f-cfeb-419a-91de-444e72f6c60b",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -33,14 +33,14 @@
           },
           "versions": [
             {
-              "version_id": "d7851e3b-15c1-4a09-b131-7e8813a005d4",
+              "version_id": "0a3dc55c-6be1-44b6-8d0b-bc43dc99dcec",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-28T08:35:55.918604Z"
+          "created_on": "2026-12-04T11:48:49.450117Z"
         },
         {
-          "id": "b0140abe-f759-4665-add5-936dc0813a59",
+          "id": "300544fc-a093-4c4b-9d02-02a47f461210",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -49,14 +49,14 @@
           },
           "versions": [
             {
-              "version_id": "902fd2f0-e906-4800-b353-13afb355e969",
+              "version_id": "2942cd02-a3ec-4e89-9eb7-694d900f96b7",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-28T11:13:42.370441Z"
+          "created_on": "2026-12-04T12:43:52.693289Z"
         },
         {
-          "id": "a4a6ac37-8c73-4665-962e-db1bcd768ff4",
+          "id": "b0b6e90e-b14c-4659-b3f2-52de12e519f3",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -65,14 +65,14 @@
           },
           "versions": [
             {
-              "version_id": "e7dea2a4-1eaf-473c-83d9-b79829e17017",
+              "version_id": "9e100464-ba37-407c-bab5-00cb535a2d57",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-28T16:57:47.431178Z"
+          "created_on": "2026-12-04T13:06:33.346735Z"
         },
         {
-          "id": "36d27a32-09be-4176-8c87-b46eb861ee7c",
+          "id": "9745d9db-d5b5-468d-9ab1-ce95f0863e33",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -81,14 +81,14 @@
           },
           "versions": [
             {
-              "version_id": "cb2d9a1a-474e-42a5-b02e-23b73a4510b7",
+              "version_id": "4c80d371-88b8-4d85-87c2-ea1a84140018",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-28T17:21:57.655451Z"
+          "created_on": "2026-12-05T00:42:38.572974Z"
         },
         {
-          "id": "22ef5d81-13f4-4a91-b0ed-fb471f3aca58",
+          "id": "0228b5f8-3242-4fc1-8852-28aa70f20ba5",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -97,14 +97,14 @@
           },
           "versions": [
             {
-              "version_id": "f19d8542-0d77-46a0-b6f6-3922c366734d",
+              "version_id": "9bf6689e-d3fc-4114-84c6-c90ca0863054",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T08:57:54.009897Z"
+          "created_on": "2026-12-05T11:51:05.236538Z"
         },
         {
-          "id": "d4593493-2847-4b02-8469-663441ade5e2",
+          "id": "8ec31881-c46e-4068-bfb8-58c32145809c",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -113,14 +113,14 @@
           },
           "versions": [
             {
-              "version_id": "eaba7932-3522-4499-a67a-e2b4c4385ab3",
+              "version_id": "8b01e2d6-b799-4ab7-9a9d-f519519ad257",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T09:49:50.440941Z"
+          "created_on": "2026-12-05T16:22:44.391398Z"
         },
         {
-          "id": "301d0e3a-3bba-46f3-ad10-3f615276ab50",
+          "id": "0d1e9754-4486-4a14-b8c9-3537dacbea57",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -129,14 +129,14 @@
           },
           "versions": [
             {
-              "version_id": "cdd93837-13ca-4f4d-862d-7ad8a21b5770",
+              "version_id": "5d40557c-ee38-46c4-90fe-07949276011b",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T11:24:27.620644Z"
+          "created_on": "2026-12-05T16:39:41.522503Z"
         },
         {
-          "id": "cb76b2b0-b330-4f20-aaa7-b9b999f873b6",
+          "id": "5c40e2e5-0522-4e87-aa06-b64d4349c8e6",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -145,14 +145,14 @@
           },
           "versions": [
             {
-              "version_id": "9c85a717-fd55-4675-842d-27338d0e68f1",
+              "version_id": "e20e483e-2c90-4349-96f3-f9af66dc2991",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T12:26:16.013353Z"
+          "created_on": "2026-12-05T16:49:24.259858Z"
         },
         {
-          "id": "db990137-9e74-4e60-95c9-642b779df3d2",
+          "id": "d8e60371-9b71-4de6-b25d-4fc9aaefae88",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -161,14 +161,14 @@
           },
           "versions": [
             {
-              "version_id": "0de3dc33-164b-4a4b-a494-057a27dcf884",
+              "version_id": "872ee9d2-6c48-4b4e-8860-ad22bda2fb25",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T12:53:25.790491Z"
+          "created_on": "2026-12-05T16:59:36.379596Z"
         },
         {
-          "id": "285d4e2a-59a6-4d4e-890b-38306d9cfc9c",
+          "id": "7ec89a1e-34c3-406d-b2ed-f3e97c72e5c8",
           "source": "wrangler",
           "strategy": "percentage",
           "author_email": "ukyoukay0@gmail.com",
@@ -177,20 +177,20 @@
           },
           "versions": [
             {
-              "version_id": "5cb35700-1ac8-4678-a8be-9faf0d9be9c3",
+              "version_id": "828f51b6-af9d-48e6-ac51-bf15fd6f67f7",
               "percentage": 100
             }
           ],
-          "created_on": "2026-11-30T15:58:21.222463Z"
+          "created_on": "2026-12-05T17:17:52.819952Z"
         }
       ],
       "buildInfo": {
         "url": "https://admin.atlasez.org/build-info.json",
         "status": 200,
-        "sha": "1aad184173500a95065eaa5f937b470ea36aa1e4",
+        "sha": "8ac77ca238f937dff7d77fa26ea706f2a58ec09c",
         "ref": "main",
         "target": "admin",
-        "builtAt": "2026-11-30T15:57:02.913Z"
+        "builtAt": "2026-12-05T17:17:11.623Z"
       }
     },
     {
