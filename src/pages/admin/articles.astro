@@ -1303,14 +1303,15 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
         const testBadge = isTestArticleTitle(title) ? '<span class="badge">テスト原稿</span>' : "";
         const canArchiveArticle = article && (article.status === "draft" || article.status === "in-review") && !article.publication_review_stage && !article.published_version_id && !article.published_at && !article.scheduled_publish_at;
         const inTrash = trashView && canArchiveArticle;
-        const restoreAction = inTrash && article.canRestoreArchive !== false && !archiveExpired(article)
+        const expiredArchive = inTrash && archiveExpired(article);
+        const restoreAction = inTrash && article.canRestoreArchive !== false && !expiredArchive
           ? `<button type="button" class="article-action" data-archive-action="unarchive" data-archive-document-id="${esc(article.id)}">復元</button>`
           : "";
         const purgeAction = inTrash && article.canPurgeArchive === true
           ? `<button type="button" class="article-action" data-archive-action="purge-archive" data-archive-document-id="${esc(article.id)}">今すぐ削除</button>`
           : "";
         const expiry = inTrash && article.archive_expires_at
-          ? `<span class="badge archived">復元期限 ${esc(formatSchedule(article.archive_expires_at))}</span>`
+          ? `<span class="badge archived${expiredArchive ? " expired" : ""}">${expiredArchive ? "復元期限切れ" : "復元期限"} ${esc(formatSchedule(article.archive_expires_at))}</span>`
           : "";
         const archiveAction = expiry + restoreAction + purgeAction;
         const editingSummary = activeEditorSummary(article);
@@ -1435,7 +1436,10 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
             if (trashView) params.set("archivedOnly", "1");
             if (querySubject) params.set("subject", querySubject);
             if (pageCursor) params.set("cursor", pageCursor);
-            params.set("limit", "100");
+            if (!trashView && workflow.value === "review") params.set("includeReviewAssignments", "1");
+            // Keep each D1-backed list request inside the Worker CPU budget.
+            // The API defaults to 20 so each request stays within the Worker CPU budget.
+            params.set("limit", "20");
             const queryString = params.toString();
             const endpoint = queryString ? `/api/admin/editor/documents?${queryString}` : "/api/admin/editor/documents";
             const response = await fetch(endpoint, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
@@ -1577,7 +1581,11 @@ const publicArticlesPayload = JSON.stringify(publicArticles).replace(/</g, "\\u0
     subject.addEventListener("change", () => { updateCategoryOptions(); saveFilterState(); void reloadForSelection(); });
     query.addEventListener("input", render);
     [category, status, publication, test].forEach((element) => element.addEventListener("change", render));
-    workflow.addEventListener("change", () => { syncWorkflowLocation(); render(); });
+    workflow.addEventListener("change", () => {
+      syncWorkflowLocation();
+      if (workflow.value === "review") void reloadForSelection();
+      else render();
+    });
     list.addEventListener("click", async (event) => {
       const target = event.target as HTMLElement;
       const expandButton = target.closest<HTMLButtonElement>("[data-expand-category]");

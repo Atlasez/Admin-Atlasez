@@ -20,6 +20,7 @@ async function mockArchiveWorkflowApi(
     actor: () => string;
     requests: Map<string, ArchiveTestRequest>;
     archivedIds: Set<string>;
+    archiveExpiresAtById?: Map<string, string>;
   },
 ) {
   const archivedAt = new Date(Date.now() - 60 * 60 * 1_000).toISOString();
@@ -36,7 +37,9 @@ async function mockArchiveWorkflowApi(
       return {
         ...document,
         archived_at: archived ? archivedAt : null,
-        archive_expires_at: archived ? archiveExpiresAt : null,
+        archive_expires_at: archived
+          ? (options.archiveExpiresAtById?.get(id) ?? archiveExpiresAt)
+          : null,
       };
     });
     let status = 200;
@@ -743,8 +746,8 @@ test.describe("A/D 原稿一覧の作業導線", () => {
           await route.fulfill({
             json: {
               scope: { email: "alice@example.com", allSubjects: true },
-              documents: [makeMathArticle(101)],
-              pagination: { limit: 100, hasMore: false, nextCursor: null },
+              documents: [makeMathArticle(21)],
+              pagination: { limit: 20, hasMore: false, nextCursor: null },
             },
           });
           return;
@@ -752,11 +755,11 @@ test.describe("A/D 原稿一覧の作業導線", () => {
         await route.fulfill({
           json: {
             scope: { email: "alice@example.com", allSubjects: true },
-            documents: Array.from({ length: 100 }, (_, index) =>
+            documents: Array.from({ length: 20 }, (_, index) =>
               makeMathArticle(index + 1),
             ),
             pagination: {
-              limit: 100,
+              limit: 20,
               hasMore: true,
               nextCursor: "math-page-2",
             },
@@ -779,7 +782,7 @@ test.describe("A/D 原稿一覧の作業導線", () => {
                 published_at: null,
               },
             ],
-            pagination: { limit: 100, hasMore: false, nextCursor: null },
+            pagination: { limit: 20, hasMore: false, nextCursor: null },
           },
         });
         return;
@@ -800,7 +803,7 @@ test.describe("A/D 原稿一覧の作業導線", () => {
             },
           ],
           pagination: {
-            limit: 100,
+            limit: 20,
             hasMore: true,
             nextCursor: "global-page-2",
           },
@@ -824,15 +827,15 @@ test.describe("A/D 原稿一覧の作業導線", () => {
       requestedUrls.some(
         (url) =>
           new URL(url).searchParams.get("cursor") === "global-page-2" &&
-          new URL(url).searchParams.get("limit") === "100",
+          new URL(url).searchParams.get("limit") === "20",
       ),
     ).toBe(true);
     await page.locator('[data-subject-quick="mathematics"]').click();
 
-    await expect(page.locator("[data-list] .article")).toHaveCount(101);
+    await expect(page.locator("[data-list] .article")).toHaveCount(21);
     await expect(
-      page.locator('[data-document-id="math-doc-101"]'),
-    ).toContainText("数学の記事 101");
+      page.locator('[data-document-id="math-doc-21"]'),
+    ).toContainText("数学の記事 21");
     await expect(
       page.locator("[data-list] [data-expand-category]"),
     ).toHaveCount(0);
@@ -1327,6 +1330,42 @@ test.describe("A/D 原稿一覧の作業導線", () => {
     await expect(page.locator("[data-list]")).not.toContainText(
       /保管中の下書き|アーカイブ済み|復元期限|今すぐ削除/,
     );
+  });
+
+  test("期限を過ぎたアーカイブは期限切れと表示し、復元操作を出さない", async ({
+    page,
+  }) => {
+    const expiredId = "55555555-5555-4555-8555-555555555555";
+    const expiredAt = "2026-09-30T14:21:00.000Z";
+    await mockArchiveWorkflowApi(page, {
+      documents: [
+        {
+          id: expiredId,
+          subject: "mathematics",
+          category: "algebra",
+          locale: "ja",
+          slug: "期限切れの下書き",
+          title: "期限切れの下書き",
+          status: "draft",
+          created_by: "alice@example.com",
+          updated_at: "2026-08-27T00:00:00.000Z",
+          published_at: null,
+        },
+      ],
+      actor: () => "alice@example.com",
+      requests: new Map(),
+      archivedIds: new Set([expiredId]),
+      archiveExpiresAtById: new Map([[expiredId, expiredAt]]),
+    });
+
+    await page.goto("admin/articles/?trash=1");
+
+    const expiredRow = page.locator(`[data-document-id="${expiredId}"]`);
+    await expect(expiredRow).toContainText("復元期限切れ");
+    await expect(expiredRow).toContainText("2026/09/30 23:21");
+    await expect(
+      expiredRow.locator('[data-archive-action="unarchive"]'),
+    ).toHaveCount(0);
   });
 
   test("D-5: フィードバック中は申請でき、公開審査中は申請できない", async ({

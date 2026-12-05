@@ -8,7 +8,7 @@ import {
 
 describe("admin page routes", () => {
   it("exposes every generated admin page through the Worker", () => {
-    expect(ADMIN_PAGE_PATHS).toHaveLength(47);
+    expect(ADMIN_PAGE_PATHS).toHaveLength(48);
     expect(isAdminPagePath("/admin/deletion-requests/")).toBe(true);
     expect(isAdminPagePath("/admin/getting-started/")).toBe(true);
     expect(isAdminPagePath("/admin/getting-started")).toBe(true);
@@ -16,6 +16,8 @@ describe("admin page routes", () => {
     expect(isAdminPagePath("/admin/task-templates/")).toBe(true);
     expect(isAdminPagePath("/admin/portal-prototype/")).toBe(true);
     expect(ADMIN_PAGE_PATHS).toContain("/admin/portal-prototype");
+    expect(isAdminPagePath("/admin/home-prototype/")).toBe(true);
+    expect(ADMIN_PAGE_PATHS).toContain("/admin/home-prototype");
 
     for (const path of ADMIN_PAGE_PATHS) {
       expect(isAdminPagePath(path)).toBe(true);

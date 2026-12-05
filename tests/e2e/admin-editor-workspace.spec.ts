@@ -156,6 +156,20 @@ async function useReviewPane(page: Page) {
   });
 }
 
+async function openMetadataDialog(page: Page) {
+  await expect(
+    page.locator('[data-editor-workspace][data-editor-initialized="true"]'),
+  ).toBeVisible();
+  const settings = page.locator("[data-metadata]");
+  const button = page.locator("[data-open-metadata-dialog]");
+  if ((await settings.getAttribute("open")) === null) {
+    await settings.locator(":scope > summary").click();
+  }
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.locator("[data-metadata-dialog]")).toBeVisible();
+}
+
 test("E-5: 記事設定には担当分野だけを表示する", async ({ page }) => {
   await mockAdminApi(page, {
     email: "alice@example.com",
@@ -178,6 +192,62 @@ test("E-5: 記事設定には担当分野だけを表示する", async ({ page }
   await expect(settings).not.toHaveAttribute("open", "");
   await personalNotebook.locator("summary").click();
   await expect(personalNotebook).toHaveAttribute("open", "");
+});
+
+test("記事の詳細設定は必要なときだけポップアップで表示する", async ({
+  page,
+}) => {
+  await mockAdminApi(page);
+  await page.goto("./admin/editor/?new=1");
+
+  await expect(page.locator("[data-metadata-dialog]")).toBeHidden();
+  await expect(page.getByText("上級者向け")).toHaveCount(0);
+  await openMetadataDialog(page);
+  await expect(page.locator('[name="slug"]')).toBeVisible();
+  await expect(page.locator(".concept-id-advanced summary")).toHaveText(
+    "概念IDを確認・編集",
+  );
+  await page.locator("[data-close-metadata-dialog]").click();
+  await expect(page.locator("[data-metadata-dialog]")).toBeHidden();
+});
+
+test("記事タイトルを強調し、詳細設定の長い値を折り返す", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAdminApi(page);
+  await page.goto("./admin/editor/?new=1");
+  await openMetadataDialog(page);
+
+  const titleStyle = await page
+    .locator(".metadata-title input")
+    .evaluate((input) => {
+      const style = getComputedStyle(input);
+      const field = input.closest(".metadata-title");
+      return {
+        fontSize: Number.parseFloat(style.fontSize),
+        fontWeight: Number(style.fontWeight),
+        gridColumn: field ? getComputedStyle(field).gridColumn : "",
+      };
+    });
+  expect(titleStyle.fontSize).toBeGreaterThan(14);
+  expect(titleStyle.fontWeight).toBeGreaterThanOrEqual(600);
+  expect(titleStyle.gridColumn).toBe("1 / -1");
+
+  await page.locator(".concept-id-advanced summary").click();
+  await page
+    .locator('[name="conceptId"]')
+    .fill(`kanji.nature.${"x".repeat(150)}`);
+  const previewLayout = await page
+    .locator(".concept-id-preview")
+    .evaluate((preview) => ({
+      overflowWrap: getComputedStyle(preview).overflowWrap,
+      clientWidth: preview.clientWidth,
+      scrollWidth: preview.scrollWidth,
+    }));
+  expect(previewLayout.overflowWrap).toBe("anywhere");
+  expect(previewLayout.clientWidth).toBeGreaterThan(0);
+  expect(previewLayout.scrollWidth).toBeLessThanOrEqual(
+    previewLayout.clientWidth + 1,
+  );
 });
 
 test("削除は記事編集画面から申請し、申請中は公開・審査操作を止める", async ({
@@ -1097,6 +1167,7 @@ test("概念名を選ぶと内部IDが自動設定され、利用者はIDを覚�
   await page.goto("./admin/editor/?new=1");
 
   await page.locator('select[name="category"]').selectOption("group-theory");
+  await openMetadataDialog(page);
   const picker = page.locator("[data-concept-picker]");
   await expect(
     picker.locator('option[value="math.group-theory.group-definition"]'),
@@ -1120,6 +1191,7 @@ test("新規記事には概念IDを初期値として設定する", async ({ pag
     page.locator('[data-editor-workspace][data-editor-initialized="true"]'),
   ).toBeVisible();
 
+  await openMetadataDialog(page);
   const slug = page.locator('[name="slug"]');
   await expect(slug).toHaveValue(/^new-article-[a-z0-9-]+$/);
   const draftSlug = await slug.inputValue();
@@ -1141,8 +1213,9 @@ test("新しい概念を選ぶと記事と一緒に学習地図へ登録するID
 
   await page.locator('[name="subject"]').selectOption("mathematics");
   await page.locator('[name="category"]').selectOption("group-theory");
-  await page.locator('[name="slug"]').fill("group-center");
   await page.locator('[name="title"]').fill("群の中心");
+  await openMetadataDialog(page);
+  await page.locator('[name="slug"]').fill("group-center");
   await page.locator("[data-concept-picker]").selectOption("__new_concept__");
 
   await expect(page.locator('[name="conceptId"]')).toHaveValue(
@@ -1164,6 +1237,7 @@ test("フィードバック済みは公開審査の承認前に状態選択で�
   await mockAdminApi(page);
   await page.goto("./admin/editor/?new=1");
 
+  await openMetadataDialog(page);
   const status = page.locator('[name="status"]');
   await expect(status).toHaveValue("draft");
   await expect(status.locator('option[value="approved"]')).toHaveAttribute(
@@ -2114,6 +2188,392 @@ test("インライン数式・表示数式を本文と別窓へ挿入できる",
   await popup.locator('[data-insert-math="display"]').click();
   await expect(popupBody).toHaveValue("別窓本文$ $\n$$\n\\boxed{ }\n$$\n");
   await popup.close();
+});
+
+test("漢字記事を見出し単位で編集し、縦書き・点字を自動保存できる", async ({
+  page,
+}) => {
+  const existingBody = [
+    "## 岩石・砂",
+    "",
+    "### いわ",
+    "",
+    "#### 【一字】",
+    "",
+    "| 岩 | いわ |  |",
+    "| --- | --- | --- |",
+    "| 巌 | いわお |",
+    "| 嵒 |",
+    "",
+    "#### 【熟語】",
+    "",
+    "岩石・砂岩",
+    "",
+    "---",
+    "",
+    "### いし",
+    "",
+    "#### 【一字】",
+    "",
+    "| 石 | いし |",
+    "| --- | --- |",
+    "| 礫 | こいし | つぶて |",
+    "",
+    "#### 【熟語】",
+    "",
+    "石英・岩石",
+    "",
+    "---",
+    "",
+    "### すな",
+    "",
+    "#### 【一字】",
+    "",
+    "| 砂 | すな |",
+    "| --- | --- |",
+    "| 沙 | いさご |",
+    "",
+    "#### 【熟語】",
+    "",
+    "砂利・砂岩",
+    "",
+    "---",
+    "",
+    "©2024 Atlasez",
+  ].join("\n");
+  const kanjiDocument = {
+    ...documentItem,
+    subject: "kanji",
+    category: "nature",
+    slug: "rocks-sand",
+    title: "岩石・砂",
+    summary: "岩石・砂に関する漢字",
+    concept_id: "kanji.nature.rocks-sand",
+    body: existingBody,
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kanji"], isManager: true },
+    kanjiDocument,
+  );
+  const savedBodies: string[] = [];
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    if (typeof payload.body === "string") savedBodies.push(payload.body);
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
+  await page.locator("details.writing-tools > summary").click();
+
+  const body = page.locator("[data-body]");
+  const openButton = page.getByRole("button", {
+    name: "漢字・古文／漢文・点字",
+  });
+  await expect(openButton).toBeVisible();
+  await openButton.click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await expect(dialog).toBeVisible();
+
+  await dialog.locator("[data-scan-kanji-sections]").click();
+  await dialog.locator("[data-kanji-existing-section]").selectOption({
+    label: "### すな",
+  });
+  await dialog.locator("[data-load-kanji-section]").click();
+  await expect(dialog.locator("[data-kanji-section-heading]")).toHaveValue(
+    "すな",
+  );
+  await dialog
+    .locator("[data-kanji-single-entries]")
+    .fill("砂 | すな\n沙 | いさご\n漠 | すなはら");
+  await dialog.locator("[data-kanji-compound-entries]").fill("砂利・砂岩");
+  await expect(dialog.locator("[data-insert-japanese-article]")).toHaveText(
+    "選択した見出しを置き換える",
+  );
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(
+    /## 岩石・砂[\s\S]*### いわ[\s\S]*### いし[\s\S]*### すな[\s\S]*#### 【熟語】[\s\S]*砂利・砂岩[\s\S]*©2024 Atlasez/,
+  );
+  await expect(
+    page.locator("[data-japanese-authoring-inline-status]"),
+  ).toContainText("本文へ挿入しました");
+  await expect(page.locator("[data-preview]")).toContainText("砂利・砂岩");
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  const verticalWorkspace = dialog.locator(".japanese-vertical-workspace");
+  const desktopTracks = await verticalWorkspace.evaluate(
+    (element) =>
+      getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  );
+  expect(desktopTracks).toBe(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileTracks = await verticalWorkspace.evaluate(
+    (element) =>
+      getComputedStyle(element).gridTemplateColumns.split(" ").length,
+  );
+  expect(mobileTracks).toBe(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await dialog
+    .locator("[data-vertical-source]")
+    .fill("昔（むかし）の話。竹取の翁ありけり。");
+  await expect(dialog.locator("[data-vertical-preview]")).toContainText(
+    "昔（むかし）の話。",
+  );
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(
+    /### 本文\n\n昔（むかし）の話。竹取の翁ありけり。/,
+  );
+  await expect(body).not.toHaveValue(/:::vertical|｜昔《むかし》/);
+  await expect(page.locator("[data-preview]")).toContainText(
+    "昔（むかし）の話。",
+  );
+  await expect(page.locator("[data-preview] ruby")).toHaveCount(0);
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="braille"]').click();
+  await dialog.locator("[data-braille-kana-source]").fill("あ");
+  await expect(dialog.locator("[data-braille-kana-preview]")).toHaveText("⠁");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(/⠁/);
+
+  await openButton.click();
+  await dialog.locator('[data-japanese-tool-tab="braille"]').click();
+  await dialog.locator('[data-braille-mode="direct"]').click();
+  const dotGrid = dialog.locator(".japanese-dot-buttons");
+  const gridTracks = await dotGrid.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      columns: style.gridTemplateColumns.split(" ").length,
+      rows: style.gridTemplateRows.split(" ").length,
+    };
+  });
+  expect(gridTracks).toEqual({ columns: 2, rows: 3 });
+  const directSource = dialog.locator("[data-braille-direct-source]");
+  await directSource.focus();
+  await page.keyboard.down("f");
+  await page.keyboard.down("d");
+  await page.keyboard.up("f");
+  await page.keyboard.up("d");
+  await expect(directSource).toHaveValue("⠃");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(body).toHaveValue(/⠃/);
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("⠃");
+  expect(savedBodies.at(-1)).toContain("## 岩石・砂");
+  expect(savedBodies.at(-1)).toContain("### いし");
+  expect(savedBodies.at(-1)).toContain("砂利・砂岩");
+  expect(savedBodies.at(-1)).toContain("⠃");
+});
+
+test("現在公開中の漢字記事形式を原稿上で部分編集し、複数読みの順序を保存できる", async ({
+  page,
+}) => {
+  const existingBody = [
+    "## いわ",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 岩 | いわ |",
+    "| 巌 | いわお |",
+    "",
+    "## いし",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 石 | いし |",
+    "| 礫 | こいし、つぶて |",
+    "",
+    "## すな",
+    "",
+    "### 〖一字〗",
+    "",
+    "| 漢字 | 読み |",
+    "| --- | --- |",
+    "| 砂 | すな、いさご |",
+    "",
+    "## 参考文献",
+    "",
+    "記事末尾を保持する。",
+  ].join("\n");
+  const kanjiDocument = {
+    ...documentItem,
+    subject: "kanji",
+    category: "nature",
+    slug: "rocks-sand",
+    title: "岩石・砂",
+    summary: "岩石・砂に関する漢字",
+    concept_id: "kanji.nature.rocks-sand",
+    body: existingBody,
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kanji"], isManager: true },
+    kanjiDocument,
+  );
+  let savedBody = "";
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    savedBody = payload.body ?? "";
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
+  await page.locator("details.writing-tools > summary").click();
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await dialog.locator("[data-scan-kanji-sections]").click();
+  await dialog.locator("[data-kanji-existing-section]").selectOption({
+    label: "## いし",
+  });
+  await dialog.locator("[data-load-kanji-section]").click();
+
+  const entries = dialog.locator("[data-kanji-single-entries]");
+  await entries.fill("石 | いし\n礫 | こいし | つぶて\n磊 | ライ");
+  await entries.evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement;
+    const position = textarea.value.indexOf("磊");
+    textarea.setSelectionRange(position, position);
+    textarea.dispatchEvent(new Event("select", { bubbles: true }));
+  });
+  await dialog.locator('[data-move-kanji-entry="up"]').click();
+  await expect(entries).toHaveValue(
+    "石 | いし\n磊 | ライ\n礫 | こいし | つぶて",
+  );
+  await expect(dialog.locator("[data-kanji-source-preview]")).toContainText(
+    "| 礫 | こいし、つぶて |",
+  );
+
+  await dialog.locator("[data-insert-japanese-article]").click();
+  const body = page.locator("[data-body]");
+  await expect(body).toHaveValue(
+    /## いわ[\s\S]*## いし[\s\S]*## すな[\s\S]*記事末尾を保持する。/,
+  );
+  await expect.poll(() => savedBody).toContain("## いわ");
+  expect(savedBody).toContain("## すな");
+  expect(savedBody).toContain("### 〖一字〗");
+  expect(savedBody).toContain("記事末尾を保持する。");
+  expect(savedBody.indexOf("磊")).toBeLessThan(savedBody.indexOf("礫"));
+});
+
+test("古文・漢文の標準構成を縦書きで確認し、通常Markdownとして保存できる", async ({
+  page,
+}) => {
+  const kobunDocument = {
+    ...documentItem,
+    subject: "kobun",
+    category: "classical-literature",
+    slug: "kaguyahime-childhood",
+    title: "かぐや姫の生い立ち",
+    summary: "古文本文と解説",
+    concept_id: "kobun.classical-literature.kaguyahime-childhood",
+    body: "## 2.1.1 かぐや姫の生い立ち#1\n\n### 本文\n\n今は昔。",
+  };
+  await mockAdminApi(
+    page,
+    { email: "alice@example.com", subjects: ["kobun"], isManager: true },
+    kobunDocument,
+  );
+  const savedBodies: string[] = [];
+  await page.route("**/api/admin/editor/documents/doc-1", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const payload = route.request().postDataJSON() as { body?: string };
+    if (typeof payload.body === "string") savedBodies.push(payload.body);
+    await route.fulfill({
+      json: { ok: true, updatedAt: "2026-12-01T00:00:00.000Z" },
+    });
+  });
+
+  await page.goto("./admin/editor/?document=doc-1");
+  await page.locator("details.writing-tools > summary").click();
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  const dialog = page.getByRole("dialog", { name: "日本語記事の作成・編集" });
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  await dialog
+    .locator("[data-vertical-source]")
+    .fill("今は昔。竹取の翁ありけり。");
+  await dialog.locator("[data-kobun-article-sections] summary").click();
+  await dialog
+    .locator(
+      '[data-kobun-article-sections] [data-vertical-section="translation"]',
+    )
+    .fill("昔のことだが、竹取の翁がいた。");
+  await dialog
+    .locator(
+      '[data-kobun-article-sections] [data-vertical-section="wordBreakdown"]',
+    )
+    .fill("翁：名詞。あり：ラ変動詞。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="gloss"]')
+    .fill("翁：竹取を生業とする人。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="grammar"]')
+    .fill("けり：過去の助動詞。");
+  await dialog
+    .locator('[data-kobun-article-sections] [data-vertical-section="analysis"]')
+    .fill("竹取物語の冒頭である。");
+  await expect(dialog.locator("[data-vertical-preview]")).toContainText(
+    "今は昔。竹取の翁ありけり。",
+  );
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect(page.locator("[data-preview]")).toContainText("訳例");
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("### 読解");
+  expect(savedBodies.at(-1)).toContain("### 品詞分解");
+  expect(savedBodies.at(-1)).toContain("### 文法");
+  expect(savedBodies.at(-1)).not.toContain(":::vertical");
+  expect(savedBodies.at(-1)).not.toContain("｜今は昔《");
+
+  await page.getByRole("button", { name: "漢字・古文／漢文・点字" }).click();
+  await dialog.locator('[data-japanese-tool-tab="vertical"]').click();
+  await dialog.locator("[data-vertical-kind]").selectOption("kanbun");
+  await expect(dialog.locator("[data-vertical-source-label]")).toHaveText(
+    "原文",
+  );
+  await dialog.locator("[data-vertical-source]").fill("子曰。不亦説乎。");
+  await dialog.locator("[data-vertical-source]").evaluate((element) => {
+    const textarea = element as HTMLTextAreaElement;
+    const position = textarea.value.indexOf("説");
+    textarea.setSelectionRange(position, position);
+  });
+  await dialog.locator('[data-vertical-mark="レ"]').click();
+  await dialog.locator("[data-kanbun-article-sections] summary").click();
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="kundoku"]')
+    .fill("子曰く、亦た説ばしからずや。");
+  await dialog
+    .locator(
+      '[data-kanbun-article-sections] [data-vertical-section="translation"]',
+    )
+    .fill("先生はおっしゃった。なんと楽しいことではないか。");
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="gloss"]')
+    .fill("説：よろこぶ。亦：なんと。");
+  await dialog
+    .locator('[data-kanbun-article-sections] [data-vertical-section="grammar"]')
+    .fill("不亦……乎：詠嘆を表す。");
+  await dialog
+    .locator(
+      '[data-kanbun-article-sections] [data-vertical-section="analysis"]',
+    )
+    .fill("学びの喜びを述べている。");
+  await dialog.locator("[data-insert-japanese-article]").click();
+  await expect.poll(() => savedBodies.at(-1) ?? "").toContain("### 原文");
+  expect(savedBodies.at(-1)).toContain("### 書き下し文");
+  expect(savedBodies.at(-1)).toContain("### 現代語訳");
+  expect(savedBodies.at(-1)).toContain("### 語句");
+  expect(savedBodies.at(-1)).toContain("### 句法");
+  expect(savedBodies.at(-1)).toContain("### 読解");
+  expect(savedBodies.at(-1)).not.toContain(":::vertical");
+  expect(savedBodies.at(-1)).not.toContain("<ruby>");
 });
 
 test("LaTeXコマンド補完と入力補助を使える", async ({ page }) => {
@@ -3807,11 +4267,13 @@ test("IM-2: uploadから保存・参照解除・asset削除まで一連で成功
   await page.goto("./admin/editor/?new=1");
   await page.locator('[name="title"]').fill("画像フローのテスト");
   await page.locator('[name="summary"]').fill("画像の一連操作を確認します。");
+  await openMetadataDialog(page);
   await page.locator('[name="slug"]').fill("image-flow-test");
   await page.locator(".concept-id-advanced summary").click();
   await page
     .locator('[name="conceptId"]')
     .fill("math.group-theory.image-flow-test");
+  await page.locator("[data-close-metadata-dialog]").click();
   await page.locator("[data-body]").fill("## 画像");
 
   await page.locator('[data-pane-tab="media"]').click();

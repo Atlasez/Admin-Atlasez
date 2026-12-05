@@ -2961,6 +2961,99 @@ describe("admin worker editor APIs", () => {
     expect(documentQueries[0]).not.toContain("d.subject IN");
   });
 
+  it("loads review assignments only when the article list requests review mode", async () => {
+    const queries: string[] = [];
+    class ReviewAssignmentStatement extends EmptyStatement {
+      async all<T>() {
+        queries.push(this.query);
+        if (this.query.includes("SELECT subject FROM report_admin_permissions"))
+          return { results: [{ subject: "*" }] as T[] };
+        if (
+          this.query.includes(
+            "SELECT role, subject FROM editorial_workflow_roles",
+          )
+        )
+          return { results: [] as T[] };
+        if (this.query.includes("SELECT d.id, d.creator_kind"))
+          return {
+            results: [
+              {
+                id: "review-doc",
+                subject: "physics",
+                category: "mechanics",
+                title: "査読担当の表示確認",
+                updated_at: "2026-09-10T00:00:00.000Z",
+              },
+            ] as T[],
+          };
+        if (this.query.includes("FROM editorial_feedback_task_links"))
+          return {
+            results: [
+              {
+                document_id: "review-doc",
+                reviewer_email: "reviewer@example.test",
+              },
+            ] as T[],
+          };
+        return { results: [] as T[] };
+      }
+    }
+    const env = {
+      ...emptyEnv,
+      ADMIN_AUTH_MODE: "cloudflare-access",
+      REPORTS: {
+        ...emptyEnv.REPORTS,
+        prepare: (query: string) => new ReviewAssignmentStatement(query),
+      },
+    };
+    const fetchList = async (query = "") =>
+      worker.fetch(
+        new Request(`http://localhost/api/admin/editor/documents${query}`, {
+          headers: {
+            "Cf-Access-Authenticated-User-Email": "Ukyoukay0@gmail.com",
+          },
+        }),
+        env as never,
+      );
+
+    const ordinaryResponse = await fetchList();
+    expect(ordinaryResponse.status).toBe(200);
+    const ordinaryPayload = (await ordinaryResponse.json()) as {
+      documents: Array<Record<string, unknown>>;
+    };
+    expect(ordinaryPayload.documents[0]?.reviewer_email).toBeNull();
+    expect(
+      queries.some((query) =>
+        query.includes("FROM editorial_feedback_task_links"),
+      ),
+    ).toBe(false);
+    const ordinaryDocumentQuery = queries.find((query) =>
+      query.includes("SELECT d.id, d.creator_kind"),
+    );
+    expect(ordinaryDocumentQuery).toContain("JOIN editorial_member_profiles");
+    expect(ordinaryDocumentQuery).toContain(
+      "substr(cp.avatar_url, 1, 5)='data:' THEN ''",
+    );
+    expect(ordinaryDocumentQuery).toContain(
+      "substr(up.avatar_url, 1, 5)='data:' THEN ''",
+    );
+
+    queries.length = 0;
+    const reviewResponse = await fetchList("?includeReviewAssignments=1");
+    expect(reviewResponse.status).toBe(200);
+    const reviewPayload = (await reviewResponse.json()) as {
+      documents: Array<Record<string, unknown>>;
+    };
+    expect(reviewPayload.documents[0]?.reviewer_email).toBe(
+      "reviewer@example.test",
+    );
+    expect(
+      queries.some((query) =>
+        query.includes("FROM editorial_feedback_task_links"),
+      ),
+    ).toBe(true);
+  });
+
   it("bounds collaboration presence lookups for large article lists", async () => {
     const presenceRequests: string[] = [];
     const documents = Array.from({ length: 20 }, (_, index) => ({

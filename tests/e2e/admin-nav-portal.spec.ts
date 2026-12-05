@@ -362,6 +362,518 @@ test("Developer画面からXAIサイトとポータル案を開ける", async ({
   ).toHaveAttribute("href", "/admin/ui-review-prototype/");
 });
 
+test("運営HomeプロトタイプはURLから開き、他ページからリンクしない", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+  await page.goto("admin/developer/?mode=developer");
+  await expect(page.locator('a[href="/admin/home-prototype/"]')).toHaveCount(0);
+  await page.goto("admin/home-prototype/");
+
+  const prototype = page.locator("[data-admin-home-prototype]");
+  await expect(prototype).toBeVisible();
+  await expect(
+    prototype.getByRole("heading", { name: "運営ホーム", level: 1 }),
+  ).toBeVisible();
+  await expect(
+    prototype.getByText("今日の対応と、よく使う運営機能をまとめています。"),
+  ).toHaveCount(0);
+  await expect(prototype.getByText("表示内容はサンプルです。")).toBeVisible();
+  const sharedNavigation = page.locator("[data-admin-nav]");
+  await expect(sharedNavigation).toHaveAttribute(
+    "data-admin-nav-layout",
+    "workspace-home",
+  );
+  await expect(sharedNavigation.locator("[data-admin-command]")).toBeVisible();
+  await expect(
+    sharedNavigation.locator("[data-admin-notifications]"),
+  ).toBeVisible();
+  await expect(
+    sharedNavigation.locator("[data-admin-account-profile]"),
+  ).toHaveAttribute("href", "/admin/member-profile/");
+
+  const sidebarToggle = prototype.locator("[data-home-sidebar-toggle]");
+  await expect(sidebarToggle).toHaveAttribute("aria-expanded", "true");
+  await sidebarToggle.click();
+  await expect(prototype).toHaveClass(/is-sidebar-collapsed/);
+  await expect(sidebarToggle).toHaveAttribute(
+    "aria-label",
+    "ナビゲーションを展開する",
+  );
+  await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .poll(() =>
+      prototype.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--home-nav-width").trim(),
+      ),
+    )
+    .toBe("68px");
+  await page.reload();
+  await expect(prototype).toHaveClass(/is-sidebar-collapsed/);
+  await sidebarToggle.click();
+  await expect(prototype).not.toHaveClass(/is-sidebar-collapsed/);
+
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#admin-command-dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#admin-command-dialog")).toBeHidden();
+
+  const verticalNavigation = prototype.getByRole("navigation", {
+    name: "ページ",
+  });
+  await expect(
+    verticalNavigation.getByRole("link", { name: "ホーム" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveAttribute("href", "/admin/articles/");
+  const navigationSearch = prototype.getByRole("searchbox", {
+    name: "ページ一覧を絞り込む",
+  });
+  await navigationSearch.fill("同時作業会");
+  await expect(
+    verticalNavigation.getByRole("link", { name: "同時作業会" }),
+  ).toHaveCount(1);
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await navigationSearch.fill("");
+  await expect(
+    page.locator('[data-admin-nav] a[href="/admin/home-prototype/"]'),
+  ).toHaveCount(0);
+
+  const responseRows = prototype.locator(".home-response-row:visible");
+  const responseCount = prototype.locator("[data-home-response-count]");
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await prototype.getByRole("button", { name: "すべて" }).click();
+  await expect(responseRows).toHaveCount(15);
+  await expect(responseCount).toHaveText("15件を表示 / 15件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  const projectFilter = prototype.getByRole("combobox", {
+    name: "プロジェクトで絞り込む",
+  });
+  await projectFilter.selectOption("seminar-platform");
+  await expect(responseRows).toHaveCount(3);
+  await expect(responseCount).toHaveText("3件を表示 / 15件");
+  const responseSearch = prototype.getByRole("searchbox", {
+    name: "今日の対応を検索",
+  });
+  await responseSearch.fill("次回ゼミ資料を更新");
+  await expect(responseRows).toHaveCount(1);
+  await expect(responseRows.first()).toContainText("次回ゼミ資料を更新");
+  await responseSearch.fill("");
+  await projectFilter.selectOption("");
+  await expect(responseRows).toHaveCount(15);
+  await prototype.getByRole("button", { name: "自分の担当" }).click();
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
+  await expect(
+    prototype.getByRole("button", { name: "自分の担当" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await prototype.getByRole("button", { name: "期限超過" }).click();
+  await expect(responseRows).toHaveCount(1);
+  await expect(responseRows.first()).toContainText(
+    "運営参加応募への返信を確認",
+  );
+  await prototype.getByRole("button", { name: "確認待ち" }).click();
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
+  await prototype.getByRole("button", { name: "すべて" }).click();
+
+  const secondarySection = prototype.locator(".home-secondary-section");
+  const recentActivityPanel = prototype.locator(
+    '[data-home-widget="activity"]',
+  );
+  await expect(secondarySection).toBeVisible();
+  await expect(secondarySection).not.toHaveAttribute("open", "");
+  await expect(recentActivityPanel).toBeHidden();
+  await secondarySection.locator("summary").click();
+  await expect(secondarySection).toHaveAttribute("open", "");
+  await expect(recentActivityPanel).toBeVisible();
+  await expect(
+    prototype.locator('[data-home-widget="projects"]'),
+  ).toBeVisible();
+  await secondarySection.locator("summary").click();
+  await expect(recentActivityPanel).toBeHidden();
+
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const customizer = page.getByRole("dialog", {
+    name: "表示設定",
+  });
+  await expect(customizer).toBeVisible();
+  const activityToggle = customizer.getByRole("checkbox", {
+    name: "最近の動き",
+  });
+  await activityToggle.uncheck();
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).toHaveAttribute("data-home-custom-hidden", "");
+  await customizer.getByRole("button", { name: "次の予定を上へ" }).click();
+  await expect
+    .poll(() =>
+      prototype
+        .locator('[data-home-widget="calendar"]')
+        .evaluate((element) => getComputedStyle(element).order),
+    )
+    .toBe("0");
+  await customizer.getByRole("button", { name: "閉じる", exact: true }).click();
+  await page.reload();
+  await expect(prototype.locator('[data-home-widget="calendar"]')).toHaveCSS(
+    "order",
+    "0",
+  );
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).toHaveAttribute("data-home-custom-hidden", "");
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const resetDialog = page.getByRole("dialog", {
+    name: "表示設定",
+  });
+  await resetDialog.getByRole("button", { name: "初期状態に戻す" }).click();
+  await expect(prototype.locator('[data-home-widget="calendar"]')).toHaveCSS(
+    "order",
+    "1",
+  );
+  await expect(
+    prototype.locator('[data-home-widget="activity"]'),
+  ).not.toHaveAttribute("data-home-custom-hidden", "");
+  await resetDialog
+    .getByRole("button", { name: "閉じる", exact: true })
+    .click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(sidebarToggle).toBeHidden();
+  await prototype.getByRole("button", { name: "ナビゲーションを開く" }).click();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      })),
+    )
+    .toEqual({ scrollWidth: 390, viewportWidth: 390 });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await verticalNavigation
+    .getByRole("link", { name: "メンバー用サイト" })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/portal\/$/);
+  await expect(sharedNavigation).not.toHaveAttribute(
+    "data-admin-nav-layout",
+    "workspace-home",
+  );
+  await expect(sharedNavigation.locator("#admin-primary-nav")).toBeVisible();
+});
+
+test("運営Homeの分野・プロジェクト・タスクを階層でたどれる", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+  const apiWrites: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.startsWith("/api/admin/") &&
+      !["GET", "HEAD"].includes(request.method())
+    ) {
+      apiWrites.push(`${request.method()} ${url.pathname}`);
+    }
+  });
+
+  await page.goto("admin/home-prototype/");
+  const prototype = page.locator("[data-admin-home-prototype]");
+  const explorer = prototype.locator("[data-home-hierarchy]");
+  await expect(explorer).toBeVisible();
+
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await expect(
+    explorer.getByRole("navigation", { name: "ホーム内の階層" }),
+  ).toContainText("学び・コンテンツ");
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(
+    explorer.getByRole("button", { name: /線形代数の基礎/ }),
+  ).toBeVisible();
+  await explorer
+    .getByRole("group", { name: "タスクを絞り込む" })
+    .getByRole("button", { name: "期限超過" })
+    .click();
+  await expect(explorer.locator(".home-hierarchy-record")).toHaveCount(1);
+  await expect(explorer.locator(".home-hierarchy-record")).toContainText(
+    "運営参加応募への返信を確認",
+  );
+  await explorer.getByRole("button", { name: "すべて" }).click();
+  await explorer.getByRole("button", { name: /線形代数の基礎/ }).click();
+
+  await expect(
+    explorer.getByRole("heading", {
+      level: 3,
+      name: "「線形代数の基礎」の最終レビュー",
+    }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /#area=learning-content&project=atlas&tab=tasks&type=task&item=atlas-linear-review$/,
+  );
+  await expect(
+    explorer.getByRole("link", { name: /関連する管理ページを開く/ }),
+  ).toHaveAttribute("href", "/admin/articles/");
+  expect(apiWrites).toEqual([]);
+
+  await page.goBack();
+  await expect(explorer.getByRole("tab", { name: "タスク" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    explorer.getByRole("button", { name: /線形代数の基礎/ }),
+  ).toBeVisible();
+});
+
+test("Homeの各タブ内をジャンルごとに開閉し、タブ移動後も状態を保つ", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+  const explorer = page.locator("[data-home-hierarchy]");
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(3);
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(2);
+  const articleGroup = explorer.locator(
+    'details[data-home-group-key="tasks:atlas:記事制作"]',
+  );
+  const articleRecord = articleGroup
+    .locator(".home-hierarchy-record")
+    .filter({ hasText: "線形代数の基礎" });
+  await expect(articleGroup).toHaveAttribute("open", "");
+  await expect(articleRecord).toBeVisible();
+  await articleGroup.locator("summary").click();
+  await expect(articleGroup).not.toHaveAttribute("open", "");
+  await expect(articleRecord).toBeHidden();
+
+  await explorer.getByRole("tab", { name: "予定" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(1);
+  await explorer.getByRole("tab", { name: "タスク" }).click();
+  await expect(articleGroup).not.toHaveAttribute("open", "");
+  await expect(articleRecord).toBeHidden();
+  await articleGroup.locator("summary").click();
+  await expect(articleRecord).toBeVisible();
+
+  await explorer.getByRole("tab", { name: "メンバー" }).click();
+  await expect(explorer.locator("details.home-hierarchy-group")).toHaveCount(2);
+});
+
+test("運営Homeの検索と予定詳細は階層をまたいで開ける", async ({ page }) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: true,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto(
+    "admin/home-prototype/#area=community-events&project=thinking-cafe&tab=events&type=event&item=cafe-talk",
+  );
+  const explorer = page.locator("[data-home-hierarchy]");
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "考えるカフェ・対話会" }),
+  ).toBeVisible();
+  await expect(
+    explorer.getByRole("link", { name: "カレンダーを開く" }),
+  ).toHaveAttribute("href", "/admin/calendar/?project=thinking-cafe");
+
+  const search = explorer.getByRole("searchbox", {
+    name: "分野・プロジェクト・タスク・予定を検索",
+  });
+  await search.fill("次回ゼミ資料");
+  await explorer.getByRole("button", { name: /次回ゼミ資料を更新/ }).click();
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "次回ゼミ資料を更新" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /#area=learning-content&project=seminar-platform&tab=tasks&type=task&item=seminar-materials$/,
+  );
+  await page.reload();
+  await expect(
+    explorer.getByRole("heading", { level: 3, name: "次回ゼミ資料を更新" }),
+  ).toBeVisible();
+});
+
+test("Homeの管理トップリンクはプロジェクト担当権限に合わせる", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  let managerProjects: string[] = [];
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "alice@example.com",
+        isManager: false,
+        managerProjects,
+        canAccessAdmin: true,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+  const explorer = page.locator("[data-home-hierarchy]");
+  await explorer.getByRole("button", { name: /学び・コンテンツ/ }).click();
+  await explorer
+    .getByRole("button", { name: /学習サイト「アトラス」/ })
+    .click();
+  await explorer.getByRole("tab", { name: "関連ページ" }).click();
+  await expect
+    .poll(() => explorer.evaluate((element) => element.dataset.homeIsManager))
+    .toBe("false");
+  await expect
+    .poll(() =>
+      explorer.evaluate((element) => element.dataset.homeManagerProjects),
+    )
+    .toBe("[]");
+  await expect(explorer.getByRole("link", { name: "管理トップ" })).toHaveCount(
+    0,
+  );
+  await expect(
+    explorer.getByRole("link", { name: "タスク管理" }),
+  ).toHaveAttribute("href", "/admin/operations/?project=atlas");
+
+  managerProjects = ["atlas"];
+  await page.reload();
+  await expect(
+    explorer.getByRole("link", { name: "管理トップ" }),
+  ).toHaveAttribute("href", "/admin/manage/?project=atlas");
+});
+
+test("運営Homeは管理権限のないメンバーにも開き、運営専用リンクを表示しない", async ({
+  page,
+}) => {
+  await mockAdminShell(page);
+  await page.route("**/api/admin/auth-status", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        email: "member@example.com",
+        isManager: false,
+        canAccessAdmin: false,
+      }),
+    });
+  });
+
+  await page.goto("admin/home-prototype/");
+
+  const prototype = page.locator("[data-admin-home-prototype]");
+  const verticalNavigation = prototype.getByRole("navigation", {
+    name: "ページ",
+  });
+  await expect(
+    prototype.getByRole("heading", { name: "ホーム", level: 1 }),
+  ).toBeVisible();
+  await expect(prototype.locator("[data-home-hierarchy]")).toBeHidden();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "自分の担当タスク" }),
+  ).toBeVisible();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await expect(prototype.locator("[data-admin-content]")).toHaveCount(5);
+  await expect(prototype.locator("[data-admin-content]").first()).toBeHidden();
+  const memberDashboard = prototype.locator("[data-home-member-dashboard]");
+  await expect(memberDashboard).toBeVisible();
+  const secondarySection = prototype.locator(".home-secondary-section");
+  await expect(secondarySection).toBeHidden();
+  await expect(
+    memberDashboard.getByText("メンバーページの紹介文を確認"),
+  ).toBeVisible();
+  await expect(memberDashboard.getByText("記事レビュー会")).toBeVisible();
+
+  await prototype.getByRole("button", { name: "カスタマイズ" }).click();
+  const customizer = page.getByRole("dialog", {
+    name: "表示設定",
+  });
+  await customizer
+    .getByRole("checkbox", { name: "今日の予定とタスク" })
+    .uncheck();
+  await expect(memberDashboard).toBeHidden();
+  await customizer
+    .getByRole("checkbox", { name: "今日の予定とタスク" })
+    .check();
+  await expect(memberDashboard).toBeVisible();
+  await customizer.getByRole("checkbox", { name: "運営状況" }).check();
+  await expect(prototype.locator(".home-summary")).toBeHidden();
+  const activityToggle = customizer.getByRole("checkbox", {
+    name: "最近の動き",
+  });
+  await activityToggle.uncheck();
+  await activityToggle.check();
+  await expect(secondarySection).toBeHidden();
+  await expect(
+    verticalNavigation.getByRole("link", { name: "編集・フィードバック" }),
+  ).toHaveCount(0);
+  await customizer.getByRole("button", { name: "閉じる", exact: true }).click();
+
+  await expect(
+    verticalNavigation.getByRole("link", { name: "プロフィール承認" }),
+  ).toHaveCount(0);
+});
+
 test("通知panelをtoggle・外側・Escape・閉じるボタンで操作できる", async ({
   page,
 }) => {

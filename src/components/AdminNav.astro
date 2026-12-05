@@ -5,15 +5,35 @@ import SettingsMenu from "./SettingsMenu.astro";
 interface Props {
   current?: string;
   site?: AdminNavSite;
+  workspaceHome?: boolean;
 }
-const { current: requestedCurrent, site: requestedSite } = Astro.props;
+const {
+  current: requestedCurrent,
+  site: requestedSite,
+  workspaceHome = false,
+} = Astro.props;
 const normalizedPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 const route = resolveAdminNavRoute(normalizedPath, Astro.url.searchParams.get("project"));
-const current = requestedCurrent ?? route.current;
-const site = requestedSite ?? route.site;
+const current = requestedCurrent ?? (workspaceHome ? "home-prototype" : route.current);
+const site = requestedSite ?? (workspaceHome ? "atlas" : route.site);
 const projectSlug = route.slug;
-const homePath = site === route.site ? route.home : resolveAdminNavRoute("/admin/atlas", site === "semi-platform" ? "seminar-platform" : site === "student-council" ? "student-council-exchange" : site).home;
-const brandLabel = site === route.site ? route.label : ({ portal: "Atlasezメンバー用サイト", atlas: "学習サイト「アトラス」運営用サイト", "semi-platform": "ゼミプラットフォーム", "student-council": "日本生徒会協会", "thinking-cafe": "考えるカフェ", secretariat: "Atlasez運営事務局" } satisfies Record<AdminNavSite, string>)[site];
+const homePath = workspaceHome
+  ? "/admin/portal/"
+  : site === route.site
+    ? route.home
+    : resolveAdminNavRoute(
+        "/admin/atlas",
+        site === "semi-platform"
+          ? "seminar-platform"
+          : site === "student-council"
+            ? "student-council-exchange"
+            : site,
+      ).home;
+const brandLabel = workspaceHome
+  ? "運営ワークスペース"
+  : site === route.site
+    ? route.label
+    : ({ portal: "Atlasezメンバー用サイト", atlas: "学習サイト「アトラス」運営用サイト", "semi-platform": "ゼミプラットフォーム", "student-council": "日本生徒会協会", "thinking-cafe": "考えるカフェ", secretariat: "Atlasez運営事務局" } satisfies Record<AdminNavSite, string>)[site];
 const pageLabel = site === "atlas" && current === "operations"
   ? "タスク"
   : site === "atlas" && current === "calendar"
@@ -21,11 +41,19 @@ const pageLabel = site === "atlas" && current === "operations"
     : ADMIN_NAV_PAGE_LABELS[current] ?? current;
 const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platform", "student-council", "thinking-cafe", "secretariat"]);
 ---
-<header class="admin-nav" data-admin-nav data-current-site={site} data-current-slug={projectSlug} transition:persist="admin-nav">
+<header
+  class="admin-nav"
+  data-admin-nav
+  data-admin-nav-layout={workspaceHome ? "workspace-home" : undefined}
+  data-admin-profile-href={workspaceHome ? "/admin/member-profile/" : undefined}
+  data-current-site={site}
+  data-current-slug={projectSlug}
+  transition:persist="admin-nav"
+>
   <a class="admin-nav-brand-logo" href={homePath} aria-label={`${brandLabel}のトップへ戻る`}><img src="/images/atlasez-logo.png" alt="" width="34" height="34" /></a>
   <div class="admin-project-switcher" data-project-switcher data-current-site={site} data-current-slug={projectSlug}>
     <div class="admin-project-switcher-content">
-    <a class="admin-project-switcher-title" href={homePath} data-project-current-link data-admin-i18n data-admin-ja={brandLabel} data-admin-en={site === "portal" ? "Atlasez member site" : site === "secretariat" ? "Atlasez Secretariat" : site === "semi-platform" ? "Seminar platform" : site === "student-council" ? "Japan Student Council Association" : site === "thinking-cafe" ? "Thinking Cafe" : "Atlas learning site operations"}>{brandLabel}</a>
+    <a class="admin-project-switcher-title" href={homePath} data-project-current-link data-admin-i18n data-admin-ja={brandLabel} data-admin-en={workspaceHome ? "Atlasez admin workspace" : site === "portal" ? "Atlasez member site" : site === "secretariat" ? "Atlasez Secretariat" : site === "semi-platform" ? "Seminar platform" : site === "student-council" ? "Japan Student Council Association" : site === "thinking-cafe" ? "Thinking Cafe" : "Atlas learning site operations"}>{brandLabel}</a>
     </div>
   </div>
   <button type="button" class="admin-menu-toggle" data-admin-menu-toggle aria-label="メニュー" aria-expanded="false" aria-controls="admin-primary-nav"><span aria-hidden="true">☰</span><span>メニュー</span></button>
@@ -54,7 +82,7 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
     <SettingsMenu locale="ja" showGlass />
     <button type="button" class="admin-notifications" data-admin-notifications aria-expanded="false" aria-controls="admin-notification-panel" aria-haspopup="dialog" aria-label="通知を開く"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg><span data-admin-notification-count hidden>0</span></button>
     <div id="admin-notification-panel" class="admin-notification-panel" data-admin-notification-panel role="dialog" aria-labelledby="admin-notification-heading" hidden><div class="notification-panel-heading"><strong id="admin-notification-heading">通知</strong><button type="button" class="mark-all-read" data-mark-all-notifications-read>すべて既読</button><button type="button" data-close-notifications aria-label="通知を閉じる">×</button></div><p class="notification-panel-status" data-legacy-reminder-status role="status" hidden></p><p class="notification-panel-status" data-legacy-reminder-failed role="status" hidden>日時またはタイムゾーンが不正なリマインダーがあります。該当タスクを修正してください。他の通知は利用できます。</p><div data-admin-notification-list aria-live="polite"><span class="admin-notification-loading">通知を確認しています…</span></div><a class="notification-inbox-link" href="/admin/notifications/">通知一覧を見る <span aria-hidden="true">→</span></a></div>
-    <a class="admin-account-profile" data-admin-account-profile href={site === "portal" ? "/admin/member-profile/" : `/admin/workspace/?project=${projectSlug}`} aria-label={site === "portal" ? "プロフィールを開く" : "担当・自己紹介を開く"}>
+    <a class="admin-account-profile" data-admin-account-profile href={workspaceHome || site === "portal" ? "/admin/member-profile/" : `/admin/workspace/?project=${projectSlug}`} aria-label={workspaceHome || site === "portal" ? "プロフィールを開く" : "担当・自己紹介を開く"}>
       <span class="admin-account-avatar" data-admin-account-avatar aria-hidden="true"><img data-admin-account-image alt="" hidden /><span data-admin-account-fallback>A</span></span>
       <span class="admin-account-email" data-admin-account-email>アカウント</span>
     </a>
@@ -109,13 +137,35 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
     applyTheme(readPreferences().bg);
     applyLanguage(currentLanguage());
 
-    const readRouteState = () => resolveAdminNavRoute(
-      window.location.pathname,
-      new URLSearchParams(window.location.search).get('project'),
-    );
+    const readRouteState = () => {
+      const pathname = window.location.pathname;
+      const route = resolveAdminNavRoute(
+        pathname,
+        new URLSearchParams(window.location.search).get('project'),
+      );
+      if (pathname.replace(/\/$/, '') !== '/admin/home-prototype') return route;
+      return {
+        ...route,
+        site: 'atlas' as const,
+        slug: 'atlas',
+        current: 'home-prototype',
+        home: '/admin/portal/',
+        label: '運営ワークスペース',
+      };
+    };
     const syncRouteChrome = () => {
       const state = readRouteState();
       const nav = document.querySelector<HTMLElement>('[data-admin-nav]');
+      const isWorkspaceHome = window.location.pathname.replace(/\/$/, '') === '/admin/home-prototype';
+      if (nav) {
+        if (isWorkspaceHome) {
+          nav.dataset.adminNavLayout = 'workspace-home';
+          nav.dataset.adminProfileHref = '/admin/member-profile/';
+        } else {
+          delete nav.dataset.adminNavLayout;
+          delete nav.dataset.adminProfileHref;
+        }
+      }
       const primaryNav = document.querySelector<HTMLElement>('#admin-primary-nav');
       const menuToggle = document.querySelector<HTMLButtonElement>('[data-admin-menu-toggle]');
       const breadcrumbs = document.querySelector<HTMLElement>('[data-admin-breadcrumbs]');
@@ -143,7 +193,7 @@ const projectHome = new Set<NonNullable<Props["current"]>>(["atlas", "semi-platf
         link.dataset.adminSite = state.site;
         link.href = `/admin/${link.dataset.adminProjectLink}/?project=${encodeURIComponent(state.slug)}`;
       });
-      if (accountProfile) accountProfile.href = state.site === 'portal' ? '/admin/member-profile/' : `/admin/workspace/?project=${encodeURIComponent(state.slug)}`;
+      if (accountProfile) accountProfile.href = nav?.dataset.adminProfileHref ?? (state.site === 'portal' ? '/admin/member-profile/' : `/admin/workspace/?project=${encodeURIComponent(state.slug)}`);
       if (primaryNav) primaryNav.hidden = false;
       if (menuToggle) { menuToggle.hidden = false; menuToggle.setAttribute('aria-expanded', 'false'); }
       primaryNav?.classList.remove('is-open');

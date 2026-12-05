@@ -94,12 +94,16 @@ function runWorkflowScript(
   mode: "prepare" | "persist",
   directory: string,
   runId: string,
+  syncBranch?: string,
+  extraEnv: Record<string, string> = {},
 ) {
   const outputFile = join(temporaryDirectory!, `${mode}.output`);
   writeFileSync(outputFile, "");
   command("bash", [script, mode], directory, {
     GITHUB_OUTPUT: outputFile,
     GITHUB_RUN_ID: runId,
+    ...(syncBranch ? { SYNC_BRANCH: syncBranch } : {}),
+    ...extraEnv,
   });
   return readFileSync(outputFile, "utf8").trim();
 }
@@ -128,13 +132,17 @@ describe("Cloudflare deployment sync branch workflow", () => {
     const mainSha = git(seed, "rev-parse", "main");
     const branch = branchForRun("12345");
     prepareRunner(runner, remote);
-    expect(runWorkflowScript("prepare", runner, "12345")).toBe("");
+    const prepared = runWorkflowScript("prepare", runner, "12345");
+    expect(prepared).toContain(`branch=${branch}`);
+    expect(prepared).toContain("existing_branch=false");
     expect(git(runner, "branch", "--show-current")).toBe(branch);
     expect(readFileSync(join(runner, recordPath), "utf8")).toBe(
       '{"state":"stable"}\n',
     );
     writeFileSync(join(runner, recordPath), '{"state":"latest"}\n');
-    expect(runWorkflowScript("persist", runner, "12345")).toBe("updated=true");
+    expect(runWorkflowScript("persist", runner, "12345")).toContain(
+      "updated=true",
+    );
 
     const syncSha = remoteSyncSha(remote, branch);
     expect(syncSha).toBe(git(runner, "rev-parse", "HEAD"));
@@ -147,8 +155,12 @@ describe("Cloudflare deployment sync branch workflow", () => {
   it("skips the branch push when the audit record is unchanged", () => {
     const { remote, runner } = initializeRepositories();
     prepareRunner(runner, remote);
-    expect(runWorkflowScript("prepare", runner, "67890")).toBe("");
-    expect(runWorkflowScript("persist", runner, "67890")).toBe("updated=false");
+    expect(runWorkflowScript("prepare", runner, "67890")).toContain(
+      "existing_branch=false",
+    );
+    expect(runWorkflowScript("persist", runner, "67890")).toContain(
+      "updated=false",
+    );
     expect(
       spawnSync("git", [
         "--git-dir",
@@ -158,5 +170,86 @@ describe("Cloudflare deployment sync branch workflow", () => {
         `refs/heads/${branchForRun("67890")}`,
       ]).status,
     ).not.toBe(0);
+  });
+
+  it("refreshes a single open audit branch from current main and pushes the new snapshot", () => {
+    const { remote, runner, seed } = initializeRepositories();
+    const branch = branchForRun("open-pr");
+
+    git(seed, "switch", "--create", branch);
+    commitFile(seed, recordPath, '{"state":"old-snapshot"}\n', "old snapshot");
+    git(seed, "push", "--set-upstream", "origin", "HEAD");
+    const previousBranchSha = remoteSyncSha(remote, branch);
+
+    git(seed, "switch", "main");
+    commitFile(
+      seed,
+      recordPath,
+      '{"state":"current-main"}\n',
+      "main audit change",
+    );
+    git(seed, "push", "origin", "main");
+
+    prepareRunner(runner, remote);
+    git(runner, "config", "--local", "user.name", "");
+    git(runner, "config", "--local", "user.email", "runner@ci.invalid");
+    const emptyGlobalGitConfig = join(
+      temporaryDirectory!,
+      "empty-global-gitconfig",
+    );
+    writeFileSync(emptyGlobalGitConfig, "");
+    const prepared = runWorkflowScript("prepare", runner, "99999", branch, {
+      GIT_CONFIG_GLOBAL: emptyGlobalGitConfig,
+      GIT_CONFIG_NOSYSTEM: "1",
+    });
+    expect(prepared).toContain(`branch=${branch}`);
+    expect(prepared).toContain("existing_branch=true");
+    expect(git(runner, "show", "-s", "--format=%an <%ae>", "HEAD")).toBe(
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+    );
+    expect(readFileSync(join(runner, recordPath), "utf8")).toBe(
+      '{"state":"current-main"}\n',
+    );
+
+    writeFileSync(join(runner, recordPath), '{"state":"latest-snapshot"}\n');
+    expect(runWorkflowScript("persist", runner, "99999", branch)).toContain(
+      "updated=true",
+    );
+
+    const refreshedSha = remoteSyncSha(remote, branch);
+    expect(refreshedSha).not.toBe(previousBranchSha);
+    expect(git(runner, "rev-parse", "HEAD")).toBe(refreshedSha);
+    expect(readFileSync(join(runner, recordPath), "utf8")).toBe(
+      '{"state":"latest-snapshot"}\n',
+    );
+    expect(
+      git(runner, "diff", "--name-only", "origin/main...HEAD").split("\n"),
+    ).toEqual([recordPath]);
+  }, 15_000);
+
+  it("refuses to refresh an open branch that contains non-audit changes", () => {
+    const { remote, runner, seed } = initializeRepositories();
+    const branch = branchForRun("unsafe-pr");
+    git(seed, "switch", "--create", branch);
+    commitFile(seed, recordPath, '{"state":"snapshot"}\n', "snapshot");
+    commitFile(seed, "unexpected.txt", "do not publish\n", "unrelated change");
+    git(seed, "push", "--set-upstream", "origin", "HEAD");
+
+    prepareRunner(runner, remote);
+    const outputFile = join(temporaryDirectory!, "prepare-failure.output");
+    writeFileSync(outputFile, "");
+    const result = spawnSync("bash", [script, "prepare"], {
+      cwd: runner,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GITHUB_OUTPUT: outputFile,
+        GITHUB_RUN_ID: "unsafe-pr-run",
+        SYNC_BRANCH: branch,
+      },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("non-audit changes");
+    expect(remoteSyncSha(remote, branch)).toBe(git(seed, "rev-parse", branch));
   });
 });

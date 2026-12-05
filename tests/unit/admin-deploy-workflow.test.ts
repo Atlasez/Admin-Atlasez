@@ -188,9 +188,10 @@ describe("ADMIN Workers Builds-only production policy", () => {
       steps.find((step) => step.name === "Verify ADMIN build metadata")?.env,
     ).toMatchObject({ EXPECTED_REPOSITORY: "${{ github.repository }}" });
     const artifactUpload = steps.find((step) =>
-      ["actions/upload-artifact@v6", "actions/upload-artifact@v7"].includes(
-        step.uses ?? "",
-      ),
+      step.uses?.startsWith("actions/upload-artifact@"),
+    );
+    expect(artifactUpload?.uses).toMatch(
+      /^actions\/upload-artifact@[0-9a-f]{40}$/i,
     );
     expect(artifactUpload?.with).toMatchObject({
       path: "dist/",
@@ -275,6 +276,7 @@ describe("ADMIN Workers Builds-only production policy", () => {
     expect(ci.on?.push).toEqual({ branches: ["main"] });
     expect(ci.on).toHaveProperty("pull_request");
     expect(commands(ci)).toContain("npm run verify:deploy-config");
+    expect(commands(ci)).toContain("npm run dry-run:admin:collaboration");
     expect(commands(ci)).toContain("npm run verify:build-info");
     expect(commands(ci)).toContain("npx playwright test");
     expect(commands(ci)).not.toMatch(/wrangler\s+deploy/);
@@ -297,16 +299,25 @@ describe("ADMIN Workers Builds-only production policy", () => {
     ).not.toContain("CLOUDFLARE_DEPLOY_API_TOKEN");
   });
 
-  it("avoids duplicate audit PRs and creates a one-commit snapshot branch", () => {
+  it("refreshes one audit PR safely and refuses ambiguous or unrelated branches", () => {
     const audit = parse(
       source(".github/workflows/cloudflare-deployment-sync.yml"),
     ) as Workflow;
     const steps = audit.jobs?.record?.steps ?? [];
     const guardIndex = steps.findIndex(
-      (step) => step.name === "Verify sync token and avoid duplicate audit PRs",
+      (step) => step.name === "Find the single open audit synchronization PR",
+    );
+    const prepareIndex = steps.findIndex(
+      (step) =>
+        step.name ===
+        "Prepare fresh or existing audit branch from current main",
     );
     const createPrIndex = steps.findIndex(
       (step) => step.name === "Create synchronization PR",
+    );
+    const closePrIndex = steps.findIndex(
+      (step) =>
+        step.name === "Close synchronization PR when its snapshot matches main",
     );
     const guard = steps[guardIndex];
 
@@ -315,23 +326,38 @@ describe("ADMIN Workers Builds-only production policy", () => {
     expect(guard?.env?.GH_TOKEN).toBe("${{ secrets.GH_SYNC_TOKEN }}");
     expect(guard?.run).toContain("GH_SYNC_TOKEN is not configured");
     expect(guard?.run).toContain("gh pr list --repo");
-    expect(guard?.run).toContain("has_open_sync_pr=true");
-    expect(createPrIndex).toBeGreaterThan(guardIndex);
-    expect(steps[createPrIndex]?.if).toBe(
-      "steps.update.outputs.updated == 'true'",
+    expect(guard?.run).toContain("existing_pr=true");
+    expect(guard?.run).toContain(
+      "More than one Cloudflare audit synchronization PR is open",
     );
+    expect(prepareIndex).toBeGreaterThan(guardIndex);
+    expect(createPrIndex).toBeGreaterThan(guardIndex);
+    expect(closePrIndex).toBeGreaterThan(prepareIndex);
+    expect(steps[closePrIndex]?.if).toContain(
+      "steps.update.outputs.matches_main",
+    );
+    expect(steps[createPrIndex]?.if).toContain(
+      "steps.sync.outputs.existing_pr != 'true'",
+    );
+    expect(steps[createPrIndex]?.env?.SYNC_BRANCH).toBe(
+      "${{ steps.sync.outputs.branch }}",
+    );
+    expect(steps[createPrIndex]?.run).toContain('branch="${SYNC_BRANCH}"');
     for (const step of steps.filter((item) =>
       [
-        "Create fresh one-commit sync branch from main",
         "Record Cloudflare production status (read-only)",
         "Commit and push changed record",
       ].includes(item.name ?? ""),
     )) {
-      expect(step.if).toBe("steps.sync.outputs.has_open_sync_pr != 'true'");
+      expect(step.if).toBeUndefined();
     }
-    expect(source("scripts/cloudflare-deployment-sync-branch.sh")).toContain(
-      "branch_prefix}-${GITHUB_RUN_ID}",
+    const branchScript = source("scripts/cloudflare-deployment-sync-branch.sh");
+    expect(branchScript).toContain("branch_prefix}-${GITHUB_RUN_ID}");
+    expect(branchScript).toContain("git merge --no-edit origin/main");
+    expect(branchScript).toContain(
+      "Refusing to push an audit branch containing non-audit changes:",
     );
+    expect(branchScript).toContain("git push --set-upstream origin");
   });
 
   it("documents production Workers Builds watch paths and rollback", () => {

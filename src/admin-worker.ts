@@ -1862,7 +1862,7 @@ async function getDeveloperScope(
       };
 }
 
-/** XAI/portalの試作URLは運営managerロールと分離し、主管理者だけに限定する。 */
+/** 独立したHome/portalの試作URLは主管理者だけに限定する。 */
 async function getPrototypeDeveloperScope(
   request: Request,
   env: Env,
@@ -7148,8 +7148,8 @@ async function listEditorialDocuments(
       d.status, d.created_by, d.updated_by, d.created_at, d.updated_at, d.reviewed_at, d.published_at, d.archived_at, d.archived_by, d.archive_expires_at, d.scheduled_publish_at, d.publication_review_stage,
       CASE WHEN d.creator_kind='organization' THEN 'Atlasez運営' ELSE COALESCE(NULLIF(TRIM(cp.display_name), ''), d.created_by) END AS created_by_display_name,
       COALESCE(NULLIF(TRIM(up.display_name), ''), d.updated_by) AS updated_by_display_name,
-      CASE WHEN d.creator_kind='organization' THEN '' ELSE COALESCE(cp.avatar_url, '') END AS created_by_avatar_url,
-      COALESCE(up.avatar_url, '') AS updated_by_avatar_url,
+      CASE WHEN d.creator_kind='organization' THEN '' WHEN substr(cp.avatar_url, 1, 5)='data:' THEN '' ELSE COALESCE(cp.avatar_url, '') END AS created_by_avatar_url,
+      CASE WHEN substr(up.avatar_url, 1, 5)='data:' THEN '' ELSE COALESCE(up.avatar_url, '') END AS updated_by_avatar_url,
       publication_pr_number, publication_pr_url, publication_branch, publication_action, publication_requested_at
      FROM editorial_documents d
       LEFT JOIN editorial_member_profiles cp ON lower(cp.email)=lower(d.created_by)
@@ -7172,6 +7172,9 @@ async function listEditorialDocuments(
   const includePresence = new URL(request.url).searchParams.get("presence") === "1";
   // 査読依頼テーブルは先行環境にも存在するが、古いローカルD1では
   // 未作成の場合があるため、一覧取得自体は依頼情報なしでも継続する。
+  // 通常一覧ではレビュー担当者による優先表示を使わないため、相関副問い合わせを
+  // 省き、レビュー用フィルターを選んだ場合だけ取得する。
+  const includeReviewAssignments = searchParams.get("includeReviewAssignments") === "1";
   const [activeEditorsByDocument, assignmentRows] = await Promise.all([
     includePresence
       ? listEditorialActiveEditors(
@@ -7179,7 +7182,7 @@ async function listEditorialDocuments(
           documentRows.map((document) => document.id),
         )
       : Promise.resolve(new Map<string, EditorialActiveEditor[]>()),
-    documentRows.length
+    includeReviewAssignments && documentRows.length
       ? env.REPORTS.prepare(
           `SELECT d.id AS document_id,
                   COALESCE(
@@ -27689,6 +27692,29 @@ async function handleAdminRequest(
     if (isResponse(scope)) return scope;
     return fetchAdminAsset(request, env);
   }
+  // ADMIN Home prototype is an isolated static page behind normal login only.
+  if (
+    url.pathname === "/admin/home-prototype" ||
+    url.pathname.startsWith("/admin/home-prototype/")
+  ) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return new Response("Method not allowed", {
+        status: 405,
+        headers: { Allow: "GET, HEAD" },
+      });
+    const identity = await getAuthenticatedEmail(request, env);
+    if (isResponse(identity)) {
+      if (identity.status !== 401 || !googleOAuthEnabled(env)) return identity;
+      const url = new URL(request.url);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `/auth/google/login?returnTo=${encodeURIComponent(userReturnPath(`${url.pathname}${url.search}`))}`,
+        },
+      });
+    }
+    return fetchAdminAsset(request, env);
+  }
   if (
     url.pathname === "/api/onboarding/atlas-writing-practice" &&
     request.method === "POST"
@@ -28451,6 +28477,16 @@ async function handleAdminRequest(
     }
     return fetchAdminAsset(request, env);
   }
+  // Google OAuth failures happen before an admin session exists, so this
+  // static recovery page must be public and reachable from the callback.
+  if (
+    url.pathname === "/admin/login-error" ||
+    url.pathname === "/admin/login-error/"
+  ) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return json({ error: "GET、HEADのみ利用できます。" }, 405);
+    return fetchAdminAsset(request, env);
+  }
   // Permit only the static support files used by the admin UI.  All learning
   // site pages remain unreachable from this Worker.
   if (
@@ -28540,14 +28576,50 @@ export async function runPersonalDataRetention(
   }
 }
 
+function withAdminSecurityHeaders(response: Response): Response {
+  // Preserve Cloudflare's WebSocket upgrade response; rebuilding status 101
+  // would drop the attached socket and make collaborative editing fail.
+  if (response.status === 0 || response.status === 101) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // SAMEORIGIN allows the editor's same-origin preview frames.
+  headers.set("X-Frame-Options", "SAMEORIGIN");
+  headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(
     request: Request,
     env: Env,
     ctx?: WorkerExecutionContext,
   ): Promise<Response> {
+    const requestUrl = new URL(request.url);
+    let configuredAdminHost = "admin.atlasez.org";
     try {
-      return await handleAdminRequest(request, env, ctx);
+      configuredAdminHost = new URL(
+        env.ADMIN_PUBLIC_ORIGIN || "https://admin.atlasez.org",
+      ).host;
+    } catch {
+      // A malformed optional staging origin must not disable production hardening.
+    }
+    const isConfiguredAdminOrigin = requestUrl.host === configuredAdminHost;
+    if (isConfiguredAdminOrigin && requestUrl.protocol === "http:") {
+      requestUrl.protocol = "https:";
+      return Response.redirect(requestUrl.href, 308);
+    }
+    const secureResponse = (response: Response) =>
+      isConfiguredAdminOrigin && requestUrl.protocol === "https:"
+        ? withAdminSecurityHeaders(response)
+        : response;
+    try {
+      return secureResponse(await handleAdminRequest(request, env, ctx));
     } catch (error) {
       const requestId = crypto.randomUUID();
       const pathname = new URL(request.url).pathname;
@@ -28587,15 +28659,19 @@ export default {
         errorClass,
       });
       if (pathname.startsWith("/api/"))
-        return json(
-          {
-            error:
-              "データを読み込めませんでした。時間をおいて再読み込みしてください。改善しない場合は運営管理者へ連絡してください。",
-            requestId,
-          },
-          500,
+        return secureResponse(
+          json(
+            {
+              error:
+                "データを読み込めませんでした。時間をおいて再読み込みしてください。改善しない場合は運営管理者へ連絡してください。",
+              requestId,
+            },
+            500,
+          ),
         );
-      return new Response("Internal Server Error", { status: 500 });
+      return secureResponse(
+        new Response("Internal Server Error", { status: 500 }),
+      );
     }
   },
   async scheduled(
