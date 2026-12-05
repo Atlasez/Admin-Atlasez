@@ -384,7 +384,7 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   const prototype = page.locator("[data-admin-home-prototype]");
   await expect(prototype).toBeVisible();
   await expect(
-    prototype.getByRole("heading", { name: "ホーム", level: 1 }),
+    prototype.getByRole("heading", { name: "運営ホーム", level: 1 }),
   ).toBeVisible();
   await expect(
     prototype.getByText("今日の対応と、よく使う運営機能をまとめています。"),
@@ -455,20 +455,35 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
 
   const responseRows = prototype.locator(".home-response-row:visible");
   const responseCount = prototype.locator("[data-home-response-count]");
-  await expect(responseRows).toHaveCount(2);
-  await expect(responseCount).toHaveText("2件を表示 / 4件");
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
   await expect(
     prototype.getByRole("button", { name: "自分の担当" }),
   ).toHaveAttribute("aria-pressed", "true");
   await prototype.getByRole("button", { name: "すべて" }).click();
-  await expect(responseRows).toHaveCount(4);
-  await expect(responseCount).toHaveText("4件を表示 / 4件");
+  await expect(responseRows).toHaveCount(15);
+  await expect(responseCount).toHaveText("15件を表示 / 15件");
   await expect(
     prototype.getByRole("button", { name: "自分の担当" }),
   ).toHaveAttribute("aria-pressed", "false");
+  const projectFilter = prototype.getByRole("combobox", {
+    name: "プロジェクトで絞り込む",
+  });
+  await projectFilter.selectOption("seminar-platform");
+  await expect(responseRows).toHaveCount(3);
+  await expect(responseCount).toHaveText("3件を表示 / 15件");
+  const responseSearch = prototype.getByRole("searchbox", {
+    name: "今日の対応を検索",
+  });
+  await responseSearch.fill("次回ゼミ資料を更新");
+  await expect(responseRows).toHaveCount(1);
+  await expect(responseRows.first()).toContainText("次回ゼミ資料を更新");
+  await responseSearch.fill("");
+  await projectFilter.selectOption("");
+  await expect(responseRows).toHaveCount(15);
   await prototype.getByRole("button", { name: "自分の担当" }).click();
-  await expect(responseRows).toHaveCount(2);
-  await expect(responseCount).toHaveText("2件を表示 / 4件");
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
   await expect(
     prototype.getByRole("button", { name: "自分の担当" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -477,6 +492,9 @@ test("運営HomeプロトタイプはURLから開き、他ページからリン�
   await expect(responseRows.first()).toContainText(
     "運営参加応募への返信を確認",
   );
+  await prototype.getByRole("button", { name: "確認待ち" }).click();
+  await expect(responseRows).toHaveCount(5);
+  await expect(responseCount).toHaveText("5件を表示 / 15件");
   await prototype.getByRole("button", { name: "すべて" }).click();
 
   const secondarySection = prototype.locator(".home-secondary-section");
