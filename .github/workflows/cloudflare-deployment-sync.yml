@@ -24,8 +24,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
-          # Do not persist GITHUB_TOKEN; the audit record push uses GH_SYNC_TOKEN
-          # so GitHub starts the required PR checks.
+          # Do not persist GITHUB_TOKEN: its PR checks require manual approval.
+          # GH_SYNC_TOKEN starts the required checks automatically.
           persist-credentials: false
 
       - name: Setup Node.js
