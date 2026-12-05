@@ -27703,7 +27703,16 @@ async function handleAdminRequest(
         headers: { Allow: "GET, HEAD" },
       });
     const identity = await getAuthenticatedEmail(request, env);
-    if (isResponse(identity)) return identity;
+    if (isResponse(identity)) {
+      if (identity.status !== 401 || !googleOAuthEnabled(env)) return identity;
+      const url = new URL(request.url);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `/auth/google/login?returnTo=${encodeURIComponent(userReturnPath(`${url.pathname}${url.search}`))}`,
+        },
+      });
+    }
     return fetchAdminAsset(request, env);
   }
   if (
