@@ -95,6 +95,7 @@ function runWorkflowScript(
   directory: string,
   runId: string,
   syncBranch?: string,
+  extraEnv: Record<string, string> = {},
 ) {
   const outputFile = join(temporaryDirectory!, `${mode}.output`);
   writeFileSync(outputFile, "");
@@ -102,6 +103,7 @@ function runWorkflowScript(
     GITHUB_OUTPUT: outputFile,
     GITHUB_RUN_ID: runId,
     ...(syncBranch ? { SYNC_BRANCH: syncBranch } : {}),
+    ...extraEnv,
   });
   return readFileSync(outputFile, "utf8").trim();
 }
@@ -189,9 +191,22 @@ describe("Cloudflare deployment sync branch workflow", () => {
     git(seed, "push", "origin", "main");
 
     prepareRunner(runner, remote);
-    const prepared = runWorkflowScript("prepare", runner, "99999", branch);
+    git(runner, "config", "--local", "user.name", "");
+    git(runner, "config", "--local", "user.email", "runner@ci.invalid");
+    const emptyGlobalGitConfig = join(
+      temporaryDirectory!,
+      "empty-global-gitconfig",
+    );
+    writeFileSync(emptyGlobalGitConfig, "");
+    const prepared = runWorkflowScript("prepare", runner, "99999", branch, {
+      GIT_CONFIG_GLOBAL: emptyGlobalGitConfig,
+      GIT_CONFIG_NOSYSTEM: "1",
+    });
     expect(prepared).toContain(`branch=${branch}`);
     expect(prepared).toContain("existing_branch=true");
+    expect(git(runner, "show", "-s", "--format=%an <%ae>", "HEAD")).toBe(
+      "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+    );
     expect(readFileSync(join(runner, recordPath), "utf8")).toBe(
       '{"state":"current-main"}\n',
     );
