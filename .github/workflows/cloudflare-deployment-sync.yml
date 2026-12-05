@@ -9,6 +9,8 @@ permissions:
   contents: write
   pull-requests: write
 
+# GH_SYNC_TOKEN should be fine-grained and scoped to this repository, with
+# Contents: write and Pull requests: write only. Cloudflare access is separate.
 concurrency:
   group: cloudflare-deployment-sync
   cancel-in-progress: true
@@ -22,6 +24,9 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
+          # Do not persist GITHUB_TOKEN: its PR checks require manual approval.
+          # GH_SYNC_TOKEN starts the required checks automatically.
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -69,9 +74,12 @@ jobs:
         id: update
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
           SYNC_BRANCH: ${{ steps.sync.outputs.branch }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-        run: bash scripts/cloudflare-deployment-sync-branch.sh persist
+        run: |
+          gh auth setup-git --hostname github.com
+          bash scripts/cloudflare-deployment-sync-branch.sh persist
 
       - name: Close synchronization PR when its snapshot matches main
         if: steps.sync.outputs.existing_pr == 'true' && steps.update.outputs.matches_main == 'true'
