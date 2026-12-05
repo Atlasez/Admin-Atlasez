@@ -84,7 +84,7 @@
     "@astrojs/check": "^0.9.9",
     "@aws-sdk/client-s3": "^3.1179.0",
     "@axe-core/playwright": "^4.12.1",
-    "@playwright/test": "^1.62.0",
+    "@playwright/test": "^1.65.2",
     "eslint": "^10.8.0",
     "eslint-plugin-astro": "^3.2.1",
     "jsdom": "^26.1.0",
