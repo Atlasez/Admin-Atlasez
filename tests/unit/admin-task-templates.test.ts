@@ -26,6 +26,15 @@ function fixture() {
       "utf8",
     ),
   );
+  sqlite.exec(
+    readFileSync(
+      new URL(
+        "../../migrations/0145_task_member_completion_confirmations.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   class Statement implements D1PreparedStatement {
     values: (string | number | null)[] = [];
     constructor(readonly sql: string) {}
